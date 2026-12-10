@@ -3,6 +3,10 @@
 ' Copyright (c) 2026 Samuel Gomes
 '-----------------------------------------------------------------------------------------------------------------------
 
+$IF VERSION < 4.8.0 THEN
+    $ERROR 'This requires the latest version of QB64-PE from https://github.com/QB64-Phoenix-Edition/QB64pe/releases/latest'
+$END IF
+
 $VERSIONINFO:CompanyName='Samuel Gomes'
 $VERSIONINFO:FileDescription='QB64 MOD Player executable'
 $VERSIONINFO:InternalName='QB64MODPlayer'
@@ -35,7 +39,6 @@ $COLOR:0
 '$INCLUDE:'Vector3f.bi'
 '$INCLUDE:'Background.bi'
 '$INCLUDE:'AudioAnalyzer.bi'
-'$INCLUDE:'MODPlayer.bi'
 '$INCLUDE:'MODPlayer.bm'
 '$INCLUDE:'Input.bi'
 '$INCLUDE:'TUI.bi'

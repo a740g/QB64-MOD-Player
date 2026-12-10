@@ -685,17 +685,9 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
     END IF
 END SUB
 
-''' @brief Internal helper to push batch audio to QB64 sound pipe without syntax issues.
-''' @param buffer() Audio sample buffer.
-''' @param channels Channel count.
-''' @param handle Raw sound pipe handle.
-SUB __SoftSynth_BatchAudio (buffer() AS SINGLE, channels AS _UNSIGNED _BYTE, handle AS LONG)
-    _SNDRAWBATCH buffer(), channels, handle
-END SUB
-
 ''' @brief Feeds the rendered samples in the internal buffer to the QB64 sound pipe.
 ''' @param ctx Synthesizer context.
 SUB SoftSynth_PushAudio (ctx AS SoftSynth)
     IF NOT ctx.initialized THEN EXIT SUB
-    __SoftSynth_BatchAudio ctx.soundBuffer(), SOFTSYNTH_SOUND_BUFFER_CHANNELS, ctx.soundHandle
+    _SNDRAWBATCH ctx.soundBuffer(), SOFTSYNTH_SOUND_BUFFER_CHANNELS, ctx.soundHandle
 END SUB

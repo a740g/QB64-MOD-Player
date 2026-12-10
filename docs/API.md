@@ -40,7 +40,7 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [Types](#audioanalyzer-types)
   - [Lifecycle and Calculation](#audioanalyzer-lifecycle-and-calculation)
   - [Metric Getters](#audioanalyzer-metric-getters)
-- [Opal OPL2/OPL3 Emulator API (`Opal.bi` & `Opal.bm`)](#opal-opl2opl3-emulator-api-opalbi--opalbm)
+- [Opal OPL2/OPL3 Emulator API (`Opal.bi`)](#opal-opl2opl3-emulator-api-opalbi)
   - [Constants](#opal-constants)
   - [Types](#opal-types)
   - [Lifecycle Management](#opal-lifecycle-management)
@@ -960,13 +960,12 @@ FUNCTION AudioAnalyzer_GetPeakBin& (analyzer AS AudioAnalyzer)
 
 ---
 
-## Opal OPL2/OPL3 Emulator API (`Opal.bi` & `Opal.bm`)
+## Opal OPL2/OPL3 Emulator API (`Opal.bi`)
 
 Include headers:
 
 ```vb
 '$INCLUDE:'source/Opal.bi'
-'$INCLUDE:'source/Opal.bm'
 ```
 
 ### Opal Constants

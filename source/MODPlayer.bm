@@ -8,7 +8,6 @@ $INCLUDEONCE
 '$INCLUDE:'Pathname.bi'
 '$INCLUDE:'File.bi'
 '$INCLUDE:'MODPlayer.bi'
-'$INCLUDE:'Opal.bm'
 '$INCLUDE:'FARLoader.bi'
 '$INCLUDE:'MODLoader.bi'
 '$INCLUDE:'MTMLoader.bi'
