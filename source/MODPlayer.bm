@@ -128,6 +128,9 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.useST300VolumeSlides = _FALSE
     player.song.hasSpecialCustomData = _FALSE
     player.song.hasFMChannels = _FALSE
+    player.song.usesOPL3Waveforms = _FALSE
+    player.song.useST3PortamentoAfterArpeggio = _FALSE
+    player.song.useST3FMTonePortamento = _FALSE
     player.song.isStereo = _FALSE
     player.song.pcmMasterGain = 1.0!
     player.song.fmMasterGain = 1.0!
@@ -464,6 +467,7 @@ SUB MODPlayer_Play (player AS MODPlayer)
     __MODPlayer_SetBPM player, player.song.defaultBPM
 
     Opal_Initialize player.opl, SoftSynth_GetSampleRate(player.synth)
+    IF player.song.usesOPL3Waveforms THEN Opal_SetChipType player.opl, OPAL_CHIP_TYPE_OPL3
     Opal_Write player.opl, &H01, &H20
     Opal_Write player.opl, &H08, 0
     Opal_Write player.opl, &HBD, 0
@@ -474,6 +478,11 @@ SUB MODPlayer_Play (player AS MODPlayer)
             player.channel(channelIndex).oplFNum = 0
             player.channel(channelIndex).oplBlock = 0
             player.channel(channelIndex).oplKeyOn = _FALSE
+            IF __MODPlayer_IsFMChannel(player.channel(channelIndex).subtype) THEN
+                player.channel(channelIndex).period = 0
+                player.channel(channelIndex).fmArpeggioPeriod = 0
+                player.channel(channelIndex).deferFMTonePortamento = _FALSE
+            END IF
             player.channel(channelIndex).amStage = __MODPLAYER_AM_STAGE_IDLE
             player.channel(channelIndex).amLevel = 0
             player.channel(channelIndex).amSustainCounter = 0
@@ -684,23 +693,6 @@ SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
     LOOP
 END SUB
 
-FUNCTION __MODPlayer_GetBaseFNum~% (noteIndex AS _UNSIGNED _BYTE)
-    SELECT CASE noteIndex MOD 12
-        CASE 0: __MODPlayer_GetBaseFNum = 343
-        CASE 1: __MODPlayer_GetBaseFNum = 364
-        CASE 2: __MODPlayer_GetBaseFNum = 385
-        CASE 3: __MODPlayer_GetBaseFNum = 408
-        CASE 4: __MODPlayer_GetBaseFNum = 432
-        CASE 5: __MODPlayer_GetBaseFNum = 458
-        CASE 6: __MODPlayer_GetBaseFNum = 485
-        CASE 7: __MODPlayer_GetBaseFNum = 514
-        CASE 8: __MODPlayer_GetBaseFNum = 544
-        CASE 9: __MODPlayer_GetBaseFNum = 577
-        CASE 10: __MODPlayer_GetBaseFNum = 611
-        CASE ELSE: __MODPlayer_GetBaseFNum = 650
-    END SELECT
-END FUNCTION
-
 FUNCTION __MODPlayer_GetOPLModOffset~% (oplChan AS _UNSIGNED _BYTE)
     __MODPlayer_GetOPLModOffset = (CLNG(oplChan \ 3) * 8) + (oplChan MOD 3)
 END FUNCTION
@@ -735,41 +727,54 @@ SUB __MODPlayer_UpdateOPLDrumKeys (player AS MODPlayer)
     Opal_Write player.opl, &HBD, &H20 OR drumKeys
 END SUB
 
-SUB __MODPlayer_GetOPLNotePitch (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nNote AS _UNSIGNED _BYTE, fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE)
-    IF player.channel(nChannel).instrument >= player.song.instruments THEN
-        fNum = 0
-        oplBlock = 0
-        EXIT SUB
-    END IF
+CONST __MODPLAYER_RAD_FNUM_MIN = &H156
+CONST __MODPLAYER_RAD_FNUM_MAX = &H2AE
 
-    DIM octave AS LONG
-    octave = CLNG(nNote) \ 12
-    DIM noteIdx AS _UNSIGNED _BYTE
-    noteIdx = nNote MOD 12
+SUB __MODPlayer_GetRADNotePitch (nNote AS _UNSIGNED _BYTE, fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE)
+    ' RAD numbers C# through C within each block. The loader stores notes starting at C.
+    DIM radNote AS LONG: radNote = _MAX(0, CLNG(nNote) - 1)
+    oplBlock = _MIN(radNote \ 12, 7)
+    SELECT CASE radNote MOD 12
+        CASE 0: fNum = &H16B
+        CASE 1: fNum = &H181
+        CASE 2: fNum = &H198
+        CASE 3: fNum = &H1B0
+        CASE 4: fNum = &H1CA
+        CASE 5: fNum = &H1E5
+        CASE 6: fNum = &H202
+        CASE 7: fNum = &H220
+        CASE 8: fNum = &H241
+        CASE 9: fNum = &H263
+        CASE 10: fNum = &H287
+        CASE 11: fNum = __MODPLAYER_RAD_FNUM_MAX
+    END SELECT
+END SUB
 
-    DIM baseFNum AS _UNSIGNED INTEGER
-    baseFNum = __MODPlayer_GetBaseFNum(noteIdx)
+FUNCTION __MODPlayer_GetFMNotePeriod& (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nNote AS LONG)
+    SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
+    DIM inst AS LONG: inst = player.channel(nChannel).instrument
+    IF inst >= player.song.instruments THEN EXIT FUNCTION
 
-    DIM c2Spd AS _UNSIGNED LONG
-    c2Spd = player.instrument(player.channel(nChannel).instrument).c2Spd
+    DIM c2Spd AS _UNSIGNED LONG: c2Spd = player.channel(nChannel).c2Spd
+    IF c2Spd = 0 THEN c2Spd = player.instrument(inst).c2Spd
     IF c2Spd = 0 THEN c2Spd = 8363
+    DIM noteIndex AS LONG: noteIndex = _CLAMP(nNote, 0, __MODPLAYER_NOTE_NONE - 1)
+    DIM period AS LONG
+    period = _SHR(8363 * CLNG(__MODPlayer_PeriodTable(noteIndex MOD 12)), noteIndex \ 12) \ c2Spd
+    __MODPlayer_GetFMNotePeriod = _MAX(1, period)
+END FUNCTION
 
-    DIM scaledFNum AS LONG
-    scaledFNum = (CLNG(baseFNum) * c2Spd) \ 8363
-
-    DO WHILE scaledFNum >= 1024 _ANDALSO octave < 7
-        scaledFNum = scaledFNum \ 2
-        octave = octave + 1
+SUB __MODPlayer_GetOPLPitchFromPeriod (period AS LONG, fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE)
+    ' S3M period 1712 maps to middle C (261.625 Hz). The OPL pitch is
+    ' F-number * 2^block * chip sample rate / 2^20.
+    DIM pitch AS DOUBLE
+    pitch = (1712# * 261.625# * 1048576# / OPAL_OPL3_SAMPLE_RATE) / _MAX(1, period)
+    oplBlock = 0
+    DO WHILE pitch >= 1023.5# _ANDALSO oplBlock < 7
+        pitch = pitch * 0.5#
+        oplBlock = oplBlock + 1
     LOOP
-    DO WHILE scaledFNum < 512 _ANDALSO octave > 0
-        scaledFNum = scaledFNum * 2
-        octave = octave - 1
-    LOOP
-    IF scaledFNum > 1023 THEN scaledFNum = 1023
-    IF octave > 7 THEN octave = 7
-
-    fNum = scaledFNum
-    oplBlock = octave
+    fNum = _MIN(1023, CLNG(pitch))
 END SUB
 
 SUB __MODPlayer_SetVoiceVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG, volume AS SINGLE)
@@ -1207,7 +1212,8 @@ SUB __MODPlayer_TriggerFMPatch (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
         Opal_Write player.opl, &H80 + carOffset, player.instrument(instIdx).adlib(7)
         Opal_Write player.opl, &HE0 + modOffset, player.instrument(instIdx).adlib(8)
         Opal_Write player.opl, &HE0 + carOffset, player.instrument(instIdx).adlib(9)
-        Opal_Write player.opl, &HC0 + oplChan, player.instrument(instIdx).adlib(10)
+        ' Enable both hardware outputs in OPL3 mode. The player's pan controls their gains.
+        Opal_Write player.opl, &HC0 + oplChan, (player.instrument(instIdx).adlib(10) AND &HF) OR &H30
     END IF
 
     ' Update Carrier (and additive Modulator) Volume
@@ -1215,17 +1221,12 @@ SUB __MODPlayer_TriggerFMPatch (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
 END SUB
 
 SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nNote AS _UNSIGNED _BYTE, nInstrument AS _UNSIGNED INTEGER, nVolume AS _UNSIGNED _BYTE)
-    DIM oplChan AS _UNSIGNED _BYTE
-    oplChan = player.channel(nChannel).oplChannel
-    DIM oplFNum AS _UNSIGNED INTEGER
-    DIM oplBlock AS _UNSIGNED _BYTE
-    DIM regB0 AS _UNSIGNED _BYTE
-
     IF nInstrument > 0 THEN
         DIM instIdx AS LONG
         instIdx = nInstrument - 1
         IF instIdx < player.song.instruments THEN
             player.channel(nChannel).instrument = instIdx
+            player.channel(nChannel).c2Spd = 0
             player.channel(nChannel).volume = player.instrument(instIdx).volume
             __MODPlayer_TriggerFMPatch player, nChannel, instIdx
         END IF
@@ -1247,231 +1248,235 @@ SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED L
         END SELECT
     END IF
 
-    IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY THEN
-        IF nNote = __MODPLAYER_NOTE_KEY_OFF _ORELSE nNote = 254 THEN
-            player.channel(nChannel).oplKeyOn = _FALSE
-            regB0 = _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(player.channel(nChannel).oplFNum, 8) AND 3)
-            Opal_Write player.opl, &HB0 + oplChan, regB0
-        ELSEIF nNote < __MODPLAYER_NOTE_NONE THEN
-            player.channel(nChannel).note = nNote
-            player.channel(nChannel).vibratoPosition = 0
-            __MODPlayer_GetOPLNotePitch player, nChannel, nNote, oplFNum, oplBlock
-            IF oplFNum > 0 THEN
-                player.channel(nChannel).oplFNum = oplFNum
-                player.channel(nChannel).oplBlock = oplBlock
-                player.channel(nChannel).oplKeyOn = -1
+    IF nNote = __MODPLAYER_NOTE_KEY_OFF _ORELSE nNote = 254 THEN
+        __MODPlayer_FMKeyOff player, nChannel
+        EXIT SUB
+    END IF
+    IF nNote >= __MODPLAYER_NOTE_NONE THEN EXIT SUB
 
-                Opal_Write player.opl, &HA0 + oplChan, oplFNum AND &HFF
-                regB0 = &H20 OR _SHL(oplBlock AND 7, 2) OR (_SHR(oplFNum, 8) AND 3)
-                Opal_Write player.opl, &HB0 + oplChan, regB0 AND (NOT &H20)
-                Opal_Write player.opl, &HB0 + oplChan, regB0
-            END IF
-        ELSEIF player.channel(nChannel).oplKeyOn THEN
-            ' Restore base frequency on sustaining notes in case arpeggio or vibrato modulated it
-            Opal_Write player.opl, &HA0 + oplChan, player.channel(nChannel).oplFNum AND &HFF
-            regB0 = &H20 OR _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(player.channel(nChannel).oplFNum, 8) AND 3)
-            Opal_Write player.opl, &HB0 + oplChan, regB0
-        END IF
+    DIM fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE
+    IF player.song.format = MODPLAYER_FORMAT_RAD THEN
+        __MODPlayer_GetRADNotePitch nNote, fNum, oplBlock
     ELSE
-        DIM drumBit AS _UNSIGNED _BYTE
-        drumBit = __MODPlayer_GetOPLDrumBit(player.channel(nChannel).subtype)
-        IF drumBit <> 0 THEN
-            IF nNote = __MODPLAYER_NOTE_KEY_OFF _ORELSE nNote = 254 THEN
-                player.channel(nChannel).oplKeyOn = _FALSE
-                __MODPlayer_UpdateOPLDrumKeys player
-            ELSEIF nNote < __MODPLAYER_NOTE_NONE THEN
-                player.channel(nChannel).note = nNote
-                __MODPlayer_GetOPLNotePitch player, nChannel, nNote, oplFNum, oplBlock
-                IF oplFNum > 0 THEN
-                    player.channel(nChannel).oplFNum = oplFNum
-                    player.channel(nChannel).oplBlock = oplBlock
+        DIM notePeriod AS LONG: notePeriod = __MODPlayer_GetFMNotePeriod(player, nChannel, nNote)
+        IF notePeriod = 0 THEN EXIT SUB
+        player.channel(nChannel).period = notePeriod
+        player.channel(nChannel).portamentoTo = notePeriod
+        __MODPlayer_GetOPLPitchFromPeriod notePeriod, fNum, oplBlock
+    END IF
 
-                    Opal_Write player.opl, &HA0 + oplChan, oplFNum AND &HFF
-                    regB0 = _SHL(oplBlock AND 7, 2) OR (_SHR(oplFNum, 8) AND 3)
-                    Opal_Write player.opl, &HB0 + oplChan, regB0
+    player.channel(nChannel).note = nNote
+    player.channel(nChannel).vibratoPosition = 0
+    IF player.song.format = MODPLAYER_FORMAT_RAD _ANDALSO nInstrument = 0 THEN
+        ' A pitch-only RAD note keeps the current key state.
+        __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+        EXIT SUB
+    END IF
+    IF player.channel(nChannel).oplKeyOn THEN __MODPlayer_FMKeyOff player, nChannel
+    player.channel(nChannel).oplKeyOn = _TRUE
+    __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+    IF player.channel(nChannel).subtype <> __MODPLAYER_INSTRUMENT_FM_MELODY THEN __MODPlayer_UpdateOPLDrumKeys player
+END SUB
 
-                    player.channel(nChannel).oplKeyOn = _FALSE
-                    __MODPlayer_UpdateOPLDrumKeys player
-                    player.channel(nChannel).oplKeyOn = -1
-                    __MODPlayer_UpdateOPLDrumKeys player
-                END IF
+SUB __MODPlayer_FMKeyOff (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
+    player.channel(nChannel).oplKeyOn = _FALSE
+    IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY THEN
+        DIM regB0 AS _UNSIGNED _BYTE
+        regB0 = _SHL(player.channel(nChannel).oplBlock, 2) OR _SHR(player.channel(nChannel).oplFNum, 8)
+        Opal_Write player.opl, &HB0 + player.channel(nChannel).oplChannel, regB0
+    ELSE
+        __MODPlayer_UpdateOPLDrumKeys player
+    END IF
+END SUB
+
+SUB __MODPlayer_WriteFMPitch (player AS MODPlayer, nChannel AS _UNSIGNED LONG, fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE)
+    DIM oplChan AS _UNSIGNED _BYTE: oplChan = player.channel(nChannel).oplChannel
+    player.channel(nChannel).oplFNum = fNum
+    player.channel(nChannel).oplBlock = oplBlock
+    DIM regB0 AS _UNSIGNED _BYTE
+    regB0 = _SHL(oplBlock, 2) OR _SHR(fNum, 8)
+    IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN regB0 = regB0 OR &H20
+    Opal_Write player.opl, &HA0 + oplChan, fNum AND &HFF
+    Opal_Write player.opl, &HB0 + oplChan, regB0
+END SUB
+
+SUB __MODPlayer_ApplyFMPeriod (player AS MODPlayer, nChannel AS _UNSIGNED LONG, notePeriod AS LONG)
+    IF notePeriod <= 0 THEN EXIT SUB
+    DIM fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE
+    __MODPlayer_GetOPLPitchFromPeriod notePeriod, fNum, oplBlock
+    __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+END SUB
+
+SUB __MODPlayer_DoFMArpeggio (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, nOperand AS _UNSIGNED _BYTE)
+    IF NOT player.channel(nChannel).oplKeyOn THEN EXIT SUB
+
+    DIM arpParam AS _UNSIGNED _BYTE: arpParam = nOperand
+    IF nEffect = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN arpParam = player.channel(nChannel).lastArpeggio
+    DIM noteOffset AS LONG
+    SELECT CASE player.song.tick MOD 3
+        CASE 1: noteOffset = _SHR(arpParam, 4)
+        CASE 2: noteOffset = arpParam AND &HF
+    END SELECT
+
+    DIM arpPeriod AS LONG: arpPeriod = player.channel(nChannel).period
+    IF noteOffset <> 0 _ORELSE player.song.useST3PortamentoAfterArpeggio THEN
+        arpPeriod = __MODPlayer_GetFMNotePeriod(player, nChannel, CLNG(player.channel(nChannel).note) + noteOffset)
+    END IF
+    player.channel(nChannel).fmArpeggioPeriod = arpPeriod
+    __MODPlayer_ApplyFMPeriod player, nChannel, arpPeriod
+END SUB
+
+SUB __MODPlayer_UpdateRADChannelEffects (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, nOperand AS _UNSIGNED _BYTE)
+    DIM slide AS LONG, target AS LONG
+    SELECT CASE nEffect
+        CASE __MODPLAYER_FX_PORTAMENTO_UP
+            slide = nOperand
+        CASE __MODPLAYER_FX_PORTAMENTO_DOWN
+            slide = -CLNG(nOperand)
+        CASE __MODPLAYER_FX_PORTAMENTO, __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE
+            target = player.channel(nChannel).portamentoTo
+            IF target > 0 THEN
+                DIM currentPitch AS LONG
+                currentPitch = _SHL(CLng(player.channel(nChannel).oplBlock), 10) + player.channel(nChannel).oplFNum
+                IF currentPitch < target THEN slide = player.channel(nChannel).portamentoSpeed
+                IF currentPitch > target THEN slide = -CLNG(player.channel(nChannel).portamentoSpeed)
+            END IF
+    END SELECT
+
+    IF slide <> 0 _ANDALSO player.channel(nChannel).oplFNum > 0 THEN
+        DIM fNum AS _UNSIGNED INTEGER: fNum = CLNG(player.channel(nChannel).oplFNum) + slide
+        DIM oplBlock AS _UNSIGNED _BYTE: oplBlock = player.channel(nChannel).oplBlock
+        DIM octaveSpan AS LONG: octaveSpan = __MODPLAYER_RAD_FNUM_MAX - __MODPLAYER_RAD_FNUM_MIN
+        IF fNum < __MODPLAYER_RAD_FNUM_MIN THEN
+            IF oplBlock > 0 THEN
+                oplBlock = oplBlock - 1
+                fNum = fNum + octaveSpan
+            ELSE
+                fNum = __MODPLAYER_RAD_FNUM_MIN
+            END IF
+        ELSEIF fNum > __MODPLAYER_RAD_FNUM_MAX THEN
+            IF oplBlock < 7 THEN
+                oplBlock = oplBlock + 1
+                fNum = fNum - octaveSpan
+            ELSE
+                fNum = __MODPLAYER_RAD_FNUM_MAX
             END IF
         END IF
+
+        IF target > 0 THEN
+            DIM newPitch AS LONG: newPitch = _SHL(oplBlock, 10) + fNum
+            IF (slide > 0 AND newPitch >= target) OR (slide < 0 AND newPitch <= target) THEN
+                oplBlock = _SHR(target, 10)
+                fNum = target AND &H3FF
+            END IF
+        END IF
+        __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+    END IF
+
+    IF nEffect = __MODPLAYER_FX_VOLUME_SLIDE _ORELSE nEffect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE THEN
+        DIM volumeDelta AS LONG
+        IF nOperand >= 50 THEN volumeDelta = CLNG(nOperand) - 50 ELSE volumeDelta = -CLNG(nOperand)
+        player.channel(nChannel).volume = _CLAMP(CLNG(player.channel(nChannel).volume) + volumeDelta, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+        __MODPlayer_UpdateFMVolume player, nChannel
     END IF
 END SUB
 
-SUB __MODPlayer_FMDoPortamentoUp (player AS MODPlayer, nChannel AS _UNSIGNED LONG, amount AS LONG)
-    DIM oplChan AS _UNSIGNED _BYTE
-    oplChan = player.channel(nChannel).oplChannel
-    DIM fUp AS LONG
-    fUp = CLNG(player.channel(nChannel).oplFNum) + amount
-    IF fUp >= 1024 _ANDALSO player.channel(nChannel).oplBlock < 7 THEN
-        fUp = fUp \ 2
-        player.channel(nChannel).oplBlock = player.channel(nChannel).oplBlock + 1
-    ELSEIF fUp > 1023 THEN
-        fUp = 1023
+SUB __MODPlayer_DoFMPortamento (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, nOperand AS _UNSIGNED _BYTE, firstTick AS _BYTE)
+    DIM param AS LONG: param = nOperand
+    IF param <> 0 THEN
+        player.channel(nChannel).lastPortamento = param
+    ELSE
+        param = player.channel(nChannel).lastPortamento
     END IF
-    player.channel(nChannel).oplFNum = fUp
-    Opal_Write player.opl, &HA0 + oplChan, fUp AND &HFF
-    DIM regB0Up AS _UNSIGNED _BYTE
-    regB0Up = _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(fUp, 8) AND 3)
-    IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN regB0Up = regB0Up OR &H20
-    Opal_Write player.opl, &HB0 + oplChan, regB0Up
+    IF NOT player.channel(nChannel).oplKeyOn THEN EXIT SUB
+
+    DIM periodDelta AS LONG
+    IF param >= &HE0 THEN
+        IF NOT firstTick THEN EXIT SUB
+        periodDelta = param AND &HF
+        IF param >= &HF0 THEN periodDelta = periodDelta * 4
+    ELSE
+        IF firstTick THEN EXIT SUB
+        periodDelta = param * 4
+    END IF
+    IF periodDelta = 0 THEN EXIT SUB
+    IF nEffect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP THEN periodDelta = -periodDelta
+    player.channel(nChannel).period = _MAX(1, player.channel(nChannel).period + periodDelta)
+    __MODPlayer_ApplyFMPeriod player, nChannel, player.channel(nChannel).period
 END SUB
 
-SUB __MODPlayer_FMDoPortamentoDown (player AS MODPlayer, nChannel AS _UNSIGNED LONG, amount AS LONG)
-    DIM oplChan AS _UNSIGNED _BYTE
-    oplChan = player.channel(nChannel).oplChannel
-    DIM fDown AS LONG
-    fDown = CLNG(player.channel(nChannel).oplFNum) - amount
-    IF fDown < 512 _ANDALSO player.channel(nChannel).oplBlock > 0 THEN
-        fDown = fDown * 2
-        player.channel(nChannel).oplBlock = player.channel(nChannel).oplBlock - 1
-    ELSEIF fDown < 0 THEN
-        fDown = 0
+SUB __MODPlayer_DoFMTonePortamento (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
+    DIM currentPeriod AS LONG: currentPeriod = player.channel(nChannel).period
+    DIM targetPeriod AS LONG: targetPeriod = player.channel(nChannel).portamentoTo
+    DIM periodStep AS LONG: periodStep = 4 * CLNG(player.channel(nChannel).portamentoSpeed)
+    IF NOT player.channel(nChannel).oplKeyOn _ORELSE player.channel(nChannel).deferFMTonePortamento _ORELSE targetPeriod <= 0 _ORELSE periodStep = 0 THEN EXIT SUB
+
+    IF currentPeriod < targetPeriod THEN
+        currentPeriod = _MIN(targetPeriod, currentPeriod + periodStep)
+    ELSEIF currentPeriod > targetPeriod THEN
+        currentPeriod = _MAX(targetPeriod, currentPeriod - periodStep)
+    ELSE
+        EXIT SUB
     END IF
-    player.channel(nChannel).oplFNum = fDown
-    Opal_Write player.opl, &HA0 + oplChan, fDown AND &HFF
-    DIM regB0Down AS _UNSIGNED _BYTE
-    regB0Down = _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(fDown, 8) AND 3)
-    IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN regB0Down = regB0Down OR &H20
-    Opal_Write player.opl, &HB0 + oplChan, regB0Down
+    player.channel(nChannel).period = currentPeriod
+    __MODPlayer_ApplyFMPeriod player, nChannel, currentPeriod
+END SUB
+
+SUB __MODPlayer_DoFMVibrato (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, advancePhase AS _BYTE)
+    SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
+    IF NOT player.channel(nChannel).oplKeyOn THEN EXIT SUB
+
+    DIM wavePosition AS LONG: wavePosition = player.channel(nChannel).vibratoPosition AND 63
+    DIM waveValue AS LONG
+    SELECT CASE player.channel(nChannel).waveControl AND 3
+        CASE 1
+            waveValue = -8 * wavePosition
+            IF wavePosition >= 32 THEN waveValue = waveValue + 510
+        CASE 2
+            IF wavePosition < 32 THEN waveValue = 255 ELSE waveValue = -255
+        CASE 3
+            waveValue = INT(RND * 512!) - 256
+        CASE ELSE
+            waveValue = __MODPlayer_SineTable(wavePosition AND 31)
+            IF wavePosition >= 32 THEN waveValue = -waveValue
+    END SELECT
+
+    DIM divisor AS LONG: divisor = 32
+    IF nEffect = __MODPLAYER_FX_VIBRATO_FINE THEN divisor = 128
+    IF player.song.useST2Vibrato THEN divisor = divisor \ 2
+    DIM periodDelta AS LONG
+    periodDelta = (waveValue * CLNG(player.channel(nChannel).vibratoDepth)) \ divisor
+    __MODPlayer_ApplyFMPeriod player, nChannel, _MAX(1, player.channel(nChannel).period + periodDelta)
+    IF advancePhase THEN player.channel(nChannel).vibratoPosition = (wavePosition + player.channel(nChannel).vibratoSpeed) AND 63
 END SUB
 
 SUB __MODPlayer_UpdateFMChannelTick (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, nOperand AS _UNSIGNED _BYTE)
-    SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
+    IF player.song.format = MODPLAYER_FORMAT_RAD THEN
+        __MODPlayer_UpdateRADChannelEffects player, nChannel, nEffect, nOperand
+        EXIT SUB
+    END IF
+
     DIM oplChan AS _UNSIGNED _BYTE
     oplChan = player.channel(nChannel).oplChannel
     DIM nOpX AS _UNSIGNED _BYTE: nOpX = _SHR(nOperand, 4)
     DIM nOpY AS _UNSIGNED _BYTE: nOpY = nOperand AND &HF
 
     SELECT CASE nEffect
-        CASE __MODPLAYER_FX_ARPEGGIO
-            IF player.channel(nChannel).oplKeyOn THEN
-                DIM arpParamFM AS _UNSIGNED _BYTE
-                arpParamFM = nOperand
-                IF arpParamFM = 0 THEN arpParamFM = player.channel(nChannel).lastArpeggio
-                IF arpParamFM > 0 THEN
-                    DIM arpXFM AS _UNSIGNED _BYTE, arpYFM AS _UNSIGNED _BYTE, arpNoteFM AS _UNSIGNED _BYTE
-                    arpXFM = _SHR(arpParamFM, 4)
-                    arpYFM = arpParamFM AND &HF
-                    SELECT CASE player.song.tick MOD 3
-                        CASE 0: arpNoteFM = player.channel(nChannel).note
-                        CASE 1: arpNoteFM = player.channel(nChannel).note + arpXFM
-                        CASE 2: arpNoteFM = player.channel(nChannel).note + arpYFM
-                    END SELECT
-                    DIM arpFNum AS _UNSIGNED INTEGER, arpBlock AS _UNSIGNED _BYTE
-                    __MODPlayer_GetOPLNotePitch player, nChannel, arpNoteFM, arpFNum, arpBlock
-                    IF arpFNum > 0 THEN
-                        Opal_Write player.opl, &HA0 + oplChan, arpFNum AND &HFF
-                        DIM regB0Arp AS _UNSIGNED _BYTE
-                        regB0Arp = _SHL(arpBlock AND 7, 2) OR (_SHR(arpFNum, 8) AND 3)
-                        IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY THEN regB0Arp = regB0Arp OR &H20
-                        Opal_Write player.opl, &HB0 + oplChan, regB0Arp
-                    END IF
-                END IF
-            END IF
+        CASE __MODPLAYER_FX_ARPEGGIO, __MODPLAYER_FX_ARPEGGIO_MEMORY
+            IF nOperand <> 0 _ORELSE nEffect = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN __MODPlayer_DoFMArpeggio player, nChannel, nEffect, nOperand
 
-        CASE __MODPLAYER_FX_PORTAMENTO_UP, __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
-            IF nOperand THEN player.channel(nChannel).lastPortamento = nOperand
-            IF player.channel(nChannel).lastPortamento < &HE0 THEN
-                __MODPlayer_FMDoPortamentoUp player, nChannel, player.channel(nChannel).lastPortamento
-            END IF
-
-        CASE __MODPLAYER_FX_PORTAMENTO_DOWN, __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
-            IF nOperand THEN player.channel(nChannel).lastPortamento = nOperand
-            IF player.channel(nChannel).lastPortamento < &HE0 THEN
-                __MODPlayer_FMDoPortamentoDown player, nChannel, player.channel(nChannel).lastPortamento
-            END IF
+        CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_UP, __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
+            __MODPlayer_DoFMPortamento player, nChannel, nEffect, nOperand, _FALSE
 
         CASE __MODPLAYER_FX_PORTAMENTO, __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE, __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE
-            IF player.channel(nChannel).portamentoTo > 0 THEN
-                DIM curPitch AS LONG
-                curPitch = _SHL(CLNG(player.channel(nChannel).oplFNum), player.channel(nChannel).oplBlock)
-                DIM targetPitch AS LONG
-                targetPitch = player.channel(nChannel).portamentoTo
-                DIM portaSpeed AS LONG
-                portaSpeed = _SHL(CLNG(player.channel(nChannel).portamentoSpeed), player.channel(nChannel).oplBlock)
-                IF portaSpeed < 1 THEN portaSpeed = 1
-                IF curPitch < targetPitch THEN
-                    curPitch = curPitch + portaSpeed
-                    IF curPitch > targetPitch THEN curPitch = targetPitch
-                ELSEIF curPitch > targetPitch THEN
-                    curPitch = curPitch - portaSpeed
-                    IF curPitch < targetPitch THEN curPitch = targetPitch
-                END IF
-                DIM newBlock AS LONG
-                DIM tempPitch AS LONG: tempPitch = curPitch
-                DO WHILE tempPitch >= 1024 _ANDALSO newBlock < 7
-                    tempPitch = tempPitch \ 2
-                    newBlock = newBlock + 1
-                LOOP
-                IF tempPitch > 1023 THEN tempPitch = 1023
-                player.channel(nChannel).oplFNum = tempPitch
-                player.channel(nChannel).oplBlock = newBlock
-                Opal_Write player.opl, &HA0 + oplChan, tempPitch AND &HFF
-                DIM regB0Porta AS _UNSIGNED _BYTE
-                regB0Porta = _SHL(newBlock AND 7, 2) OR (_SHR(tempPitch, 8) AND 3)
-                IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN regB0Porta = regB0Porta OR &H20
-                Opal_Write player.opl, &HB0 + oplChan, regB0Porta
-            END IF
-            IF nEffect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE _ANDALSO player.song.format = MODPLAYER_FORMAT_RAD THEN
-                DIM radVolDelta5 AS LONG
-                IF nOperand >= 50 THEN
-                    radVolDelta5 = CLNG(nOperand) - 50
-                ELSE
-                    radVolDelta5 = -CLNG(nOperand)
-                END IF
-                player.channel(nChannel).volume = _CLAMP(CLNG(player.channel(nChannel).volume) + radVolDelta5, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
-                __MODPlayer_UpdateFMVolume player, nChannel
-            END IF
-
-        CASE __MODPLAYER_FX_VOLUME_SLIDE
-            IF player.song.format = MODPLAYER_FORMAT_RAD THEN
-                DIM radVolDelta AS LONG
-                IF nOperand >= 50 THEN
-                    radVolDelta = CLNG(nOperand) - 50
-                ELSE
-                    radVolDelta = -CLNG(nOperand)
-                END IF
-                player.channel(nChannel).volume = _CLAMP(CLNG(player.channel(nChannel).volume) + radVolDelta, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
-                __MODPlayer_UpdateFMVolume player, nChannel
-            END IF
+            __MODPlayer_DoFMTonePortamento player, nChannel
 
         CASE __MODPLAYER_FX_VIBRATO, __MODPLAYER_FX_VIBRATO_FINE, __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
-            IF nOperand THEN
-                IF nOpX > 0 THEN player.channel(nChannel).vibratoSpeed = nOpX
-                IF nOpY > 0 THEN player.channel(nChannel).vibratoDepth = nOpY
-            END IF
-            player.channel(nChannel).vibratoPosition = (player.channel(nChannel).vibratoPosition + player.channel(nChannel).vibratoSpeed) AND 63
-            DIM vTemp AS _UNSIGNED _BYTE
-            vTemp = player.channel(nChannel).vibratoPosition AND 31
-            DIM vDelta AS LONG
-            vDelta = __MODPlayer_SineTable(vTemp)
-            vDelta = (vDelta * CLNG(player.channel(nChannel).vibratoDepth)) \ 128
-            IF nEffect <> __MODPLAYER_FX_VIBRATO_FINE THEN vDelta = vDelta * 2
-            DIM vibFNum AS LONG
-            IF (player.channel(nChannel).vibratoPosition AND 32) = 0 THEN
-                vibFNum = CLNG(player.channel(nChannel).oplFNum) + vDelta
-            ELSE
-                vibFNum = CLNG(player.channel(nChannel).oplFNum) - vDelta
-            END IF
-            IF vibFNum < 0 THEN vibFNum = 0
-            IF vibFNum > 1023 THEN vibFNum = 1023
-            Opal_Write player.opl, &HA0 + oplChan, vibFNum AND &HFF
-            DIM regB0Vib AS _UNSIGNED _BYTE
-            regB0Vib = _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(vibFNum, 8) AND 3)
-            IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN regB0Vib = regB0Vib OR &H20
-            Opal_Write player.opl, &HB0 + oplChan, regB0Vib
+            __MODPlayer_DoFMVibrato player, nChannel, nEffect, _TRUE
 
         CASE __MODPLAYER_FX_EXT
             IF nOpX = __MODPLAYER_FX_EXT_NOTE_CUT THEN
-                IF player.song.tick = nOpY THEN
-                    player.channel(nChannel).oplKeyOn = _FALSE
-                    DIM regB0Cut AS _UNSIGNED _BYTE
-                    regB0Cut = _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(player.channel(nChannel).oplFNum, 8) AND 3)
-                    Opal_Write player.opl, &HB0 + oplChan, regB0Cut
-                END IF
+                IF player.song.tick = nOpY THEN __MODPlayer_FMKeyOff player, nChannel
             ELSEIF nOpX = __MODPLAYER_FX_EXT_NOTE_DELAY THEN
                 IF player.song.tick = player.channel(nChannel).noteDelayTick _ANDALSO player.channel(nChannel).noteDelayPending THEN
                     player.channel(nChannel).noteDelayPending = _FALSE
@@ -1542,20 +1547,49 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
             DIM isNoteDelayFM AS _BYTE
             isNoteDelayFM = (nEffect = __MODPLAYER_FX_EXT _ANDALSO nOpX = __MODPLAYER_FX_EXT_NOTE_DELAY _ANDALSO nOpY > 0)
 
+            IF player.channel(nChannel).deferFMTonePortamento _ANDALSO nNote >= __MODPLAYER_NOTE_NONE THEN
+                player.channel(nChannel).period = player.channel(nChannel).portamentoTo
+            END IF
+            player.channel(nChannel).deferFMTonePortamento = _FALSE
+            IF player.song.useST3PortamentoAfterArpeggio _ANDALSO player.channel(nChannel).fmArpeggioPeriod > 0 THEN
+                IF nEffect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN _ORELSE nEffect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP THEN
+                    player.channel(nChannel).period = player.channel(nChannel).fmArpeggioPeriod
+                END IF
+            END IF
+            player.channel(nChannel).fmArpeggioPeriod = 0
+            player.channel(nChannel).noteDelayPending = _FALSE
+
             IF isNoteDelayFM THEN
                 player.channel(nChannel).noteDelayPending = _TRUE
                 player.channel(nChannel).delayedNote = nNote
                 player.channel(nChannel).delayedInstrument = nInstrument
                 player.channel(nChannel).delayedVolume = nVolume
                 player.channel(nChannel).noteDelayTick = nOpY
+            ELSEIF player.song.format = MODPLAYER_FORMAT_RAD THEN
+                IF nEffect = __MODPLAYER_FX_PORTAMENTO THEN
+                    IF nNote < __MODPLAYER_NOTE_NONE THEN
+                        DIM radFNum AS _UNSIGNED INTEGER, radBlock AS _UNSIGNED _BYTE
+                        __MODPlayer_GetRADNotePitch nNote, radFNum, radBlock
+                        player.channel(nChannel).portamentoTo = _SHL(CLng(radBlock), 10) + radFNum
+                    END IF
+                ELSE
+                    __MODPlayer_UpdateFMChannelRow player, nChannel, nNote, nInstrument, nVolume
+                END IF
             ELSEIF isTonePortaFM _ANDALSO player.channel(nChannel).oplKeyOn _ANDALSO nNote < __MODPLAYER_NOTE_NONE THEN
-                DIM targetFNum AS _UNSIGNED INTEGER, targetBlock AS _UNSIGNED _BYTE
-                __MODPlayer_GetOPLNotePitch player, nChannel, nNote, targetFNum, targetBlock
-                IF targetFNum > 0 THEN player.channel(nChannel).portamentoTo = _SHL(CLNG(targetFNum), targetBlock)
-                IF nEffect <> __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE _ANDALSO nOperand THEN player.channel(nChannel).portamentoSpeed = nOperand
                 __MODPlayer_UpdateFMChannelRow player, nChannel, __MODPLAYER_NOTE_NONE, nInstrument, nVolume
+                player.channel(nChannel).portamentoTo = __MODPlayer_GetFMNotePeriod(player, nChannel, nNote)
             ELSE
                 __MODPlayer_UpdateFMChannelRow player, nChannel, nNote, nInstrument, nVolume
+            END IF
+            IF player.song.useST3FMTonePortamento _ANDALSO isTonePortaFM _ANDALSO nNote < __MODPLAYER_NOTE_NONE _ANDALSO player.channel(nChannel).oplKeyOn THEN
+                player.channel(nChannel).deferFMTonePortamento = _TRUE
+            END IF
+
+            IF player.song.format = MODPLAYER_FORMAT_S3M _ANDALSO player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn THEN
+                IF nEffect <> __MODPLAYER_FX_ARPEGGIO_MEMORY _ANDALSO (nEffect <> __MODPLAYER_FX_ARPEGGIO _ORELSE nOperand = 0) THEN
+                    ' Restore the underlying pitch after any modulation on the previous row.
+                    __MODPlayer_ApplyFMPeriod player, nChannel, player.channel(nChannel).period
+                END IF
             END IF
 
             ' S3M and RAD song and channel-volume effects remain meaningful on OPL rows.
@@ -1605,24 +1639,12 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                             breakEffectFlag = _TRUE
                         END IF
 
-                    CASE __MODPLAYER_FX_ARPEGGIO
+                    CASE __MODPLAYER_FX_ARPEGGIO, __MODPLAYER_FX_ARPEGGIO_MEMORY
                         IF nOperand THEN player.channel(nChannel).lastArpeggio = nOperand
+                        IF nOperand <> 0 _ORELSE nEffect = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN __MODPlayer_DoFMArpeggio player, nChannel, nEffect, nOperand
 
-                    CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
-                        IF nOperand THEN player.channel(nChannel).lastPortamento = nOperand
-                        IF nOpX = &HF THEN
-                            __MODPlayer_FMDoPortamentoDown player, nChannel, nOpY
-                        ELSEIF nOpX = &HE THEN
-                            __MODPlayer_FMDoPortamentoDown player, nChannel, _SHL(nOpY, 2)
-                        END IF
-
-                    CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
-                        IF nOperand THEN player.channel(nChannel).lastPortamento = nOperand
-                        IF nOpX = &HF THEN
-                            __MODPlayer_FMDoPortamentoUp player, nChannel, nOpY
-                        ELSEIF nOpX = &HE THEN
-                            __MODPlayer_FMDoPortamentoUp player, nChannel, _SHL(nOpY, 2)
-                        END IF
+                    CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN, __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+                        __MODPlayer_DoFMPortamento player, nChannel, nEffect, nOperand, _TRUE
 
                     CASE __MODPLAYER_FX_PORTAMENTO
                         IF nOperand THEN player.channel(nChannel).portamentoSpeed = nOperand
@@ -1661,9 +1683,11 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                             IF nOpX > 0 THEN player.channel(nChannel).vibratoSpeed = nOpX
                             IF nOpY > 0 THEN player.channel(nChannel).vibratoDepth = nOpY
                         END IF
+                        __MODPlayer_DoFMVibrato player, nChannel, nEffect, _FALSE
 
                     CASE __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE, __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
                         IF nOperand THEN player.channel(nChannel).lastVolumeSlide = nOperand
+                        IF nEffect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE THEN __MODPlayer_DoFMVibrato player, nChannel, nEffect, _FALSE
 
                     CASE __MODPLAYER_FX_TREMOR
                         IF nOperand THEN
@@ -1698,7 +1722,15 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                         player.song.rowTickDelay = player.song.rowTickDelay + nOperand
 
                     CASE __MODPLAYER_FX_EXT
-                        IF nOpX = __MODPLAYER_FX_EXT_PATTERN_DELAY THEN
+                        IF nOpX = __MODPLAYER_FX_EXT_VIBRATO_WAVEFORM THEN
+                            player.channel(nChannel).waveControl = (player.channel(nChannel).waveControl AND &HF0) OR (nOpY AND 3)
+                        ELSEIF nOpX = __MODPLAYER_FX_EXT_FINETUNE THEN
+                            player.channel(nChannel).c2Spd = __MODPlayer_GetS3MC2Spd(nOpY)
+                            IF player.channel(nChannel).oplKeyOn THEN
+                                player.channel(nChannel).period = __MODPlayer_GetFMNotePeriod(player, nChannel, CLNG(player.channel(nChannel).note))
+                                __MODPlayer_ApplyFMPeriod player, nChannel, player.channel(nChannel).period
+                            END IF
+                        ELSEIF nOpX = __MODPLAYER_FX_EXT_PATTERN_DELAY THEN
                             IF player.song.patternDelay = 0 _ANDALSO nOpY > 0 THEN player.song.patternDelay = nOpY
                         ELSEIF nOpX = __MODPLAYER_FX_EXT_PATTERN_LOOP THEN
                             loopChannelFM = 0
@@ -1719,15 +1751,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                         END IF
                 END SELECT
             END IF
-            IF nEffect <> __MODPLAYER_FX_VIBRATO _ANDALSO nEffect <> __MODPLAYER_FX_VIBRATO_FINE _ANDALSO nEffect <> __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE THEN
-                IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).oplKeyOn _ANDALSO player.channel(nChannel).oplFNum > 0 THEN
-                    DIM oplChRest AS _UNSIGNED _BYTE: oplChRest = player.channel(nChannel).oplChannel
-                    Opal_Write player.opl, &HA0 + oplChRest, player.channel(nChannel).oplFNum AND &HFF
-                    DIM regB0Rest AS _UNSIGNED _BYTE
-                    regB0Rest = &H20 OR _SHL(player.channel(nChannel).oplBlock AND 7, 2) OR (_SHR(player.channel(nChannel).oplFNum, 8) AND 3)
-                    Opal_Write player.opl, &HB0 + oplChRest, regB0Rest
-                END IF
-            END IF
+            IF player.song.format = MODPLAYER_FORMAT_RAD THEN __MODPlayer_UpdateRADChannelEffects player, nChannel, nEffect, nOperand
             _CONTINUE
         END IF
 
@@ -2317,10 +2341,10 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
             IF player.channel(nChannel).period > 0 THEN __MODPlayer_DoInvertLoop player, nChannel ' called every tick
 
             SELECT CASE nEffect
-                CASE __MODPLAYER_FX_ARPEGGIO
+                CASE __MODPLAYER_FX_ARPEGGIO, __MODPLAYER_FX_ARPEGGIO_MEMORY
                     DIM arpParam AS _UNSIGNED _BYTE
                     arpParam = nOperand
-                    IF arpParam = 0 _ANDALSO __MODPlayer_UsesS3MSemantics(player) THEN arpParam = player.channel(nChannel).lastArpeggio
+                    IF nEffect = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN arpParam = player.channel(nChannel).lastArpeggio
                     IF arpParam _ANDALSO player.channel(nChannel).period > 0 THEN
                         DIM arpX AS _UNSIGNED _BYTE: arpX = _SHR(arpParam, 4)
                         DIM arpY AS _UNSIGNED _BYTE: arpY = arpParam AND &HF

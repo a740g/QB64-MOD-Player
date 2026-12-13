@@ -107,6 +107,7 @@ CONST __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE~%% = 34~%%
 CONST __MODPLAYER_FX_PANBRELLO~%% = 35~%%
 CONST __MODPLAYER_FX_MIDI_MACRO~%% = 36~%%
 CONST __MODPLAYER_FX_STEREO_CONTROL~%% = 37~%% ' Legacy S3M SAx channel panning
+CONST __MODPLAYER_FX_ARPEGGIO_MEMORY~%% = 38~%% ' Explicit S3M J00, distinct from an empty cell
 
 TYPE __MODPlayerNote
     note AS _UNSIGNED _BYTE ' contains info on 1 note
@@ -193,7 +194,7 @@ TYPE __MODPlayerChannel
     isMuted AS _BYTE ' whether channel is user-muted
     patternLoopRow AS INTEGER ' this (signed) is the beginning of the loop in the pattern for effect E6x
     patternLoopRowCounter AS _UNSIGNED _BYTE ' this is a loop counter for effect E6x
-    portamentoTo AS LONG ' frequency to porta to value for E3x
+    portamentoTo AS LONG ' target period, or packed OPL block and F-number for RAD
     portamentoSpeed AS _UNSIGNED _BYTE ' porta speed for E3x
     vibratoPosition AS _BYTE ' vibrato position in the sine table for E4x (signed)
     vibratoSpeed AS _UNSIGNED _BYTE ' vibrato speed
@@ -217,6 +218,8 @@ TYPE __MODPlayerChannel
     oplBlock AS _UNSIGNED _BYTE ' current octave block sent to OPL
     oplKeyOn AS _BYTE ' whether key is active on OPL
     oplCarrierTotalLevel AS _UNSIGNED _BYTE ' current carrier total level
+    fmArpeggioPeriod AS LONG ' last arpeggio step, available to a slide on the next row
+    deferFMTonePortamento AS _BYTE ' an FM tone portamento target takes effect on the next row
     amStage AS _UNSIGNED _BYTE ' current AM envelope stage (0-5)
     amLevel AS LONG ' current AM envelope level (0-256)
     amSustainCounter AS LONG ' remaining ticks in sustain stage
@@ -265,6 +268,9 @@ TYPE __MODPlayerSong
     useST300VolumeSlides AS _BYTE ' ST3.00 volume slides (automatically enabled if tracker version is <= 0x1300) - if enabled, all volume slides occur every tick
     hasSpecialCustomData AS _BYTE ' special custom data in file (uses "Special" field)
     hasFMChannels AS _BYTE ' true if song contains AdLib FM channels
+    usesOPL3Waveforms AS _BYTE ' S3M uses an operator waveform from the OPL3 set
+    useST3PortamentoAfterArpeggio AS _BYTE ' E/F slides start from the last arpeggio step
+    useST3FMTonePortamento AS _BYTE ' G/L with an FM note applies the target on the following row
     isStereo AS _BYTE ' true if song uses stereo panning, false for mono
     pcmMasterGain AS SINGLE ' S3M master volume and channel attenuation multiplier for PCM channels
     fmMasterGain AS SINGLE ' OPL FM mixer gain multiplier (attenuated for mono)

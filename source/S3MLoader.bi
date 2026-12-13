@@ -76,11 +76,11 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     '_ECHO "hasSpecialCustomData =" + STR$(player.song.hasSpecialCustomData)
 
     ' Read "Created with tracker / version" info
-    word1 = StringFile_ReadInteger(memFile)
-    '_ECHO "CWT/V = " + HEX$(word1)
+    DIM trackerVersion AS _UNSIGNED INTEGER: trackerVersion = StringFile_ReadInteger(memFile)
+    '_ECHO "CWT/V = " + HEX$(trackerVersion)
 
     ' ST3.00 does volumeslides on EVERY tick. So we'll update the flag
-    player.song.useST300VolumeSlides = player.song.useST300VolumeSlides _ORELSE (word1 = &H1300)
+    player.song.useST300VolumeSlides = player.song.useST300VolumeSlides _ORELSE (trackerVersion = &H1300)
     '_ECHO "useST300VolumeSlides =" + STR$(player.song.useST300VolumeSlides)
 
     ' Read the sample format type
@@ -135,8 +135,7 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         player.song.fmMasterGain = 1.0!
     END IF
 
-    ' Skip Ultrasound ultra-click removal crap
-    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' 1 byte
+    DIM ultraClicks AS _UNSIGNED _BYTE: ultraClicks = StringFile_ReadByte(memFile)
 
     ' Read and store if we have to load default pan values later
     byte1 = StringFile_ReadByte(memFile)
@@ -144,8 +143,22 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     DIM useDefaultPanning AS _BYTE: useDefaultPanning = (byte1 = 252)
     '_ECHO "useDefaultPanning =" + STR$(useDefaultPanning)
 
-    ' Skip 8 reserved bytes and the 2 byte special parapointer
-    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 10
+    DIM trackerBuild AS _UNSIGNED INTEGER: trackerBuild = StringFile_ReadInteger(memFile)
+    ' Skip the rest of the reserved area and the special parapointer.
+    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 8
+
+    DIM trackerFamily AS _UNSIGNED INTEGER: trackerFamily = trackerVersion AND &HF000
+    IF trackerFamily = &H1000 THEN
+        ' Early exporters also wrote 1320h. ST3.20 songs with a pan table set ultra-click removal.
+        IF trackerVersion <> &H1320 _ORELSE ultraClicks <> 0 _ORELSE NOT useDefaultPanning THEN
+            player.song.useST3PortamentoAfterArpeggio = _TRUE
+            player.song.useST3FMTonePortamento = (trackerVersion > &H1301)
+        END IF
+    ELSEIF (trackerVersion AND &HFF00) = &H5100 THEN
+        ' OpenMPT adopted these ST3 behaviors in 1.27 and 1.31.00.13 respectively.
+        player.song.useST3PortamentoAfterArpeggio = (trackerVersion >= &H5127)
+        player.song.useST3FMTonePortamento = (trackerVersion > &H5131 _ORELSE (trackerVersion = &H5131 _ANDALSO trackerBuild >= &HD))
+    END IF
 
     ' Load channel info and count total channels
     DIM channelInfo(0 TO __MODPLAYER_MTM_S3M_CHANNEL_MAX) AS _UNSIGNED _BYTE ' channel info that we'll use later
@@ -359,6 +372,12 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
             DIM adlibIdx AS LONG
             FOR adlibIdx = 0 TO 11
                 player.instrument(i).adlib(adlibIdx) = StringFile_ReadByte(memFile)
+            NEXT adlibIdx
+            ' Some newer S3Ms use waveforms 4-7, which require OPL3 mode.
+            DIM waveform AS _UNSIGNED _BYTE
+            FOR adlibIdx = 8 TO 9
+                waveform = player.instrument(i).adlib(adlibIdx)
+                IF waveform >= 4 _ANDALSO waveform <= 7 THEN player.song.usesOPL3Waveforms = _TRUE
             NEXT adlibIdx
 
             ' Read volume (offset 1Ch)
@@ -577,7 +596,11 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                                 player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_TREMOR
 
                             CASE &HA ' Jxy Arpeggio
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_ARPEGGIO
+                                IF player.pattern(i).note(row, chan).operand = 0 THEN
+                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
+                                ELSE
+                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_ARPEGGIO
+                                END IF
 
                             CASE &HB ' Kxy Volume Slide + Vibrato
                                 player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE

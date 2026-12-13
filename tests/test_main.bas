@@ -1259,6 +1259,28 @@ SUB Test_RAD_Playback
     MODPlayer_Finalize player
     TEST_CASE_END
 
+    TEST_CASE_BEGIN "RAD: RASTER.RAD slides use the native F-number table"
+    DIM raster AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(raster, "mods/RASTER.RAD"), "Load RASTER.RAD"
+    MODPlayer_Play raster
+    raster.song.tickPattern = raster.order(0)
+    raster.song.tickPatternRow = 0
+    raster.song.tick = 0
+    __MODPlayer_UpdateRow raster
+    TEST_CHECK raster.opl.chan(6).fNumber = 368 AND raster.opl.chan(6).block = 3, "Opening portamento bends the note on tick zero"
+    FOR u = 1 TO 3
+        raster.song.tick = u
+        __MODPlayer_UpdateTick raster
+    NEXT u
+    TEST_CHECK raster.opl.chan(6).fNumber = 383, "Portamento applies five F-number units per tick"
+    raster.song.tickPatternRow = 1
+    raster.song.tick = 0
+    __MODPlayer_UpdateRow raster
+    TEST_CHECK raster.opl.chan(6).fNumber = 385 AND raster.opl.chan(6).block = 3, "Tone portamento reaches the native D-3 pitch on tick zero"
+    TEST_CHECK raster.channel(6).instrument = 10, "Tone portamento preserves the playing patch"
+    MODPlayer_Finalize raster
+    TEST_CASE_END
+
     TEST_CASE_BEGIN "RAD: Load and playback all bundled RAD files"
     DIM radFiles(0 TO 12) AS STRING
     radFiles(0) = "mods/ADLIBSP.RAD"
@@ -1289,6 +1311,7 @@ SUB Test_RAD_Playback
 
         MODPlayer_Play radPlayer
         TEST_CHECK radPlayer.song.isPlaying, "Is playing: " + radFiles(rIdx)
+        IF radFiles(rIdx) = "mods/CRYSTAL2.RAD" THEN TEST_CHECK radPlayer.song.speed = 2, "Crystal 2 starts at two ticks per row"
         DIM tickU AS LONG
         FOR tickU = 1 TO 20
             MODPlayer_Update radPlayer, 0.05
@@ -1937,6 +1960,26 @@ SUB Test_Opal_RhythmMode
     NEXT i
     TEST_CHECK hasSound, "Rhythm mode generated sound output"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "Opal: Snare uses the silent hi-hat oscillator"
+    Opal_Initialize chip, OPAL_OPL3_SAMPLE_RATE
+    Opal_Write chip, &H31, &H21
+    Opal_Write chip, &H34, &H21
+    Opal_Write chip, &H74, &HF0
+    Opal_Write chip, &HA7, 57
+    Opal_Write chip, &HB7, &H11
+    Opal_Write chip, &HBD, &H28
+
+    DIM snareSamples(0 TO 1999) AS SINGLE
+    Opal_MixSamples chip, snareSamples(), 1000, 1!
+    DIM minSample AS SINGLE, maxSample AS SINGLE
+    FOR i = 400 TO 1998 STEP 2
+        minSample = _MIN(minSample, snareSamples(i))
+        maxSample = _MAX(maxSample, snareSamples(i))
+    NEXT i
+    TEST_CHECK minSample < -0.07! AND maxSample > 0.07!, "The snare remains audible after the attack with an unkeyed hi-hat"
+    TEST_CHECK _MAX(-minSample, maxSample) <= 8170! * OPAL_DEFAULT_GAIN / 32768!, "Snare gain is applied once per output"
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for Opal OPL2 and OPL3 mode controls, bank aliasing rejection, and waveform gating.
@@ -1987,6 +2030,26 @@ SUB Test_Opal_OPL2_OPL3_Modes
     TEST_CHECK Opal_GetChipType(chip) = OPAL_CHIP_TYPE_OPL2, "Chip type returned to OPL2"
 
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "Opal: Paired operators follow the lead channel in both banks"
+    Opal_Initialize chip, OPAL_OPL3_SAMPLE_RATE
+    Opal_SetChipType chip, OPAL_CHIP_TYPE_OPL3
+    Opal_Write chip, &H104, &H09 ' Pair 0+3 and 9+12
+    Opal_Write chip, &HA0, &H43
+    Opal_Write chip, &HB0, &H31
+    Opal_Write chip, &HA3, &H9A
+    Opal_Write chip, &HB3, &H0E ' Tail register writes must leave the four-op key on
+    Opal_Write chip, &H1A0, &H86
+    Opal_Write chip, &H1B0, &H32
+    Opal_Write chip, &H1A3, &H9A
+    Opal_Write chip, &H1B3, &H0E
+    TEST_CHECK chip.chan(3).chanType = OPAL_CHANNEL_TYPE_4OP2, "Bank 0 tail uses pair bit 0"
+    TEST_CHECK chip.chan(12).chanType = OPAL_CHANNEL_TYPE_4OP2, "Bank 1 tail uses pair bit 3"
+    DIM pairSamples(0 TO 31) AS SINGLE
+    Opal_MixSamples chip, pairSamples(), 16, 1!
+    TEST_CHECK chip.op(0).phase > 0 AND chip.op(0).phase = chip.op(6).phase, "Bank 0 tail follows the lead pitch"
+    TEST_CHECK chip.op(18).phase > 0 AND chip.op(18).phase = chip.op(24).phase, "Bank 1 tail follows the lead pitch"
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for Scream Tracker 3 AdLib / FM modules.
@@ -2001,8 +2064,9 @@ SUB Test_MODPlayer_S3M_AdLib
 
     MODPlayer_Play player1
     TEST_CHECK MODPlayer_IsPlaying(player1), "Playing adlibsp.s3m"
+    TEST_CHECK_FALSE Opal_IsOPL3(player1.opl), "Classic AdLib S3M uses OPL2 waveforms"
     MODPlayer_Update player1, 0.05
-    TEST_CHECK player1.channel(0).oplFNum = 856, "S3M E-3 note maps to the expected OPL F-number"
+    TEST_CHECK player1.channel(0).oplFNum = 864, "S3M E-3 uses the instrument's C2SPD of 8300 Hz"
     TEST_CHECK player1.channel(0).oplBlock = 2, "S3M E-3 note maps to the expected OPL block"
 
     DIM hasFMOutput AS _BYTE
@@ -2064,6 +2128,17 @@ SUB Test_MODPlayer_S3M_AdLib
     TEST_CHECK_FALSE MODPlayer_IsPlaying(player3), "Stopped Shrubbing.s3m"
     MODPlayer_Finalize player3
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "MODPlayer: S3M with OPL3 waveforms"
+    DIM player4 AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player4, "mods/No Mercy [s13], C64 SID.s3m"), "Load No Mercy"
+    MODPlayer_Play player4
+    TEST_CHECK Opal_IsOPL3(player4.opl), "No Mercy enables the OPL3 waveform set"
+    __MODPlayer_UpdateFMChannelRow player4, 4, 48, 7, __MODPLAYER_NOTE_NO_VOLUME
+    TEST_CHECK player4.opl.op(0).waveform = 6 AND player4.opl.op(3).waveform = 6, "No Mercy preserves the square wave on both operators"
+    TEST_CHECK player4.opl.chan(0).outputEnable = 3, "OPL3 patch routes audio through both outputs"
+    MODPlayer_Finalize player4
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests S3M OPL percussion pitch and independent drum key state.
@@ -2097,9 +2172,10 @@ SUB Test_MODPlayer_S3M_FMDrums
     player.instrument(0).adlib(10) = &H00
     player.instrument(0).adlib(11) = &H00
 
+    __MODPlayer_LoadTables
     Opal_Initialize player.opl, 49716
     __MODPlayer_UpdateFMChannelRow player, 0, 48, 1, __MODPLAYER_NOTE_NO_VOLUME
-    TEST_CHECK player.channel(0).oplFNum = 686, "Bass drum note uses linear semitone pitch"
+    TEST_CHECK player.channel(0).oplFNum = 690, "FM drums use the S3M middle C pitch"
     TEST_CHECK player.channel(0).oplBlock = 3, "Bass drum note sets the expected OPL block"
     TEST_CHECK player.opl.rhythmMode <> 0, "FM drum channel enables OPL rhythm mode"
     TEST_CHECK (player.opl.op(12).key AND 2) <> 0, "Bass drum key turns on"
@@ -2142,21 +2218,20 @@ SUB Test_MODPlayer_S3M_FMDrums
     TEST_CHECK player.opl.op(13).totalLevel = 25, "Hi-Hat patch sets modulator totalLevel"
     TEST_CHECK player.opl.op(16).totalLevel = 15, "Snare patch sets carrier totalLevel"
 
-    ' Test FM Portamento Octave Crossing
+    ' A period slide can cross an OPL block boundary without a jump in pitch.
     player.channel(0).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY
     player.channel(0).oplChannel = 0
-    player.channel(0).oplFNum = 1020
-    player.channel(0).oplBlock = 3
     player.channel(0).oplKeyOn = -1
-    __MODPlayer_FMDoPortamentoUp player, 0, 10
+    player.channel(0).period = 1170
+    __MODPlayer_DoFMPortamento player, 0, __MODPLAYER_FX_PORTA_EXTRA_FINE_UP, 12, _FALSE
+    TEST_CHECK player.channel(0).period = 1122, "F0C subtracts 48 period units"
     TEST_CHECK player.channel(0).oplBlock = 4, "Portamento up crossed octave 3 to 4"
-    TEST_CHECK player.channel(0).oplFNum = 515, "Portamento up recalculated FNum"
+    TEST_CHECK player.channel(0).oplFNum = 526, "Portamento up recalculated FNum"
 
-    player.channel(0).oplFNum = 514
-    player.channel(0).oplBlock = 4
-    __MODPlayer_FMDoPortamentoDown player, 0, 10
+    __MODPlayer_DoFMPortamento player, 0, __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN, 12, _FALSE
+    TEST_CHECK player.channel(0).period = 1170, "E0C restores the original period"
     TEST_CHECK player.channel(0).oplBlock = 3, "Portamento down crossed octave 4 to 3"
-    TEST_CHECK player.channel(0).oplFNum = 1008, "Portamento down recalculated FNum"
+    TEST_CHECK player.channel(0).oplFNum = 1009, "Portamento down recalculated FNum"
 
     ' Test FM Panning
     __MODPlayer_SetChannelPanning player, 0, 0
@@ -2408,6 +2483,7 @@ SUB Test_S3M_Effects
     TEST_CHECK SoftSynth_GetVoiceFrequency(player.synth, 0) = expectedFreq1, "Tick 1 arpeggio frequency matches note+3"
 
     ' Now test J00 (recall memory)
+    player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
     player.pattern(0).note(0, 0).operand = 0
     __MODPlayer_UpdateRow player
     TEST_CHECK player.channel(0).lastArpeggio = &H37, "J00 preserves lastArpeggio"
@@ -2446,23 +2522,85 @@ SUB Test_S3M_Effects
     DIM playerFM AS MODPlayer
     TEST_REQUIRE MODPlayer_LoadFromDisk(playerFM, "mods/adlib.s3m"), "Load adlib.s3m"
     MODPlayer_Play playerFM
-    ' Channel 4 is FM melody
-    playerFM.channel(4).note = 36
-    playerFM.channel(4).oplKeyOn = -1
-    playerFM.channel(4).lastArpeggio = &H47
-    playerFM.song.tickPattern = playerFM.order(playerFM.song.orderPosition)
+    playerFM.instrument(0).c2Spd = 8363
+    TEST_CHECK playerFM.song.useST3PortamentoAfterArpeggio, "Scream Tracker 3.00 uses the final arpeggio step for portamento"
+    playerFM.song.tickPattern = playerFM.order(0)
     playerFM.song.tickPatternRow = 0
-    playerFM.pattern(playerFM.song.tickPattern).note(0, 4).effect = __MODPLAYER_FX_ARPEGGIO
-    playerFM.pattern(playerFM.song.tickPattern).note(0, 4).operand = 0 ' J00
+    DIM patternFM AS LONG: patternFM = playerFM.song.tickPattern
+    playerFM.pattern(patternFM).note(0, 4).note = 48
+    playerFM.pattern(patternFM).note(0, 4).instrument = 1
+    playerFM.pattern(patternFM).note(0, 4).volume = __MODPLAYER_NOTE_NO_VOLUME
+    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_ARPEGGIO
+    playerFM.pattern(patternFM).note(0, 4).operand = &H37
+    playerFM.song.tick = 0
+    __MODPlayer_UpdateRow playerFM
+    TEST_CHECK playerFM.channel(4).oplFNum = 690 AND playerFM.channel(4).oplBlock = 3, "Arpeggio starts at C-4"
 
-    ' Tick 1: arpeggio modulation
     playerFM.song.tick = 1
-    __MODPlayer_UpdateFMChannelTick playerFM, 4, __MODPLAYER_FX_ARPEGGIO, 0
-    TEST_CHECK playerFM.channel(4).oplKeyOn = -1, "FM voice remains active during arpeggio"
-    TEST_CHECK playerFM.channel(4).lastArpeggio = &H47, "FM J00 memory intact"
+    __MODPlayer_UpdateTick playerFM
+    TEST_CHECK playerFM.channel(4).oplFNum = 820 AND playerFM.channel(4).oplBlock = 3, "J37 raises C-4 by three semitones on tick one"
+
+    playerFM.pattern(patternFM).note(0, 4).note = __MODPLAYER_NOTE_NONE
+    playerFM.pattern(patternFM).note(0, 4).instrument = 0
+    playerFM.pattern(patternFM).note(0, 4).effect = 0
+    playerFM.pattern(patternFM).note(0, 4).operand = 0
+    playerFM.song.tick = 0
+    __MODPlayer_UpdateRow playerFM
+    playerFM.song.tick = 1
+    __MODPlayer_UpdateTick playerFM
+    TEST_CHECK playerFM.channel(4).oplFNum = 690 AND playerFM.channel(4).oplBlock = 3, "Empty row restores and holds C-4"
+
+    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
+    playerFM.song.tick = 0
+    __MODPlayer_UpdateRow playerFM
+    playerFM.song.tick = 2
+    __MODPlayer_UpdateTick playerFM
+    TEST_CHECK playerFM.channel(4).oplFNum = 518 AND playerFM.channel(4).oplBlock = 4, "J00 recalls the seven-semitone step on tick two"
+    TEST_CHECK playerFM.channel(4).oplKeyOn, "FM voice remains keyed through arpeggio changes"
+
+    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+    playerFM.pattern(patternFM).note(0, 4).operand = 4
+    playerFM.song.tick = 0
+    __MODPlayer_UpdateRow playerFM
+    TEST_CHECK playerFM.channel(4).period = 1140, "F04 starts from the last arpeggio step"
+    playerFM.song.tick = 1
+    __MODPlayer_UpdateTick playerFM
+    TEST_CHECK playerFM.channel(4).period = 1124, "F04 applies its step on the next tick"
 
     MODPlayer_Stop playerFM
     MODPlayer_Finalize playerFM
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "S3M Effects: FM tone portamento timing"
+    DIM playerG AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerG, "mods/jhmmid72.s3m"), "Load a Scream Tracker 3.20 module"
+    TEST_CHECK playerG.song.useST3FMTonePortamento, "Scream Tracker 3.20 defers FM tone portamento targets"
+    MODPlayer_Play playerG
+    DIM channelG AS LONG
+    DO WHILE playerG.channel(channelG).subtype <> __MODPLAYER_INSTRUMENT_FM_MELODY
+        channelG = channelG + 1
+    LOOP
+    playerG.instrument(0).c2Spd = 8363
+    __MODPlayer_UpdateFMChannelRow playerG, channelG, 48, 1, __MODPLAYER_NOTE_NO_VOLUME
+    playerG.song.tickPattern = playerG.order(0)
+    DIM patternG AS LONG: patternG = playerG.song.tickPattern
+    playerG.pattern(patternG).note(0, channelG).note = 50
+    playerG.pattern(patternG).note(0, channelG).instrument = 0
+    playerG.pattern(patternG).note(0, channelG).volume = __MODPLAYER_NOTE_NO_VOLUME
+    playerG.pattern(patternG).note(0, channelG).effect = __MODPLAYER_FX_PORTAMENTO
+    playerG.pattern(patternG).note(0, channelG).operand = 4
+    playerG.song.tick = 0
+    __MODPlayer_UpdateRow playerG
+    playerG.song.tick = 1
+    __MODPlayer_UpdateTick playerG
+    TEST_CHECK playerG.channel(channelG).period = 1712, "The G04 row with a note keeps the previous pitch"
+
+    playerG.pattern(patternG).note(0, channelG).note = __MODPLAYER_NOTE_NONE
+    playerG.pattern(patternG).note(0, channelG).operand = 0
+    playerG.song.tick = 0
+    __MODPlayer_UpdateRow playerG
+    TEST_CHECK playerG.channel(channelG).period = 1524, "The target pitch takes effect on the next row"
+    MODPlayer_Finalize playerG
     TEST_CASE_END
 END SUB
 

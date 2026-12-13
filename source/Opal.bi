@@ -331,7 +331,8 @@ FUNCTION __Opal_ChannelIsPairTail% (ch AS _UNSIGNED LONG)
 END FUNCTION
 
 FUNCTION __Opal_ChannelPairBit~& (ch AS _UNSIGNED LONG)
-    __Opal_ChannelPairBit = (ch \ __OPAL_CHANNELS_PER_BANK) * __OPAL_PAIRS_PER_BANK + (ch MOD __OPAL_CHANNELS_PER_BANK)
+    ' Each bank has three pair bits. The lead and tail of a pair share a bit.
+    __Opal_ChannelPairBit = (ch \ __OPAL_CHANNELS_PER_BANK) * __OPAL_PAIRS_PER_BANK + (ch MOD __OPAL_PAIRS_PER_BANK)
 END FUNCTION
 
 FUNCTION __Opal_ChannelIsPaired% (opl AS Opal, ch AS _UNSIGNED LONG)
@@ -497,7 +498,7 @@ SUB __Opal_ChannelKey (opl AS Opal, ch AS _UNSIGNED LONG, slotCount AS _UNSIGNED
             DIM prevKey AS _UNSIGNED _BYTE
             prevKey = opl.op(slot).key
             opl.op(slot).key = (prevKey AND 2) OR (keyState AND 1)
-            IF (prevKey AND 1) <> 0 _ANDALSO (keyState AND 1) = 0 THEN
+            IF (prevKey = 0) XOR (opl.op(slot).key = 0) THEN
                 opl.op(slot).envelopeStage = OPAL_ENVELOPE_STAGE_RELEASE
             END IF
         END IF
@@ -602,7 +603,7 @@ SUB __Opal_WriteRhythm (opl AS Opal, valByte AS _UNSIGNED _BYTE)
         DIM prevKey AS _UNSIGNED _BYTE
         prevKey = opl.op(slot).key
         opl.op(slot).key = (prevKey AND 1) OR _SHL(keyBit, 1)
-        IF (prevKey AND 2) <> 0 _ANDALSO keyBit = 0 THEN
+        IF (prevKey = 0) XOR (opl.op(slot).key = 0) THEN
             opl.op(slot).envelopeStage = OPAL_ENVELOPE_STAGE_RELEASE
         END IF
     NEXT i
@@ -757,7 +758,6 @@ SUB __Opal_CloseSample (opl AS Opal)
 END SUB
 
 SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
-    SHARED __Opal_Algorithms() AS __OpalAlgorithm
     SHARED __Opal_ExponentRom() AS _UNSIGNED INTEGER
     SHARED __Opal_KslRom() AS _UNSIGNED _BYTE
     SHARED __Opal_LogSinTable() AS _UNSIGNED INTEGER
@@ -784,8 +784,15 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         DIM stage AS LONG: stage = opl.op(slot).envelopeStage
         DIM level AS _UNSIGNED LONG: level = opl.op(slot).envelope
 
-        ' Fast path: inactive silent operator
-        IF (NOT keyActive) _ANDALSO (stage = OPAL_ENVELOPE_STAGE_RELEASE) _ANDALSO (level >= __OPAL_ENVELOPE_SILENT) THEN
+        ' The noise generator runs for every slot, including silent slots.
+        DIM noiseBit AS _UNSIGNED LONG: noiseBit = opl.noise AND 1
+        DIM feedbackBit AS _UNSIGNED LONG: feedbackBit = (opl.noise XOR _SHR(opl.noise, 14)) AND 1
+        opl.noise = _SHR(opl.noise, 1) OR _SHL(feedbackBit, 22)
+
+        ' Snare, hi-hat and cymbal use these two phases even when their operators are silent.
+        DIM silentOperator AS _BYTE
+        silentOperator = (NOT keyActive) _ANDALSO (stage = OPAL_ENVELOPE_STAGE_RELEASE) _ANDALSO (level >= __OPAL_ENVELOPE_SILENT)
+        IF silentOperator _ANDALSO slot <> __OPAL_HI_HAT_SLOT _ANDALSO slot <> __OPAL_CYMBAL_SLOT THEN
             opl.op(slot).out = 0
             opl.op(slot).prevOut = 0
             GOTO __Opal_SkipSlot
@@ -907,10 +914,6 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         DIM phase AS _UNSIGNED LONG: phase = _SHR(opl.op(slot).phase, 9) AND &HFFFF~%
         IF keyOn THEN opl.op(slot).phase = incr ELSE opl.op(slot).phase = opl.op(slot).phase + incr
 
-        DIM noiseBit AS _UNSIGNED LONG: noiseBit = opl.noise AND 1
-        DIM feedbackBit AS _UNSIGNED LONG: feedbackBit = (opl.noise XOR _SHR(opl.noise, 14)) AND 1
-        opl.noise = _SHR(opl.noise, 1) OR _SHL(feedbackBit, 22)
-
         IF slot = __OPAL_HI_HAT_SLOT THEN opl.hiHatPhase = phase AND &HFFFF~%
 
         IF opl.rhythmMode <> 0 THEN
@@ -926,6 +929,11 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
                 opl.cymbalPhase = phase AND &HFFFF~%
                 phase = _SHL(__Opal_CymbalBit(opl), 9) OR __OPAL_CYMBAL_PHASE
             END IF
+        END IF
+        IF silentOperator THEN
+            opl.op(slot).out = 0
+            opl.op(slot).prevOut = 0
+            GOTO __Opal_SkipSlot
         END IF
 
         ' Operator modulation inlined
@@ -1008,20 +1016,18 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         END IF
 
         __Opal_SkipSlot:
-        ' Channel mixing inlined at designated slots
+        ' The routing list already repeats outputs that have a gain of two.
         IF slot = __OPAL_LEFT_SUM_SLOT THEN
             DIM chL AS LONG
             FOR chL = 0 TO OPAL_CHANNEL_COUNT - 1
                 IF (opl.chan(chL).outputEnable AND 1) <> 0 THEN
                     DIM vSumL AS LONG: vSumL = 0
-                    DIM algoIdxL AS LONG: algoIdxL = opl.chan(chL).algorithm
                     DIM kL AS LONG
                     FOR kL = 0 TO 3
                         DIM srcL AS _UNSIGNED _BYTE: srcL = opl.chan(chL).outSource(kL)
                         IF srcL = OPAL_OP_NONE THEN EXIT FOR
                         vSumL = vSumL + opl.op(srcL).out
                     NEXT kL
-                    vSumL = vSumL * __Opal_Algorithms(algoIdxL).gain
                     DIM prodL AS LONG: prodL = vSumL * opl.chan(chL).leftPan
                     IF prodL >= 0 THEN leftSum = leftSum + _SHR(prodL, 8) ELSE leftSum = leftSum + (NOT _SHR(NOT prodL, 8))
                 END IF
@@ -1031,14 +1037,12 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
             FOR chR = 0 TO OPAL_CHANNEL_COUNT - 1
                 IF (opl.chan(chR).outputEnable AND 2) <> 0 THEN
                     DIM vSumR AS LONG: vSumR = 0
-                    DIM algoIdxR AS LONG: algoIdxR = opl.chan(chR).algorithm
                     DIM kR AS LONG
                     FOR kR = 0 TO 3
                         DIM srcR AS _UNSIGNED _BYTE: srcR = opl.chan(chR).outSource(kR)
                         IF srcR = OPAL_OP_NONE THEN EXIT FOR
                         vSumR = vSumR + opl.op(srcR).out
                     NEXT kR
-                    vSumR = vSumR * __Opal_Algorithms(algoIdxR).gain
                     DIM prodR AS LONG: prodR = vSumR * opl.chan(chR).rightPan
                     IF prodR >= 0 THEN rightSum = rightSum + _SHR(prodR, 8) ELSE rightSum = rightSum + (NOT _SHR(NOT prodR, 8))
                 END IF

@@ -39,7 +39,7 @@ FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
     DIM flags AS _UNSIGNED _BYTE: flags = StringFile_ReadByte(memFile)
     DIM spd AS _UNSIGNED _BYTE: spd = flags AND &H1F
-    IF spd <= 2 THEN spd = 6
+    IF spd = 0 THEN spd = __MODPLAYER_SONG_SPEED_DEFAULT
 
     DIM isSlowTimer AS _BYTE: isSlowTimer = ((flags AND &H40) <> 0)
     DIM songBPM AS _UNSIGNED INTEGER

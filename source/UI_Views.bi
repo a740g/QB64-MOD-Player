@@ -635,7 +635,9 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                 IF nSmp = 0 THEN smpStr = "--" ELSE smpStr = RIGHT$("0" + _TOSTR$(nSmp), 2)
 
                 DIM fxStr AS STRING
-                IF nFx = 0 _ANDALSO nOp = 0 THEN
+                IF nFx = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN
+                    fxStr = "00 00"
+                ELSEIF nFx = 0 _ANDALSO nOp = 0 THEN
                     fxStr = "-- --"
                 ELSE
                     fxStr = RIGHT$("0" + HEX$(nFx), 2) + " " + RIGHT$("0" + HEX$(nOp), 2)
