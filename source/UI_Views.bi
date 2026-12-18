@@ -410,6 +410,38 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     UI_DrawHeader = action
 END FUNCTION
 
+''' @brief Records the active non-playlist view to restore when playback starts or resumes.
+''' @param isPlaying _TRUE when a module is actively playing, _FALSE when idle.
+''' @param currentView Current active view mode.
+''' @param resumeView In/Out: Remembered non-playlist view mode for playback start/resume.
+SUB UI_RecordResumeView (isPlaying AS _BYTE, currentView AS INTEGER, resumeView AS INTEGER)
+    IF isPlaying _ANDALSO currentView <> UI_VIEW_MODE_PLAYLIST THEN
+        IF currentView >= UI_VIEW_MODE_TRACKER _ANDALSO currentView <= UI_VIEW_MODE_VISUALIZER THEN
+            resumeView = currentView
+        END IF
+    END IF
+END SUB
+
+''' @brief Updates currentView when transitioning between playing and idle states without losing resumeView.
+''' @param isPlaying _TRUE when playback started/resumed, _FALSE when playback stopped/ended.
+''' @param currentView In/Out: Active view mode adjusted for current playback state.
+''' @param resumeView Remembered non-playlist view mode to restore when playback starts/resumes.
+SUB UI_ApplyPlaybackView (isPlaying AS _BYTE, currentView AS INTEGER, resumeView AS INTEGER)
+    IF isPlaying THEN
+        IF currentView <> UI_VIEW_MODE_PLAYLIST THEN
+            IF resumeView >= UI_VIEW_MODE_TRACKER _ANDALSO resumeView <= UI_VIEW_MODE_VISUALIZER _ANDALSO resumeView <> UI_VIEW_MODE_PLAYLIST THEN
+                currentView = resumeView
+            ELSE
+                currentView = UI_VIEW_MODE_TRACKER
+            END IF
+        END IF
+    ELSE
+        IF currentView <> UI_VIEW_MODE_PLAYLIST THEN
+            currentView = UI_VIEW_MODE_VISUALIZER
+        END IF
+    END IF
+END SUB
+
 ''' @brief Determines which F-key (1-10, 30, 31) softkey text hitbox covers a text column on the bottom row.
 ''' @param col The 1-based text column (1 to 144).
 ''' @return Key index (1-10, 30, 31) if clicked within text hitbox, 0 otherwise.

@@ -53,6 +53,7 @@ CONST APP_TRACKER_FILE_PATTERNS = "*.mod|*.MOD|*.Mod|*.mtm|*.MTM|*.Mtm|*.s3m|*.S
 ' Global state variables
 DIM GlobalPlaylist AS Playlist
 DIM CurrentView AS INTEGER
+DIM ResumeView AS INTEGER
 DIM TrackerChanOffset AS LONG
 DIM SelectedInstrument AS LONG
 DIM InstrumentScrollOffset AS LONG
@@ -90,6 +91,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
     SHARED CurrentView AS INTEGER
+    SHARED ResumeView AS INTEGER
     SHARED TrackerChanOffset AS LONG
     SHARED SelectedInstrument AS LONG
     SHARED InstrumentScrollOffset AS LONG
@@ -100,6 +102,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
     GlobalPlaylist.currentIndex = trackIdx
     DIM filePath AS STRING: filePath = GlobalPlaylist.entries(trackIdx).filePath
 
+    UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
     IF Player.song.isPlaying THEN MODPlayer_Stop Player
 
     DIM success AS _BYTE
@@ -118,9 +121,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
         SelectedInstrument = 1
         InstrumentScrollOffset = 1
         CommentScrollOffset = 1
-        IF CurrentView <> UI_VIEW_MODE_PLAYLIST THEN
-            CurrentView = UI_VIEW_MODE_TRACKER
-        END IF
+        UI_ApplyPlaybackView _TRUE, CurrentView, ResumeView
 
         DIM winTitle AS STRING
         IF LEN(Pathname_GetDriveOrScheme(filePath)) > 2 THEN
@@ -130,6 +131,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
         END IF
         _TITLE winTitle
     ELSE
+        App_StopPlayback
         _MESSAGEBOX APP_NAME, "Failed to load music module: " + filePath, "error"
     END IF
 END SUB
@@ -137,27 +139,18 @@ END SUB
 ''' @brief Advances to next track in the playlist.
 SUB App_PlayNextTrack
     SHARED GlobalPlaylist AS Playlist
-    SHARED Player AS MODPlayer
-    SHARED Bg AS Background
-    SHARED CurrentView AS INTEGER
 
     DIM nextIdx AS LONG: nextIdx = Playlist_GetNext(GlobalPlaylist)
     IF nextIdx > 0 THEN
         App_PlayTrack nextIdx
     ELSE
-        IF Player.song.isPlaying THEN MODPlayer_Stop Player
-        Background_SetRandomMode Bg
-        IF CurrentView <> UI_VIEW_MODE_PLAYLIST THEN
-            CurrentView = UI_VIEW_MODE_VISUALIZER
-        END IF
-        _TITLE APP_NAME + _CHR_SPACE + _OS$
+        App_StopPlayback
     END IF
 END SUB
 
 ''' @brief Retreats to previous track in the playlist.
 SUB App_PlayPrevTrack
     SHARED GlobalPlaylist AS Playlist
-    SHARED Player AS MODPlayer
 
     DIM prevIdx AS LONG: prevIdx = Playlist_GetPrevious(GlobalPlaylist)
     IF prevIdx > 0 THEN
@@ -170,12 +163,12 @@ SUB App_StopPlayback
     SHARED Player AS MODPlayer
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
+    SHARED ResumeView AS INTEGER
 
+    UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
     IF Player.song.isPlaying THEN MODPlayer_Stop Player
     Background_SetRandomMode Bg
-    IF CurrentView <> UI_VIEW_MODE_PLAYLIST THEN
-        CurrentView = UI_VIEW_MODE_VISUALIZER
-    END IF
+    UI_ApplyPlaybackView _FALSE, CurrentView, ResumeView
     _TITLE APP_NAME + _CHR_SPACE + _OS$
 END SUB
 
@@ -198,6 +191,7 @@ END SUB
 
 SUB App_HandleFKey (k AS INTEGER)
     SHARED CurrentView AS INTEGER
+    SHARED ResumeView AS INTEGER
     SHARED ShowHelpModal AS _BYTE
     SHARED Player AS MODPlayer
     SHARED GlobalPlaylist AS Playlist
@@ -251,6 +245,10 @@ SUB App_HandleFKey (k AS INTEGER)
         CASE 31 ' F12: Quit
             QuitRequested = _TRUE
     END SELECT
+
+    IF k >= 2 _ANDALSO k <= 7 THEN
+        UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
+    END IF
 END SUB
 
 ''' @brief Recursively scans a directory for supported tracker files and adds them to the playlist.
@@ -429,6 +427,7 @@ SUB App_Initialize
     SHARED GlobalPlaylist AS Playlist
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
+    SHARED ResumeView AS INTEGER
     SHARED TrackerChanOffset AS LONG
     SHARED SelectedInstrument AS LONG
     SHARED InstrumentScrollOffset AS LONG
@@ -456,6 +455,7 @@ SUB App_Initialize
     Bounds2f_Initialize 2, 9, UI_SCREEN_WIDTH - 1, UI_SCREEN_HEIGHT - 3, bgViewport
     Background_InitializeEx Bg, bgViewport
     CurrentView = UI_VIEW_MODE_VISUALIZER
+    ResumeView = UI_VIEW_MODE_TRACKER
     TrackerChanOffset = 0
     SelectedInstrument = 1
     InstrumentScrollOffset = 1
@@ -573,6 +573,7 @@ DO
 
     DIM topAction AS _BYTE
     topAction = UI_DrawHeader(Player, GlobalPlaylist, CurrentView, ShowHelpModal)
+    UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
 
     SELECT CASE CurrentView
         CASE UI_VIEW_MODE_TRACKER

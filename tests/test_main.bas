@@ -5084,6 +5084,56 @@ SUB Test_UI_Views
     TEST_CHECK (idleMask AND _SHL(1&, 4)) <> 0, "Tab 5 (Song Info) is disabled when idle"
     TEST_CHECK (idleMask AND _SHL(1&, 5)) = 0, "Tab 6 (Visualizer) is ENABLED when idle"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: View Restoration Across Playback Transitions"
+    DIM curView AS INTEGER: curView = UI_VIEW_MODE_VISUALIZER
+    DIM resView AS INTEGER: resView = UI_VIEW_MODE_TRACKER
+
+    ' 1. Idle state never overwrites resumeView with fallback Visualizer
+    UI_RecordResumeView _FALSE, curView, resView
+    TEST_CHECK resView = UI_VIEW_MODE_TRACKER, "Idle Visualizer does not overwrite initial Tracker resume view"
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_TRACKER, "First playback opens default Tracker view"
+
+    ' 2. User selects Mixer, tune ends (idle disables tab), then playback resumes -> restores Mixer
+    curView = UI_VIEW_MODE_MIXER
+    UI_RecordResumeView _TRUE, curView, resView
+    TEST_CHECK resView = UI_VIEW_MODE_MIXER, "Mixer recorded while playing"
+    UI_ApplyPlaybackView _FALSE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_VISUALIZER, "Stopped playback switches disabled Mixer to Visualizer"
+    UI_RecordResumeView _FALSE, curView, resView
+    TEST_CHECK resView = UI_VIEW_MODE_MIXER, "Idle fallback preserves remembered Mixer view"
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_MIXER, "Resuming playback restores Mixer instead of resetting to Tracker"
+
+    ' 3. Switching to next tune via brief stop/start keeps Instruments or Song Info
+    curView = UI_VIEW_MODE_INSTRUMENTS
+    UI_RecordResumeView _TRUE, curView, resView
+    UI_ApplyPlaybackView _FALSE, curView, resView
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_INSTRUMENTS, "Next tune restores Instruments tab"
+
+    ' 4. Explicit Visualizer selection during playback is preserved across transitions
+    curView = UI_VIEW_MODE_VISUALIZER
+    UI_RecordResumeView _TRUE, curView, resView
+    UI_ApplyPlaybackView _FALSE, curView, resView
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_VISUALIZER, "Visualizer chosen during playback stays Visualizer on resume"
+
+    ' 5. Playlist view remains sticky across stop/resume and does not erase Song Info preference
+    curView = UI_VIEW_MODE_SONGINFO
+    UI_RecordResumeView _TRUE, curView, resView
+    curView = UI_VIEW_MODE_PLAYLIST
+    UI_RecordResumeView _TRUE, curView, resView
+    TEST_CHECK resView = UI_VIEW_MODE_SONGINFO, "Switching to Playlist does not overwrite Song Info resume view"
+    UI_ApplyPlaybackView _FALSE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_PLAYLIST, "Playlist stays active when tune ends"
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_PLAYLIST, "Playlist stays active when tune starts while browsing Playlist"
+    curView = UI_VIEW_MODE_VISUALIZER
+    UI_ApplyPlaybackView _TRUE, curView, resView
+    TEST_CHECK curView = UI_VIEW_MODE_SONGINFO, "Resuming outside Playlist restores Song Info view"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."
