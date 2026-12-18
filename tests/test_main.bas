@@ -5005,6 +5005,56 @@ SUB Test_UI_Views
     __TUI.activeId = 0
     TEST_CASE_END
 
+    TEST_CASE_BEGIN "TUI: Waveform Measure, Trigger, and Plot"
+    TEST_CHECK ASC(__TUI_GLYPH_HALF_TOP) = 223, "__TUI_GLYPH_HALF_TOP is CP437 223"
+    TEST_CHECK ASC(__TUI_GLYPH_HALF_BOT) = 220, "__TUI_GLYPH_HALF_BOT is CP437 220"
+
+    ' Stereo interleaved test buffer: 64 frames (128 samples), 0-based
+    REDIM stereoWave(0 TO 127) AS SINGLE
+    DIM wPeakL AS SINGLE, wRmsL AS SINGLE
+    DIM wPeakR AS SINGLE, wRmsR AS SINGLE
+
+    ' 1. Silence measurement & trigger
+    TUI_WaveformMeasure stereoWave(), 0, 64, 0, 2, wPeakL, wRmsL
+    TEST_CHECK wPeakL = 0!, "Silence peak is 0"
+    TEST_CHECK wRmsL = 0!, "Silence RMS is 0"
+    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 2, 0.05!) = 0, "Silence trigger defaults to frame 0"
+
+    ' 2. Sine wave starting at negative phase to verify rising zero-crossing hysteresis trigger
+    DIM wf AS LONG
+    FOR wf = 0 TO 63
+        ' Left channel: -cos waveform (starts -0.8, crosses rising zero around wf = 8)
+        stereoWave(wf * 2) = -0.8! * COS(CSNG(wf) * 6.2831853! / 32!)
+        ' Right channel: steady +0.25 amplitude
+        stereoWave(wf * 2 + 1) = 0.25!
+    NEXT wf
+
+    TUI_WaveformMeasure stereoWave(), 0, 64, 0, 2, wPeakL, wRmsL
+    TUI_WaveformMeasure stereoWave(), 0, 64, 1, 2, wPeakR, wRmsR
+    TEST_CHECK ABS(wPeakL - 0.8!) < 0.001!, "Left peak correctly measures 0.8"
+    TEST_CHECK ABS(wRmsL - (0.8! / SQR(2!))) < 0.01!, "Left RMS correctly measures 0.8 / sqrt(2)"
+    TEST_CHECK ABS(wPeakR - 0.25!) < 0.001!, "Right peak independently measures 0.25"
+    TEST_CHECK ABS(wRmsR - 0.25!) < 0.001!, "Right DC RMS correctly measures 0.25"
+
+    DIM trigPos AS LONG
+    trigPos = TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 2, 0.1!)
+    TEST_CHECK (trigPos = 8 _ORELSE trigPos = 9), "Rising zero-crossing trigger finds crossing around frame 8..9"
+    TEST_CHECK trigPos > 0 _ANDALSO stereoWave(trigPos * 2) >= 0! _ANDALSO stereoWave((trigPos - 1) * 2) < 0!, "Trigger sample crosses from negative to non-negative"
+
+    ' Exact ramp crossing zero at frame 10 after arming negative at frame 5
+    REDIM rampWave(0 TO 31) AS SINGLE
+    FOR wf = 0 TO 31
+        rampWave(wf) = CSNG(wf - 10) * 0.1!
+    NEXT wf
+    TEST_CHECK TUI_FindWaveformTrigger(rampWave(), 32, 16, 0, 1, 0.3!) = 10, "Exact hysteresis trigger locks onto frame 10"
+
+    ' 3. Boundary safety and plot execution with TUI_WaveformPlot
+    TUI_WaveformPlot 10, 5, 0, 17, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), trigPos, 32, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 0, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 64, 0, 2, 0.1!) = 0, "Window >= totalFrames safely returns trigger 0"
+    TEST_CASE_END
+
     TEST_CASE_BEGIN "UI_Views: Idle Tab Disabled Mask"
     ' Verify disabledMask when idle (NOT player.song.isPlaying):
     ' Tab 1 (Tracker, bit 0), Tab 2 (Mixer, bit 1), Tab 3 (Instruments, bit 2), Tab 5 (SongInfo, bit 4) are disabled (&H17&)

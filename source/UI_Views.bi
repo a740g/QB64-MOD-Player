@@ -1197,13 +1197,65 @@ SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
     commentScroll = TUI_ScrollBarVEx(141, 41, visLines, commentScroll, visLines, numLines, 6, 136)
 END SUB
 
+''' @brief Renders one stereo channel section in the oscilloscope panel (header, metrics, scale, and waveform).
+''' @param title Channel label caption.
+''' @param x Left character column of the trace viewport.
+''' @param headerY Character row for channel caption and metrics.
+''' @param scopeY Top character row of the waveform trace area.
+''' @param w Width in character columns of the trace area.
+''' @param h Height in character rows of the trace area.
+''' @param samples() Interleaved stereo audio buffer.
+''' @param trigFrame Zero-based trigger starting frame index.
+''' @param windowFrames Number of audio frames plotted horizontally across w.
+''' @param sampleOffset Zero-based channel offset (0 = Left, 1 = Right).
+''' @param gain Amplitude scale factor.
+''' @param peak Measured peak amplitude.
+''' @param rms Measured RMS amplitude.
+''' @param chColor Foreground display color for channel header and trace.
+SUB __UI_RenderOscilloscopeChannel (title AS STRING, x AS LONG, headerY AS LONG, scopeY AS LONG, w AS LONG, h AS LONG, samples() AS SINGLE, trigFrame AS LONG, windowFrames AS LONG, sampleOffset AS LONG, gain AS SINGLE, peak AS SINGLE, rms AS SINGLE, chColor AS _UNSIGNED LONG)
+    COLOR chColor, TUI_COLOR_BLACK
+    _PRINTSTRING (x, headerY), title
+
+    DIM pctPeak AS LONG: pctPeak = _CLAMP(CLNG(peak * 100!), 0, 999)
+    DIM pctRms AS LONG: pctRms = _CLAMP(CLNG(rms * 100!), 0, 999)
+    DIM gTenths AS LONG: gTenths = _CLAMP(CLNG(gain * 10!), 1, 999)
+    DIM scaleStr AS STRING: scaleStr = _TOSTR$(gTenths \ 10) + "." + _TOSTR$(gTenths MOD 10) + "x"
+    DIM statX AS LONG: statX = x + w - 34
+
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (statX, headerY), "Peak:"
+    COLOR _IIF(peak >= 1!, TUI_COLOR_LIGHT_RED, TUI_COLOR_WHITE), TUI_COLOR_BLACK
+    _PRINTSTRING (statX + 5, headerY), RIGHT$("   " + _TOSTR$(pctPeak) + "%", 5)
+
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (statX + 10, headerY), "  RMS:"
+    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    _PRINTSTRING (statX + 16, headerY), RIGHT$("   " + _TOSTR$(pctRms) + "%", 5)
+
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (statX + 21, headerY), "  Scale:"
+    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    _PRINTSTRING (statX + 29, headerY), RIGHT$("  " + scaleStr, 5)
+
+    ' Vertical amplitude scale markers (+ / 0 / -) left of trace viewport
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (x - 1, scopeY), "+"
+    _PRINTSTRING (x - 1, scopeY + h \ 2), "0"
+    _PRINTSTRING (x - 1, scopeY + h - 1), "-"
+
+    TUI_WaveformPlot x, scopeY, w, h, samples(), trigFrame, windowFrames, sampleOffset, 2, gain, chColor, TUI_COLOR_GRAY
+END SUB
+
 ''' @brief Renders View 7: Full-width stereo visualizer (Spectrum Analyzer & Oscilloscope) or demoscene background when idle.
 ''' @param player The active MODPlayer instance.
 ''' @param analyzerL Left channel AudioAnalyzer.
 ''' @param analyzerR Right channel AudioAnalyzer.
 ''' @param bg Background context for idle demoscene animation.
 SUB UI_RenderVisualizer (player AS MODPlayer, analyzerL AS AudioAnalyzer, analyzerR AS AudioAnalyzer, bg AS Background)
+    STATIC oscPeakEnv AS SINGLE
+
     IF NOT player.song.isPlaying THEN
+        oscPeakEnv = 0.25!
         Background_UpdateAndDraw bg
         EXIT SUB
     END IF
@@ -1230,40 +1282,47 @@ SUB UI_RenderVisualizer (player AS MODPlayer, analyzerL AS AudioAnalyzer, analyz
         TUI_VUMeter 76 + b, 13, 33, valR / 33!, valR / 33!, _FALSE
     NEXT b
 
-    ' Bottom Panel: Real-time Oscilloscope (columns 3 to 142, rows 49 to 86)
+    ' Bottom Panel: Real-time Oscilloscope (columns 3 to 142, rows 49 to 86; interior rows 50 to 85)
     TUI_Panel 3, 49, 140, 38, "Stereo Real-time Waveform Oscilloscope", _TRUE
 
-    DIM oscMidL AS LONG: oscMidL = 58
-    DIM oscMidR AS LONG: oscMidR = 76
+    DIM bufFrames AS LONG: bufFrames = player.synth.soundBufferSamples \ 2
+    DIM peakL AS SINGLE, rmsL AS SINGLE
+    DIM peakR AS SINGLE, rmsR AS SINGLE
+    TUI_WaveformMeasure player.synth.soundBuffer(), 0, bufFrames, 0, 2, peakL, rmsL
+    TUI_WaveformMeasure player.synth.soundBuffer(), 0, bufFrames, 1, 2, peakR, rmsR
 
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-    _PRINTSTRING (6, oscMidL), STRING$(134, 196)
-    _PRINTSTRING (6, oscMidR), STRING$(134, 196)
-
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-    _PRINTSTRING (6, 51), "Left Audio Channel"
-    COLOR TUI_COLOR_LIGHT_MAGENTA, TUI_COLOR_BLACK
-    _PRINTSTRING (6, 69), "Right Audio Channel"
-
-    ' Plot samples from soundBuffer
-    DIM bufSamples AS LONG: bufSamples = player.synth.soundBufferSamples
-    IF bufSamples >= 268 THEN
-        DIM sI AS LONG
-        FOR sI = 0 TO 133
-            DIM frameIdx AS LONG: frameIdx = sI * 2
-            DIM fL AS SINGLE: fL = player.synth.soundBuffer(frameIdx)
-            DIM fR AS SINGLE: fR = player.synth.soundBuffer(frameIdx + 1)
-
-            DIM yL AS LONG: yL = _CLAMP(oscMidL - CLNG(fL * 7!), 52, 64)
-            DIM yR AS LONG: yR = _CLAMP(oscMidR - CLNG(fR * 7!), 70, 82)
-
-            COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-            _PRINTSTRING (6 + sI, yL), __UI_GLYPH_STOP
-
-            COLOR TUI_COLOR_LIGHT_MAGENTA, TUI_COLOR_BLACK
-            _PRINTSTRING (6 + sI, yR), __UI_GLYPH_STOP
-        NEXT sI
+    ' Stereo-linked envelope keeps Left vs Right amplitude balance intact while maximizing vertical resolution
+    DIM stereoPeak AS SINGLE: stereoPeak = _MAX(peakL, peakR)
+    IF oscPeakEnv <= 0! THEN oscPeakEnv = 0.25!
+    IF NOT player.song.isPaused THEN
+        IF stereoPeak > oscPeakEnv THEN
+            oscPeakEnv = stereoPeak
+        ELSE
+            oscPeakEnv = _MAX(0.15!, oscPeakEnv * 0.975! + stereoPeak * 0.025!)
+        END IF
     END IF
+    DIM oscGain AS SINGLE: oscGain = 1! / oscPeakEnv
+
+    DIM scopeW AS LONG: scopeW = 134
+    DIM sampleRate AS _UNSIGNED LONG: sampleRate = SoftSynth_GetSampleRate(player.synth)
+    DIM targetWin AS LONG
+    IF sampleRate > 0 THEN
+        targetWin = _MAX(scopeW, CLNG(CSNG(sampleRate) * 0.01!))
+    ELSE
+        targetWin = scopeW * 3
+    END IF
+    IF bufFrames >= 200 THEN
+        targetWin = _MIN(targetWin, (bufFrames * 2) \ 3)
+    END IF
+    DIM windowFrames AS LONG: windowFrames = _MIN(bufFrames, targetWin)
+
+    DIM trigChan AS LONG: trigChan = _IIF(peakL >= peakR, 0&, 1&)
+    DIM trigFrame AS LONG
+    trigFrame = TUI_FindWaveformTrigger(player.synth.soundBuffer(), bufFrames, windowFrames, trigChan, 2, stereoPeak * 0.1!)
+
+    ' Use all 36 interior rows (50..85): 18 rows per channel (1 header + 17 waveform rows = 34 half-block levels each)
+    __UI_RenderOscilloscopeChannel "Left Audio Channel", 6, 50, 51, scopeW, 17, player.synth.soundBuffer(), trigFrame, windowFrames, 0, oscGain, peakL, rmsL, TUI_COLOR_LIGHT_CYAN
+    __UI_RenderOscilloscopeChannel "Right Audio Channel", 6, 68, 69, scopeW, 17, player.synth.soundBuffer(), trigFrame, windowFrames, 1, oscGain, peakR, rmsR, TUI_COLOR_LIGHT_MAGENTA
 END SUB
 
 ''' @brief Renders the pop-up Help & Controls Reference modal dialog.

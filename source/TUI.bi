@@ -58,6 +58,8 @@ CONST __TUI_GLYPH_HLINE_DBL = CHR$(205) ' Double horizontal line
 CONST __TUI_GLYPH_DIARY_TAB_LEFT = CHR$(189) ' Up double, left single junction
 CONST __TUI_GLYPH_DIARY_TAB_RIGHT = CHR$(211) ' Up double, right single junction
 CONST __TUI_GLYPH_SOLID = CHR$(219) ' Solid block
+CONST __TUI_GLYPH_HALF_BOT = CHR$(220) ' Bottom half block
+CONST __TUI_GLYPH_HALF_TOP = CHR$(223) ' Top half block
 CONST __TUI_GLYPH_PEAK_DOT = CHR$(223) ' Top half block
 CONST __TUI_GLYPH_INACTIVE_DOT = CHR$(250) ' Inactive dot
 CONST __TUI_GLYPH_STOP = CHR$(254) ' Square block
@@ -1388,6 +1390,204 @@ SUB TUI_VUMeter (x AS LONG, y AS LONG, h AS LONG, level AS SINGLE, peak AS SINGL
             _PRINTSTRING (x, drawY), __TUI_GLYPH_INACTIVE_DOT ' inactive dot
         END IF
     NEXT r
+
+    COLOR origFg, origBg
+END SUB
+
+''' @brief Resolves valid 1D audio sample frame range for interleaved or mono float arrays.
+''' @param samples() Float audio sample array (-1.0 to 1.0).
+''' @param sampleOffset Zero-based channel offset from LBOUND(samples).
+''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
+''' @param outArrLo Outputs array lower bound.
+''' @param outAvailFrames Outputs total addressable frames from sampleOffset.
+''' @return _TRUE if at least 1 valid frame exists, _FALSE otherwise.
+FUNCTION __TUI_WaveformGetRange%% (samples() AS SINGLE, sampleOffset AS LONG, sampleIncrement AS LONG, outArrLo AS LONG, outAvailFrames AS LONG)
+    IF sampleOffset < 0 _ORELSE sampleIncrement < 1 THEN EXIT FUNCTION
+
+    outArrLo = LBOUND(samples)
+    DIM arrHi AS LONG: arrHi = UBOUND(samples)
+    DIM availSamples AS LONG: availSamples = (arrHi - outArrLo + 1) - sampleOffset
+    IF availSamples <= 0 THEN EXIT FUNCTION
+
+    outAvailFrames = (availSamples - 1) \ sampleIncrement + 1
+    __TUI_WaveformGetRange = _TRUE
+END FUNCTION
+
+''' @brief Measures peak and RMS amplitude over a frame window in a float audio buffer.
+''' @param samples() Float audio sample array.
+''' @param startFrame Zero-based starting frame index.
+''' @param frameCount Number of frames to inspect.
+''' @param sampleOffset Zero-based channel offset (0 = Left/Mono, 1 = Right).
+''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
+''' @param outPeak Outputs maximum absolute sample value in window.
+''' @param outRMS Outputs Root Mean Square amplitude in window.
+SUB TUI_WaveformMeasure (samples() AS SINGLE, startFrame AS LONG, frameCount AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, outPeak AS SINGLE, outRMS AS SINGLE)
+    outPeak = 0!
+    outRMS = 0!
+
+    DIM arrLo AS LONG, availFrames AS LONG
+    IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN EXIT SUB
+    IF startFrame < 0 _ORELSE frameCount < 1 THEN EXIT SUB
+
+    DIM firstF AS LONG: firstF = _MIN(startFrame, availFrames - 1)
+    DIM lastF AS LONG: lastF = _MIN(startFrame + frameCount - 1, availFrames - 1)
+    DIM count AS LONG: count = lastF - firstF + 1
+    IF count < 1 THEN EXIT SUB
+
+    DIM sumSq AS DOUBLE
+    DIM peakVal AS SINGLE
+    DIM f AS LONG
+    FOR f = firstF TO lastF
+        DIM idx AS LONG: idx = arrLo + sampleOffset + f * sampleIncrement
+        DIM sVal AS SINGLE: sVal = samples(idx)
+        DIM absVal AS SINGLE: absVal = ABS(sVal)
+        IF absVal > peakVal THEN peakVal = absVal
+        sumSq = sumSq + CDBL(sVal) * CDBL(sVal)
+    NEXT f
+
+    outPeak = peakVal
+    outRMS = CSNG(SQR(sumSq / CDBL(count)))
+END SUB
+
+''' @brief Finds a stable rising zero-crossing trigger frame using negative-arming hysteresis.
+''' @param samples() Float audio sample array.
+''' @param totalFrames Total candidate frames available in buffer.
+''' @param windowFrames Width of plot window in frames.
+''' @param sampleOffset Zero-based channel offset to trigger on.
+''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
+''' @param armThreshold Positive magnitude threshold signal must dip below (<= -armThreshold) before arming.
+''' @return Zero-based trigger start frame index, or 0 if no rising zero-crossing found.
+FUNCTION TUI_FindWaveformTrigger& (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE)
+    DIM arrLo AS LONG, availFrames AS LONG
+    IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN EXIT FUNCTION
+
+    DIM safeTotal AS LONG: safeTotal = _MIN(totalFrames, availFrames)
+    IF windowFrames < 1 _ORELSE safeTotal <= windowFrames THEN EXIT FUNCTION
+
+    DIM maxSearch AS LONG: maxSearch = safeTotal - windowFrames
+    IF maxSearch < 1 THEN EXIT FUNCTION
+
+    DIM negThresh AS SINGLE: negThresh = -ABS(armThreshold)
+    DIM armed AS _BYTE: armed = _FALSE
+    DIM f AS LONG
+    FOR f = 0 TO maxSearch
+        DIM v AS SINGLE: v = samples(arrLo + sampleOffset + f * sampleIncrement)
+        IF NOT armed THEN
+            IF v <= negThresh THEN armed = _TRUE
+        ELSEIF v >= 0! THEN
+            TUI_FindWaveformTrigger = f
+            EXIT FUNCTION
+        END IF
+    NEXT f
+END FUNCTION
+
+''' @brief Renders a high-resolution connected oscilloscope trace using CP437 half-blocks.
+''' @param x Character column of top-left corner.
+''' @param y Character row of top-left corner.
+''' @param w Width in character columns.
+''' @param h Height in character rows (provides 2*h vertical sub-character levels).
+''' @param samples() Float audio sample array.
+''' @param startFrame Zero-based starting frame index in samples().
+''' @param windowFrames Number of audio frames to span horizontally across w columns.
+''' @param sampleOffset Zero-based channel offset (0 = Left/Mono, 1 = Right).
+''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
+''' @param gain Amplitude scale factor applied to samples before clamping to [-1.0, 1.0].
+''' @param fgColor Waveform foreground color.
+''' @param axisColor Center zero-crossing axis color.
+SUB TUI_WaveformPlot (x AS LONG, y AS LONG, w AS LONG, h AS LONG, samples() AS SINGLE, startFrame AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, gain AS SINGLE, fgColor AS _UNSIGNED LONG, axisColor AS _UNSIGNED LONG)
+    DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
+    DIM origBg AS _UNSIGNED LONG: origBg = _BACKGROUNDCOLOR
+
+    IF w < 1 _ORELSE h < 1 THEN
+        COLOR origFg, origBg
+        EXIT SUB
+    END IF
+
+    ' Draw horizontal zero-crossing baseline across full scope width
+    DIM midRow AS LONG: midRow = h \ 2
+    COLOR axisColor, TUI_COLOR_BLACK
+    _PRINTSTRING (x, y + midRow), STRING$(w, __TUI_GLYPH_HLINE)
+
+    DIM arrLo AS LONG, availFrames AS LONG
+    IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN
+        COLOR origFg, origBg
+        EXIT SUB
+    END IF
+    IF windowFrames < 1 _ORELSE startFrame >= availFrames THEN
+        COLOR origFg, origBg
+        EXIT SUB
+    END IF
+
+    DIM safeStart AS LONG: safeStart = _MAX(0, startFrame)
+    DIM safeWindow AS LONG: safeWindow = _MIN(windowFrames, availFrames - safeStart)
+    IF safeWindow < 1 THEN
+        COLOR origFg, origBg
+        EXIT SUB
+    END IF
+
+    DIM subH AS LONG: subH = h * 2
+    DIM midSub AS SINGLE: midSub = (CSNG(subH) - 1!) * 0.5!
+    DIM midTop AS LONG: midTop = midRow * 2
+    DIM midBot AS LONG: midBot = midTop + 1
+
+    DIM prevTop AS LONG, prevBot AS LONG
+    DIM col AS LONG
+    COLOR fgColor, TUI_COLOR_BLACK
+
+    FOR col = 0 TO w - 1
+        DIM f0 AS LONG: f0 = safeStart + (col * safeWindow) \ w
+        DIM f1 AS LONG: f1 = safeStart + ((col + 1) * safeWindow) \ w - 1
+        IF f1 < f0 THEN f1 = f0
+        IF f1 >= availFrames THEN f1 = availFrames - 1
+
+        DIM colMin AS SINGLE: colMin = samples(arrLo + sampleOffset + f0 * sampleIncrement)
+        DIM colMax AS SINGLE: colMax = colMin
+        DIM f AS LONG
+        FOR f = f0 + 1 TO f1
+            DIM sVal AS SINGLE: sVal = samples(arrLo + sampleOffset + f * sampleIncrement)
+            IF sVal < colMin THEN colMin = sVal
+            IF sVal > colMax THEN colMax = sVal
+        NEXT f
+
+        DIM normMin AS SINGLE: normMin = _CLAMP(colMin * gain, -1!, 1!)
+        DIM normMax AS SINGLE: normMax = _CLAMP(colMax * gain, -1!, 1!)
+
+        DIM subTop AS LONG: subTop = _CLAMP(CLNG(midSub - normMax * midSub), 0, subH - 1)
+        DIM subBot AS LONG: subBot = _CLAMP(CLNG(midSub - normMin * midSub), 0, subH - 1)
+        IF subTop > subBot THEN subTop = subBot
+
+        DIM drawTop AS LONG: drawTop = subTop
+        DIM drawBot AS LONG: drawBot = subBot
+        IF col > 0 THEN
+            IF subTop > prevBot + 1 THEN drawTop = prevBot + 1
+            IF subBot < prevTop - 1 THEN drawBot = prevTop - 1
+        END IF
+        prevTop = subTop
+        prevBot = subBot
+
+        DIM isFlatZero AS _BYTE
+        isFlatZero = (ABS(normMin) < 0.015! _ANDALSO ABS(normMax) < 0.015!) _ANDALSO (drawTop >= midTop _ANDALSO drawBot <= midBot)
+
+        IF isFlatZero THEN
+            _PRINTSTRING (x + col, y + midRow), __TUI_GLYPH_HLINE
+        ELSE
+            DIM cellTop AS LONG: cellTop = drawTop \ 2
+            DIM cellBot AS LONG: cellBot = drawBot \ 2
+            DIM r AS LONG
+            FOR r = cellTop TO cellBot
+                DIM hasTop AS _BYTE: hasTop = (drawTop <= r * 2) _ANDALSO (drawBot >= r * 2)
+                DIM hasBot AS _BYTE: hasBot = (drawTop <= r * 2 + 1) _ANDALSO (drawBot >= r * 2 + 1)
+
+                IF hasTop _ANDALSO hasBot THEN
+                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_SOLID
+                ELSEIF hasTop THEN
+                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_HALF_TOP
+                ELSEIF hasBot THEN
+                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_HALF_BOT
+                END IF
+            NEXT r
+        END IF
+    NEXT col
 
     COLOR origFg, origBg
 END SUB
