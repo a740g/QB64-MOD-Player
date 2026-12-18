@@ -15,8 +15,8 @@ $INCLUDEONCE
 '$INCLUDE:'TUI.bi'
 '$INCLUDE:'Playlist.bi'
 '$INCLUDE:'AudioAnalyzer.bi'
-'$INCLUDE:'MODPlayer.bi'
-'$include:'MODPlayer.bm'
+'$INCLUDE:'Background.bi'
+'$INCLUDE:'MODPlayer.bm'
 
 ' View identifier constants
 CONST UI_VIEW_MODE_TRACKER% = 1%
@@ -1257,10 +1257,10 @@ SUB UI_RenderVisualizer (player AS MODPlayer, analyzerL AS AudioAnalyzer, analyz
             DIM yL AS LONG: yL = _CLAMP(oscMidL - CLNG(fL * 7!), 52, 64)
             DIM yR AS LONG: yR = _CLAMP(oscMidR - CLNG(fR * 7!), 70, 82)
 
-            COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+            COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
             _PRINTSTRING (6 + sI, yL), __UI_GLYPH_STOP
 
-            COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+            COLOR TUI_COLOR_LIGHT_MAGENTA, TUI_COLOR_BLACK
             _PRINTSTRING (6 + sI, yR), __UI_GLYPH_STOP
         NEXT sI
     END IF
