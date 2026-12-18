@@ -182,8 +182,6 @@ END TYPE
 
 TYPE __Background_Grid
     scrollZ AS SINGLE
-    terrainPhase AS SINGLE
-    sunPulse AS SINGLE
     starCount AS LONG
     stars(1 TO 32) AS Vector2f
     starBlink(1 TO 32) AS SINGLE
@@ -273,7 +271,7 @@ SUB __Background_InitializeStars (ctx AS Background)
         ' Area-uniform polar distribution using SQR(RND) across full 360 degrees
         DIM rad AS SINGLE: rad = 4.0! + SQR(RND) * (maxDist - 4.0!)
         ctx.starfield.stars(i).p.x = COS(ang) * rad
-        ctx.starfield.stars(i).p.y = SIN(ang) * (rad * 0.58!)
+        ctx.starfield.stars(i).p.y = SIN(ang) * rad
         ctx.starfield.stars(i).p.z = 4100.0! + RND * 400.0!
         ctx.starfield.stars(i).a = ang
         ctx.starfield.stars(i).c = Math_GetRandomBetween(9, 15)
@@ -337,14 +335,14 @@ SUB __Background_UpdateAndDrawStars (ctx AS Background)
         rotY = ctx.starfield.stars(i).p.x * sinRoll + ctx.starfield.stars(i).p.y * cosRoll
 
         DIM px AS LONG: px = CLNG(vanishX + rotX * fScale)
-        DIM py AS LONG: py = CLNG(vanishY + rotY * fScale)
+        DIM py AS LONG: py = CLNG(vanishY + rotY * fScale * 0.58!)
 
         ' Reset star if it exited the screen borders or passed the camera plane
         IF px < minX _ORELSE px > maxX _ORELSE py < minY _ORELSE py > maxY _ORELSE ctx.starfield.stars(i).p.z <= 4104.0! THEN
             DIM newAng AS SINGLE: newAng = RND * 6.2831853!
             DIM newRad AS SINGLE: newRad = 4.0! + SQR(RND) * (maxDist - 4.0!)
             ctx.starfield.stars(i).p.x = COS(newAng) * newRad
-            ctx.starfield.stars(i).p.y = SIN(newAng) * (newRad * 0.58!)
+            ctx.starfield.stars(i).p.y = SIN(newAng) * newRad
             ctx.starfield.stars(i).p.z = 4500.0!
             ctx.starfield.stars(i).a = newAng
             ctx.starfield.stars(i).c = Math_GetRandomBetween(9, 15)
@@ -357,7 +355,7 @@ SUB __Background_UpdateAndDrawStars (ctx AS Background)
             rotX = ctx.starfield.stars(i).p.x * cosRoll - ctx.starfield.stars(i).p.y * sinRoll
             rotY = ctx.starfield.stars(i).p.x * sinRoll + ctx.starfield.stars(i).p.y * cosRoll
             px = CLNG(vanishX + rotX * fScale)
-            py = CLNG(vanishY + rotY * fScale)
+            py = CLNG(vanishY + rotY * fScale * 0.58!)
         END IF
 
         ' Render speed streak/motion blur trail for near stars or during warp surges
@@ -452,7 +450,6 @@ END SUB
 
 ''' @brief Initializes bouncing snake positions and colors with collision-free placement.
 ''' @param ctx Background context to initialize.
-''' @param snakeCount Number of snakes to allocate (defaults to BACKGROUND_SNAKE_COUNT if <= 0).
 SUB __Background_InitializeSnakes (ctx AS Background)
     CONST SNAKE_SIZE_MIN = 6
     CONST SNAKE_SIZE_MAX = 28
@@ -711,8 +708,7 @@ SUB __Background_UpdateAndDrawSnakes (ctx AS Background)
 
         ' Render glowing body segments fading toward tail
         DIM sLenDraw AS LONG: sLenDraw = LEN(ctx.snakes.snakes(i).p)
-        DIM segIdx AS LONG: segIdx = 0
-        j = sLenDraw - 2
+        j = sLenDraw
         WHILE j > 2
             DIM py AS LONG: py = ASC(ctx.snakes.snakes(i).p, j)
             j = j - 1
@@ -1369,8 +1365,6 @@ END SUB
 ''' @param ctx Background context to initialize.
 SUB __Background_InitializeGrid (ctx AS Background)
     ctx.grid.scrollZ = 0!
-    ctx.grid.terrainPhase = 0!
-    ctx.grid.sunPulse = 0!
     ctx.grid.starCount = 32
 
     DIM minX AS LONG: minX = CLNG(ctx.viewport.lt.x)
@@ -1404,15 +1398,9 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
     IF horizonY <= minY + 2 THEN horizonY = minY + 3
     IF horizonY >= maxY - 4 THEN horizonY = maxY - 5
 
-    ' Advance animation phases
+    ' Advance animation phase
     ctx.grid.scrollZ = ctx.grid.scrollZ + 0.024!
     IF ctx.grid.scrollZ >= 1.0! THEN ctx.grid.scrollZ = ctx.grid.scrollZ - 1.0!
-
-    ctx.grid.terrainPhase = ctx.grid.terrainPhase + 0.018!
-    IF ctx.grid.terrainPhase > 6.2831853! THEN ctx.grid.terrainPhase = ctx.grid.terrainPhase - 6.2831853!
-
-    ctx.grid.sunPulse = ctx.grid.sunPulse + 0.035!
-    IF ctx.grid.sunPulse > 6.2831853! THEN ctx.grid.sunPulse = ctx.grid.sunPulse - 6.2831853!
 
     ' -------------------------------------------------------------
     ' 1. Sky & Stars (Above Horizon)
@@ -1515,15 +1503,13 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
 
     ' Precompute perspective transverse horizontal grid lines
     DIM numTransverse AS LONG: numTransverse = _CLAMP(groundH \ 3, 6, 16)
-    DIM isTransLine(0 TO 255) AS _BYTE
+    REDIM isTransLine(0 TO groundH) AS _BYTE
     DIM k AS LONG
-    FOR k = 0 TO 255: isTransLine(k) = _FALSE: NEXT k
-
     FOR k = 1 TO numTransverse
         DIM vFrac AS SINGLE: vFrac = 1.0! / (CSNG(k) + (1.0! - ctx.grid.scrollZ))
         DIM gLineY AS LONG: gLineY = horizonY + CLNG(vFrac * CSNG(groundH) * 1.18!)
         IF gLineY > horizonY _ANDALSO gLineY <= maxY THEN
-            isTransLine(gLineY - minY) = _TRUE
+            isTransLine(gLineY - horizonY) = _TRUE
         END IF
     NEXT k
 
@@ -1531,7 +1517,7 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
     DIM gy AS LONG
     FOR gy = horizonY + 1 TO maxY
         DIM depthV AS SINGLE: depthV = CSNG(gy - horizonY) / CSNG(groundH)
-        DIM isHLine AS _BYTE: isHLine = isTransLine(gy - minY)
+        DIM isHLine AS _BYTE: isHLine = isTransLine(gy - horizonY)
 
         ' Depth-based color shading
         DIM gridCol AS LONG, crossCol AS LONG
@@ -1555,7 +1541,7 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
             DIM rayFrac AS SINGLE: rayFrac = (xDist / depthV)
             DIM rayIdx AS SINGLE: rayIdx = rayFrac / 14.0!
             DIM isVLine AS _BYTE
-            isVLine = (ABS(rayIdx - CSNG(CLNG(rayIdx))) < (0.18! / (depthV * 0.8! + 0.2!)))
+            isVLine = (ABS(rayIdx - CSNG(CLNG(rayIdx))) < _MIN(0.30!, 0.04! / depthV))
 
             DIM c AS LONG: c = -1
             DIM ch AS STRING: ch = " "
@@ -2022,7 +2008,8 @@ SUB __Background_UpdateAndDrawFishtank (ctx AS Background)
     DIM crbX AS LONG: crbX = CLNG(ctx.fishtank.crabX)
     IF crbX >= minX _ANDALSO crbX + 4 <= maxX THEN
         DIM crabClaws AS STRING
-        IF (CLNG(ctx.fishtank.waterPhase * 6.0!) MOD 2) = 0 THEN
+        ' Integer harmonic of 2*pi so claw cadence stays even across waterPhase wraps
+        IF SIN(ctx.fishtank.waterPhase * 6.0!) >= 0! THEN
             crabClaws = "(\_/)"
         ELSE
             crabClaws = "(\~/)"
