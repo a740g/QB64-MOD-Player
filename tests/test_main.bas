@@ -5006,8 +5006,18 @@ SUB Test_UI_Views
     TEST_CASE_END
 
     TEST_CASE_BEGIN "TUI: Waveform Measure, Trigger, and Plot"
-    TEST_CHECK ASC(__TUI_GLYPH_HALF_TOP) = 223, "__TUI_GLYPH_HALF_TOP is CP437 223"
-    TEST_CHECK ASC(__TUI_GLYPH_HALF_BOT) = 220, "__TUI_GLYPH_HALF_BOT is CP437 220"
+    TEST_CHECK TUI_WaveformGlyph(0) = 0, "Mask 0 yields 0 (empty)"
+    TEST_CHECK TUI_WaveformGlyph(3) = 196, "Mask 3 (Left+Right) yields horizontal line 196"
+    TEST_CHECK TUI_WaveformGlyph(12) = 179, "Mask 12 (Up+Down) yields vertical line 179"
+    TEST_CHECK TUI_WaveformGlyph(10) = 218, "Mask 10 (Down+Right) yields corner 218"
+    TEST_CHECK TUI_WaveformGlyph(9) = 191, "Mask 9 (Down+Left) yields corner 191"
+    TEST_CHECK TUI_WaveformGlyph(6) = 192, "Mask 6 (Up+Right) yields corner 192"
+    TEST_CHECK TUI_WaveformGlyph(5) = 217, "Mask 5 (Up+Left) yields corner 217"
+    TEST_CHECK TUI_WaveformGlyph(7) = 193, "Mask 7 yields T-up 193"
+    TEST_CHECK TUI_WaveformGlyph(11) = 194, "Mask 11 yields T-down 194"
+    TEST_CHECK TUI_WaveformGlyph(14) = 195, "Mask 14 yields T-right 195"
+    TEST_CHECK TUI_WaveformGlyph(13) = 180, "Mask 13 yields T-left 180"
+    TEST_CHECK TUI_WaveformGlyph(15) = 197, "Mask 15 yields cross 197"
 
     ' Stereo interleaved test buffer: 64 frames (128 samples), 0-based
     REDIM stereoWave(0 TO 127) AS SINGLE
@@ -5054,6 +5064,7 @@ SUB Test_UI_Views
 
     ' 3. Boundary safety and plot execution with TUI_WaveformPlot
     TUI_WaveformPlot 10, 5, 0, 17, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    TUI_WaveformPlot 10, 5, 1, 9, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), trigPos, 32, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 0, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 64, 0, 2, 0.1!) = 0, "Window >= totalFrames safely returns trigger 0"

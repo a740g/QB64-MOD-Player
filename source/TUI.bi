@@ -58,11 +58,15 @@ CONST __TUI_GLYPH_HLINE_DBL = CHR$(205) ' Double horizontal line
 CONST __TUI_GLYPH_DIARY_TAB_LEFT = CHR$(189) ' Up double, left single junction
 CONST __TUI_GLYPH_DIARY_TAB_RIGHT = CHR$(211) ' Up double, right single junction
 CONST __TUI_GLYPH_SOLID = CHR$(219) ' Solid block
-CONST __TUI_GLYPH_HALF_BOT = CHR$(220) ' Bottom half block
-CONST __TUI_GLYPH_HALF_TOP = CHR$(223) ' Top half block
 CONST __TUI_GLYPH_PEAK_DOT = CHR$(223) ' Top half block
 CONST __TUI_GLYPH_INACTIVE_DOT = CHR$(250) ' Inactive dot
 CONST __TUI_GLYPH_STOP = CHR$(254) ' Square block
+
+' Bitmask flags for connected staircase waveform rendering
+CONST __TUI_WAVE_CON_LEFT& = 1&
+CONST __TUI_WAVE_CON_RIGHT& = 2&
+CONST __TUI_WAVE_CON_UP& = 4&
+CONST __TUI_WAVE_CON_DOWN& = 8&
 
 TYPE __TUI_Context
     initialized AS _BYTE
@@ -1496,11 +1500,39 @@ FUNCTION TUI_FindWaveformTrigger& (samples() AS SINGLE, totalFrames AS LONG, win
     TUI_FindWaveformTrigger = TUI_FindWaveformTriggerEx(samples(), totalFrames, windowFrames, 0, sampleOffset, sampleIncrement, armThreshold)
 END FUNCTION
 
-''' @brief Renders a high-resolution connected oscilloscope trace using CP437 half-blocks.
+''' @brief Maps a 4-neighbor staircase connection bitmask (1=Left, 2=Right, 4=Up, 8=Down) to its CP437 box-drawing code.
+''' @param mask Connection bitmask (0..15).
+''' @return CP437 character code (0 if mask is 0 or out of range).
+FUNCTION TUI_WaveformGlyph~%% (mask AS LONG)
+    STATIC lut(0 TO 15) AS _UNSIGNED _BYTE
+    STATIC lutReady AS _BYTE
+
+    IF NOT lutReady THEN
+        lut(0) = 0
+        lut(1) = 196: lut(2) = 196: lut(3) = 196   ' Horizontal
+        lut(4) = 179: lut(8) = 179: lut(12) = 179  ' Vertical
+        lut(5) = 217  ' Up + Left
+        lut(6) = 192  ' Up + Right
+        lut(7) = 193  ' Up + Left + Right
+        lut(9) = 191  ' Down + Left
+        lut(10) = 218 ' Down + Right
+        lut(11) = 194 ' Down + Left + Right
+        lut(13) = 180 ' Up + Down + Left
+        lut(14) = 195 ' Up + Down + Right
+        lut(15) = 197 ' All directions
+        lutReady = _TRUE
+    END IF
+
+    IF mask >= 0 _ANDALSO mask <= 15 THEN
+        TUI_WaveformGlyph = lut(mask)
+    END IF
+END FUNCTION
+
+''' @brief Renders a connected staircase oscilloscope trace using CP437 box-drawing glyphs.
 ''' @param x Character column of top-left corner.
 ''' @param y Character row of top-left corner.
 ''' @param w Width in character columns.
-''' @param h Height in character rows (provides 2*h vertical sub-character levels).
+''' @param h Height in character rows.
 ''' @param samples() Float audio sample array.
 ''' @param startFrame Zero-based starting frame index in samples().
 ''' @param windowFrames Number of audio frames to span horizontally across w columns.
@@ -1508,7 +1540,7 @@ END FUNCTION
 ''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
 ''' @param gain Amplitude scale factor applied to samples before clamping to [-1.0, 1.0].
 ''' @param fgColor Waveform foreground color.
-''' @param axisColor Center zero-crossing axis color.
+''' @param axisColor Center dotted reference line color.
 SUB TUI_WaveformPlot (x AS LONG, y AS LONG, w AS LONG, h AS LONG, samples() AS SINGLE, startFrame AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, gain AS SINGLE, fgColor AS _UNSIGNED LONG, axisColor AS _UNSIGNED LONG)
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
     DIM origBg AS _UNSIGNED LONG: origBg = _BACKGROUNDCOLOR
@@ -1518,10 +1550,10 @@ SUB TUI_WaveformPlot (x AS LONG, y AS LONG, w AS LONG, h AS LONG, samples() AS S
         EXIT SUB
     END IF
 
-    ' Draw horizontal zero-crossing baseline across full scope width
+    ' Dotted center zero-reference line so horizontal trace line (CHR$(196)) stands out cleanly
     DIM midRow AS LONG: midRow = h \ 2
     COLOR axisColor, TUI_COLOR_BLACK
-    _PRINTSTRING (x, y + midRow), STRING$(w, __TUI_GLYPH_HLINE)
+    _PRINTSTRING (x, y + midRow), STRING$(w, __TUI_GLYPH_INACTIVE_DOT)
 
     DIM arrLo AS LONG, availFrames AS LONG
     IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN
@@ -1540,69 +1572,71 @@ SUB TUI_WaveformPlot (x AS LONG, y AS LONG, w AS LONG, h AS LONG, samples() AS S
         EXIT SUB
     END IF
 
-    DIM subH AS LONG: subH = h * 2
-    DIM midSub AS SINGLE: midSub = (CSNG(subH) - 1!) * 0.5!
-    DIM midTop AS LONG: midTop = midRow * 2
-    DIM midBot AS LONG: midBot = midTop + 1
+    REDIM colRows(0 TO w - 1) AS LONG
+    REDIM connections(0 TO w - 1, 0 TO h - 1) AS LONG
 
-    DIM prevTop AS LONG, prevBot AS LONG
+    DIM ampRows AS SINGLE: ampRows = CSNG(h - 1) * 0.5!
     DIM col AS LONG
-    COLOR fgColor, TUI_COLOR_BLACK
 
+    ' Map peak-preserving sample per column into discrete row coordinates
     FOR col = 0 TO w - 1
         DIM f0 AS LONG: f0 = safeStart + (col * safeWindow) \ w
         DIM f1 AS LONG: f1 = safeStart + ((col + 1) * safeWindow) \ w - 1
         IF f1 < f0 THEN f1 = f0
         IF f1 >= availFrames THEN f1 = availFrames - 1
 
-        DIM colMin AS SINGLE: colMin = samples(arrLo + sampleOffset + f0 * sampleIncrement)
-        DIM colMax AS SINGLE: colMax = colMin
+        DIM peakSample AS SINGLE: peakSample = samples(arrLo + sampleOffset + f0 * sampleIncrement)
+        DIM peakAbs AS SINGLE: peakAbs = ABS(peakSample)
         DIM f AS LONG
         FOR f = f0 + 1 TO f1
             DIM sVal AS SINGLE: sVal = samples(arrLo + sampleOffset + f * sampleIncrement)
-            IF sVal < colMin THEN colMin = sVal
-            IF sVal > colMax THEN colMax = sVal
+            IF ABS(sVal) > peakAbs THEN
+                peakSample = sVal
+                peakAbs = ABS(sVal)
+            END IF
         NEXT f
 
-        DIM normMin AS SINGLE: normMin = _CLAMP(colMin * gain, -1!, 1!)
-        DIM normMax AS SINGLE: normMax = _CLAMP(colMax * gain, -1!, 1!)
-
-        DIM subTop AS LONG: subTop = _CLAMP(CLNG(midSub - normMax * midSub), 0, subH - 1)
-        DIM subBot AS LONG: subBot = _CLAMP(CLNG(midSub - normMin * midSub), 0, subH - 1)
-        IF subTop > subBot THEN subTop = subBot
-
-        DIM drawTop AS LONG: drawTop = subTop
-        DIM drawBot AS LONG: drawBot = subBot
-        IF col > 0 THEN
-            IF subTop > prevBot + 1 THEN drawTop = prevBot + 1
-            IF subBot < prevTop - 1 THEN drawBot = prevTop - 1
-        END IF
-        prevTop = subTop
-        prevBot = subBot
-
-        DIM isFlatZero AS _BYTE
-        isFlatZero = (ABS(normMin) < 0.015! _ANDALSO ABS(normMax) < 0.015!) _ANDALSO (drawTop >= midTop _ANDALSO drawBot <= midBot)
-
-        IF isFlatZero THEN
-            _PRINTSTRING (x + col, y + midRow), __TUI_GLYPH_HLINE
-        ELSE
-            DIM cellTop AS LONG: cellTop = drawTop \ 2
-            DIM cellBot AS LONG: cellBot = drawBot \ 2
-            DIM r AS LONG
-            FOR r = cellTop TO cellBot
-                DIM hasTop AS _BYTE: hasTop = (drawTop <= r * 2) _ANDALSO (drawBot >= r * 2)
-                DIM hasBot AS _BYTE: hasBot = (drawTop <= r * 2 + 1) _ANDALSO (drawBot >= r * 2 + 1)
-
-                IF hasTop _ANDALSO hasBot THEN
-                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_SOLID
-                ELSEIF hasTop THEN
-                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_HALF_TOP
-                ELSEIF hasBot THEN
-                    _PRINTSTRING (x + col, y + r), __TUI_GLYPH_HALF_BOT
-                END IF
-            NEXT r
-        END IF
+        DIM normVal AS SINGLE: normVal = _CLAMP(peakSample * gain, -1!, 1!)
+        colRows(col) = _CLAMP(midRow - CLNG(normVal * ampRows), 0, h - 1)
     NEXT col
+
+    ' Build 4-neighbor connection bitmask for a continuous box-drawing staircase waveform
+    IF w = 1 THEN
+        connections(0, colRows(0)) = __TUI_WAVE_CON_LEFT OR __TUI_WAVE_CON_RIGHT
+    ELSE
+        DIM yStep AS LONG
+        FOR col = 0 TO w - 2
+            DIM y1 AS LONG: y1 = colRows(col)
+            DIM y2 AS LONG: y2 = colRows(col + 1)
+
+            connections(col, y1) = connections(col, y1) OR __TUI_WAVE_CON_RIGHT
+            connections(col + 1, y1) = connections(col + 1, y1) OR __TUI_WAVE_CON_LEFT
+
+            IF y2 > y1 THEN
+                FOR yStep = y1 TO y2 - 1
+                    connections(col + 1, yStep) = connections(col + 1, yStep) OR __TUI_WAVE_CON_DOWN
+                    connections(col + 1, yStep + 1) = connections(col + 1, yStep + 1) OR __TUI_WAVE_CON_UP
+                NEXT yStep
+            ELSEIF y2 < y1 THEN
+                FOR yStep = y1 TO y2 + 1 STEP -1
+                    connections(col + 1, yStep) = connections(col + 1, yStep) OR __TUI_WAVE_CON_UP
+                    connections(col + 1, yStep - 1) = connections(col + 1, yStep - 1) OR __TUI_WAVE_CON_DOWN
+                NEXT yStep
+            END IF
+        NEXT col
+    END IF
+
+    ' Render non-empty box-drawing glyphs across the grid
+    DIM r AS LONG
+    COLOR fgColor, TUI_COLOR_BLACK
+    FOR r = 0 TO h - 1
+        FOR col = 0 TO w - 1
+            DIM gCode AS _UNSIGNED _BYTE: gCode = TUI_WaveformGlyph(connections(col, r))
+            IF gCode > 0 THEN
+                _PRINTSTRING (x + col, y + r), CHR$(gCode)
+            END IF
+        NEXT col
+    NEXT r
 
     COLOR origFg, origBg
 END SUB
