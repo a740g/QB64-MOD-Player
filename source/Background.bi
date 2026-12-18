@@ -81,6 +81,7 @@ TYPE __Background_Starfield
     rollSpeed AS SINGLE
     warpTimer AS LONG
     swayTimer AS SINGLE
+    swayTimerY AS SINGLE
     cometActive AS _BYTE
     cometX AS SINGLE
     cometY AS SINGLE
@@ -260,6 +261,7 @@ SUB __Background_InitializeStars (ctx AS Background)
     ctx.starfield.rollSpeed = 0.0032!
     ctx.starfield.warpTimer = Math_GetRandomBetween(0, 300)
     ctx.starfield.swayTimer = RND * 6.2831853!
+    ctx.starfield.swayTimerY = RND * 6.2831853!
     ctx.starfield.cometActive = 0
     ctx.starfield.cometCooldown = Math_GetRandomBetween(200, 450)
 
@@ -298,11 +300,13 @@ SUB __Background_UpdateAndDrawStars (ctx AS Background)
     DIM maxDist AS SINGLE: maxDist = W * 0.85!
     IF maxDist < 20! THEN maxDist = 60!
 
-    ' Dynamic camera sway (organic wandering vanishing point)
+    ' Dynamic camera sway (organic wandering vanishing point; separate phases avoid wrap jumps)
     ctx.starfield.swayTimer = ctx.starfield.swayTimer + 0.012!
     IF ctx.starfield.swayTimer > 6.2831853! THEN ctx.starfield.swayTimer = ctx.starfield.swayTimer - 6.2831853!
+    ctx.starfield.swayTimerY = ctx.starfield.swayTimerY + 0.012! * 1.618!
+    IF ctx.starfield.swayTimerY > 6.2831853! THEN ctx.starfield.swayTimerY = ctx.starfield.swayTimerY - 6.2831853!
     DIM vanishX AS SINGLE: vanishX = CSNG(centerX) + SIN(ctx.starfield.swayTimer) * (W * 0.07!)
-    DIM vanishY AS SINGLE: vanishY = CSNG(centerY) + SIN(ctx.starfield.swayTimer * 1.618!) * (H * 0.07!)
+    DIM vanishY AS SINGLE: vanishY = CSNG(centerY) + SIN(ctx.starfield.swayTimerY) * (H * 0.07!)
 
     ' Galactic camera roll rotation
     ctx.starfield.rollAngle = ctx.starfield.rollAngle + ctx.starfield.rollSpeed
@@ -1724,7 +1728,8 @@ SUB __Background_UpdateAndDrawFishtank (ctx AS Background)
     DIM wx AS LONG
     FOR wx = minX TO maxX
         DIM waveVal AS SINGLE
-        waveVal = SIN(CSNG(wx) * 0.22! + ctx.fishtank.waterPhase * 2.2!)
+        ' Integer harmonic of 2*pi so wrapping waterPhase does not cause a phase jump
+        waveVal = SIN(CSNG(wx) * 0.22! + ctx.fishtank.waterPhase * 2.0!)
         DIM surfChar AS STRING, surfCol AS LONG
         IF waveVal > 0.4! THEN
             surfChar = "~": surfCol = __BG_COLOR_LIGHT_CYAN
