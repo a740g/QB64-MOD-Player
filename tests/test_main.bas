@@ -4209,7 +4209,7 @@ SUB Test_TUI
 
     ' Forgiving seek drag when mouse drifts vertically outside row (y=15 vs y=5)
     TUI_Begin
-    __TUI.lastScrubTime = -1#
+    __TUI.lastScrubTime = -1
     Vector2f_Set 40!, 15!, __TUI.mousePos
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1

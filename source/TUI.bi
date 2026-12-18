@@ -10,6 +10,7 @@ $INCLUDEONCE
 '$INCLUDE:'Vector2f.bi'
 '$INCLUDE:'Bounds2f.bi'
 '$INCLUDE:'Input.bi'
+'$INCLUDE:'Time.bi'
 
 ' Text mode 16-color constants (compatible with SCREEN 0 and OPTION _EXPLICIT)
 CONST TUI_COLOR_BLACK& = 0&
@@ -88,7 +89,7 @@ TYPE __TUI_Context
     navConfirm AS _BYTE ' Trigger focused widget (Enter, Space, Gamepad A)
     navSolo AS _BYTE ' Trigger channel solo (S, Shift+Enter, Gamepad Y/X)
     hasNavFocus AS _BYTE ' True when keyboard/gamepad focus indicator is active
-    lastScrubTime AS DOUBLE ' Uptime timestamp of last seek scrub
+    lastScrubTime AS _INTEGER64 ' Tick timestamp (ms) of last seek scrub (-1 = reset)
     prevMousePos AS Vector2f ' Previous frame mouse position
     modalActive AS _BYTE ' True when a modal dialog is currently presented
     modalBounds AS Bounds2f ' Bounding rectangle of the active modal dialog
@@ -100,6 +101,11 @@ DIM __TUI AS __TUI_Context
 ''' @brief Starts a new Immediate-Mode TUI frame, polling input and updating focus state.
 SUB TUI_Begin
     SHARED __TUI AS __TUI_Context
+
+    IF NOT __TUI.initialized THEN
+        __TUI.initialized = _TRUE
+        __TUI.lastScrubTime = -1
+    END IF
 
     __TUI.inFrame = _TRUE
     __TUI.widgetCount = 0
@@ -656,12 +662,9 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
         colFrac = _CLAMP(colFrac, 0!, 1!)
         DIM candidateVal AS LONG: candidateVal = CLNG(colFrac * maxVal)
 
-        ' Use TIMER(0.001) instead of _UPTIME (returns 0 on headless Linux without X11)
-        DIM nowSec AS DOUBLE: nowSec = TIMER(0.001)
-        DIM elapsedSec AS DOUBLE: elapsedSec = nowSec - __TUI.lastScrubTime
-        IF elapsedSec < 0# THEN elapsedSec = elapsedSec + 86400.0#
-        IF __TUI.lastScrubTime < 0# _ORELSE elapsedSec >= TUI_SCRUB_COOLOFF_SECS# _ORELSE __TUI.mouseClickedL THEN
-            __TUI.lastScrubTime = nowSec
+        DIM nowTicks AS _INTEGER64: nowTicks = Time_GetTicks
+        IF __TUI.lastScrubTime < 0 _ORELSE nowTicks - __TUI.lastScrubTime >= CLNG(TUI_SCRUB_COOLOFF_SECS# * TIME_TICKS_PER_SECOND) _ORELSE __TUI.mouseClickedL THEN
+            __TUI.lastScrubTime = nowTicks
             targetVal = candidateVal
         END IF
         IF __TUI.mouseClickedL THEN
