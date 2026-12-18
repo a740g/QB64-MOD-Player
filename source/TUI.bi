@@ -656,9 +656,12 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
         colFrac = _CLAMP(colFrac, 0!, 1!)
         DIM candidateVal AS LONG: candidateVal = CLNG(colFrac * maxVal)
 
-        DIM nowUptime AS DOUBLE: nowUptime = _UPTIME
-        IF nowUptime - __TUI.lastScrubTime >= TUI_SCRUB_COOLOFF_SECS# _ORELSE __TUI.mouseClickedL THEN
-            __TUI.lastScrubTime = nowUptime
+        ' Use TIMER(0.001) instead of _UPTIME (returns 0 on headless Linux without X11)
+        DIM nowSec AS DOUBLE: nowSec = TIMER(0.001)
+        DIM elapsedSec AS DOUBLE: elapsedSec = nowSec - __TUI.lastScrubTime
+        IF elapsedSec < 0# THEN elapsedSec = elapsedSec + 86400.0#
+        IF __TUI.lastScrubTime < 0# _ORELSE elapsedSec >= TUI_SCRUB_COOLOFF_SECS# _ORELSE __TUI.mouseClickedL THEN
+            __TUI.lastScrubTime = nowSec
             targetVal = candidateVal
         END IF
         IF __TUI.mouseClickedL THEN
