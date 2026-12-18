@@ -5041,12 +5041,16 @@ SUB Test_UI_Views
     TEST_CHECK (trigPos = 8 _ORELSE trigPos = 9), "Rising zero-crossing trigger finds crossing around frame 8..9"
     TEST_CHECK trigPos > 0 _ANDALSO stereoWave(trigPos * 2) >= 0! _ANDALSO stereoWave((trigPos - 1) * 2) < 0!, "Trigger sample crosses from negative to non-negative"
 
-    ' Exact ramp crossing zero at frame 10 after arming negative at frame 5
+    ' Exact ramp crossing zero at frame 14 after arming negative
     REDIM rampWave(0 TO 31) AS SINGLE
     FOR wf = 0 TO 31
-        rampWave(wf) = CSNG(wf - 10) * 0.1!
+        rampWave(wf) = CSNG(wf - 14) * 0.1!
     NEXT wf
-    TEST_CHECK TUI_FindWaveformTrigger(rampWave(), 32, 16, 0, 1, 0.3!) = 10, "Exact hysteresis trigger locks onto frame 10"
+    TEST_CHECK TUI_FindWaveformTrigger(rampWave(), 32, 16, 0, 1, 0.3!) = 14, "Left-edge hysteresis trigger locks onto frame 14"
+    ' Centered pre-trigger (preTriggerFrames = 8 for 16-frame window): trigger at frame 14 -> window starts at 14 - 8 = 6
+    DIM centerStart AS LONG: centerStart = TUI_FindWaveformTriggerEx(rampWave(), 32, 16, 8, 0, 1, 0.3!)
+    TEST_CHECK centerStart = 6, "Center-triggered window starts at 6 so frame 14 crossing sits at midpoint"
+    TEST_CHECK rampWave(centerStart) < -0.5!, "Left-most sample is negative instead of pinned at 0.0"
 
     ' 3. Boundary safety and plot execution with TUI_WaveformPlot
     TUI_WaveformPlot 10, 5, 0, 17, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY

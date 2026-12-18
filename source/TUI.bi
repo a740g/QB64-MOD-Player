@@ -1449,7 +1449,42 @@ SUB TUI_WaveformMeasure (samples() AS SINGLE, startFrame AS LONG, frameCount AS 
     outRMS = CSNG(SQR(sumSq / CDBL(count)))
 END SUB
 
-''' @brief Finds a stable rising zero-crossing trigger frame using negative-arming hysteresis.
+''' @brief Finds a stable rising zero-crossing trigger window start using negative-arming hysteresis.
+''' @param samples() Float audio sample array.
+''' @param totalFrames Total candidate frames available in buffer.
+''' @param windowFrames Width of plot window in frames.
+''' @param preTriggerFrames Horizontal trigger offset within windowFrames (0 = left edge, windowFrames \ 2 = center).
+''' @param sampleOffset Zero-based channel offset to trigger on.
+''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
+''' @param armThreshold Positive magnitude threshold signal must dip below (<= -armThreshold) before arming.
+''' @return Zero-based window start frame index so trigger crossing sits at preTriggerFrames, or 0 if not found.
+FUNCTION TUI_FindWaveformTriggerEx& (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, preTriggerFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE)
+    DIM arrLo AS LONG, availFrames AS LONG
+    IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN EXIT FUNCTION
+
+    DIM safeTotal AS LONG: safeTotal = _MIN(totalFrames, availFrames)
+    IF windowFrames < 1 _ORELSE safeTotal <= windowFrames THEN EXIT FUNCTION
+
+    DIM safePre AS LONG: safePre = _CLAMP(preTriggerFrames, 0, windowFrames - 1)
+    DIM postFrames AS LONG: postFrames = windowFrames - safePre
+    DIM maxTrig AS LONG: maxTrig = safeTotal - postFrames
+    IF maxTrig < safePre THEN EXIT FUNCTION
+
+    DIM negThresh AS SINGLE: negThresh = -ABS(armThreshold)
+    DIM armed AS _BYTE: armed = _FALSE
+    DIM f AS LONG
+    FOR f = safePre TO maxTrig
+        DIM v AS SINGLE: v = samples(arrLo + sampleOffset + f * sampleIncrement)
+        IF NOT armed THEN
+            IF v <= negThresh THEN armed = _TRUE
+        ELSEIF v >= 0! THEN
+            TUI_FindWaveformTriggerEx = f - safePre
+            EXIT FUNCTION
+        END IF
+    NEXT f
+END FUNCTION
+
+''' @brief Finds a left-aligned rising zero-crossing trigger frame using negative-arming hysteresis.
 ''' @param samples() Float audio sample array.
 ''' @param totalFrames Total candidate frames available in buffer.
 ''' @param windowFrames Width of plot window in frames.
@@ -1458,27 +1493,7 @@ END SUB
 ''' @param armThreshold Positive magnitude threshold signal must dip below (<= -armThreshold) before arming.
 ''' @return Zero-based trigger start frame index, or 0 if no rising zero-crossing found.
 FUNCTION TUI_FindWaveformTrigger& (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE)
-    DIM arrLo AS LONG, availFrames AS LONG
-    IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN EXIT FUNCTION
-
-    DIM safeTotal AS LONG: safeTotal = _MIN(totalFrames, availFrames)
-    IF windowFrames < 1 _ORELSE safeTotal <= windowFrames THEN EXIT FUNCTION
-
-    DIM maxSearch AS LONG: maxSearch = safeTotal - windowFrames
-    IF maxSearch < 1 THEN EXIT FUNCTION
-
-    DIM negThresh AS SINGLE: negThresh = -ABS(armThreshold)
-    DIM armed AS _BYTE: armed = _FALSE
-    DIM f AS LONG
-    FOR f = 0 TO maxSearch
-        DIM v AS SINGLE: v = samples(arrLo + sampleOffset + f * sampleIncrement)
-        IF NOT armed THEN
-            IF v <= negThresh THEN armed = _TRUE
-        ELSEIF v >= 0! THEN
-            TUI_FindWaveformTrigger = f
-            EXIT FUNCTION
-        END IF
-    NEXT f
+    TUI_FindWaveformTrigger = TUI_FindWaveformTriggerEx(samples(), totalFrames, windowFrames, 0, sampleOffset, sampleIncrement, armThreshold)
 END FUNCTION
 
 ''' @brief Renders a high-resolution connected oscilloscope trace using CP437 half-blocks.

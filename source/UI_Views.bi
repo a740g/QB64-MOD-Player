@@ -1307,7 +1307,7 @@ SUB UI_RenderVisualizer (player AS MODPlayer, analyzerL AS AudioAnalyzer, analyz
     DIM sampleRate AS _UNSIGNED LONG: sampleRate = SoftSynth_GetSampleRate(player.synth)
     DIM targetWin AS LONG
     IF sampleRate > 0 THEN
-        targetWin = _MAX(scopeW, CLNG(CSNG(sampleRate) * 0.01!))
+        targetWin = _MAX(scopeW, CLNG(CSNG(sampleRate) * 0.008!))
     ELSE
         targetWin = scopeW * 3
     END IF
@@ -1316,9 +1316,10 @@ SUB UI_RenderVisualizer (player AS MODPlayer, analyzerL AS AudioAnalyzer, analyz
     END IF
     DIM windowFrames AS LONG: windowFrames = _MIN(bufFrames, targetWin)
 
+    ' Center-trigger at windowFrames \ 2 so left and right edges move freely while wave locks cleanly
     DIM trigChan AS LONG: trigChan = _IIF(peakL >= peakR, 0&, 1&)
     DIM trigFrame AS LONG
-    trigFrame = TUI_FindWaveformTrigger(player.synth.soundBuffer(), bufFrames, windowFrames, trigChan, 2, stereoPeak * 0.1!)
+    trigFrame = TUI_FindWaveformTriggerEx(player.synth.soundBuffer(), bufFrames, windowFrames, windowFrames \ 2, trigChan, 2, stereoPeak * 0.1!)
 
     ' Use all 36 interior rows (50..85): 18 rows per channel (1 header + 17 waveform rows = 34 half-block levels each)
     __UI_RenderOscilloscopeChannel "Left Audio Channel", 6, 50, 51, scopeW, 17, player.synth.soundBuffer(), trigFrame, windowFrames, 0, oscGain, peakL, rmsL, TUI_COLOR_LIGHT_CYAN
