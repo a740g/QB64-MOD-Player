@@ -5062,9 +5062,10 @@ SUB Test_UI_Views
     TEST_CHECK centerStart = 6, "Center-triggered window starts at 6 so frame 14 crossing sits at midpoint"
     TEST_CHECK rampWave(centerStart) < -0.5!, "Left-most sample is negative instead of pinned at 0.0"
 
-    ' 3. Boundary safety and plot execution with TUI_WaveformPlot
+    ' 3. Boundary safety and plot execution with TUI_WaveformPlot (including untriggered full-buffer mode)
     TUI_WaveformPlot 10, 5, 0, 17, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 1, 9, stereoWave(), 0, 32, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 64, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), trigPos, 32, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 0, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 64, 0, 2, 0.1!) = 0, "Window >= totalFrames safely returns trigger 0"
