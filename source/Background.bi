@@ -34,6 +34,7 @@ CONST __BACKGROUND_BALL_COUNT& = 20& ' bouncing kinetic balls
 CONST __BACKGROUND_FISH_COUNT& = 24& ' swimming aquarium fish
 CONST __BACKGROUND_KELP_COUNT& = 18& ' swaying kelp stalks
 CONST __BACKGROUND_BUBBLE_COUNT& = 28& ' rising aeration bubbles
+CONST __BACKGROUND_GRID_STAR_COUNT& = 56& ' twinkling sky stars in cyber grid
 
 ' Standard 16-color CGA/VGA palette constants for background routines
 CONST __BG_COLOR_BLACK% = 0%
@@ -59,6 +60,7 @@ CONST __BG_GLYPH_LIGHT_SHADE = CHR$(176) ' Light shade block
 CONST __BG_GLYPH_MEDIUM_SHADE = CHR$(177) ' Medium shade block
 CONST __BG_GLYPH_DARK_SHADE = CHR$(178) ' Dark shade block
 CONST __BG_GLYPH_HLINE = CHR$(196) ' Horizontal line
+CONST __BG_GLYPH_HLINE_DBL = CHR$(205) ' Double horizontal line
 CONST __BG_GLYPH_SOLID = CHR$(219) ' Full solid block
 CONST __BG_GLYPH_APPROX = CHR$(247) ' Approx / ripple
 CONST __BG_GLYPH_DEGREE = CHR$(248) ' Degree / bubble
@@ -183,8 +185,8 @@ END TYPE
 TYPE __Background_Grid
     scrollZ AS SINGLE
     starCount AS LONG
-    stars(1 TO 32) AS Vector2f
-    starBlink(1 TO 32) AS SINGLE
+    stars(1 TO __BACKGROUND_GRID_STAR_COUNT) AS Vector2f
+    starBlink(1 TO __BACKGROUND_GRID_STAR_COUNT) AS SINGLE
 END TYPE
 
 TYPE __Background_Fish
@@ -1365,24 +1367,24 @@ END SUB
 ''' @param ctx Background context to initialize.
 SUB __Background_InitializeGrid (ctx AS Background)
     ctx.grid.scrollZ = 0!
-    ctx.grid.starCount = 32
+    ctx.grid.starCount = __BACKGROUND_GRID_STAR_COUNT
 
     DIM minX AS LONG: minX = CLNG(ctx.viewport.lt.x)
     DIM maxX AS LONG: maxX = CLNG(ctx.viewport.rb.x)
     DIM minY AS LONG: minY = CLNG(ctx.viewport.lt.y)
     DIM maxY AS LONG: maxY = CLNG(ctx.viewport.rb.y)
     DIM H AS LONG: H = CLNG(ctx.size.y)
-    DIM horizonY AS LONG: horizonY = minY + CLNG(CSNG(H) * 0.40!)
+    DIM horizonY AS LONG: horizonY = minY + CLNG(CSNG(H) * 0.42!)
 
     DIM i AS LONG
-    FOR i = 1 TO 32
+    FOR i = 1 TO __BACKGROUND_GRID_STAR_COUNT
         ctx.grid.stars(i).x = CSNG(Math_GetRandomBetween(minX + 1, maxX - 1))
         ctx.grid.stars(i).y = CSNG(Math_GetRandomBetween(minY + 1, _MAX(minY + 1, horizonY - 2)))
         ctx.grid.starBlink(i) = RND * 6.2831853!
     NEXT i
 END SUB
 
-''' @brief Updates and renders 3D Retro Cyber Grid with rolling terrain, segmented sunset, and starry sky.
+''' @brief Updates and renders 3D Retro Cyber Grid with twilight sky, progressive sliced sun, valley mountains, and perspective grid.
 ''' @param ctx Background context.
 SUB __Background_UpdateAndDrawGrid (ctx AS Background)
     DIM minX AS LONG: minX = CLNG(ctx.viewport.lt.x)
@@ -1394,17 +1396,42 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
     IF W < 10 _ORELSE H < 10 THEN EXIT SUB
 
     DIM centerX AS LONG: centerX = (minX + maxX) \ 2
-    DIM horizonY AS LONG: horizonY = minY + CLNG(CSNG(H) * 0.40!)
-    IF horizonY <= minY + 2 THEN horizonY = minY + 3
+    DIM horizonY AS LONG: horizonY = minY + CLNG(CSNG(H) * 0.42!)
+    IF horizonY <= minY + 4 THEN horizonY = minY + 5
     IF horizonY >= maxY - 4 THEN horizonY = maxY - 5
+    DIM skyH AS LONG: skyH = horizonY - minY
+    DIM groundH AS LONG: groundH = maxY - horizonY
+    IF groundH < 3 THEN EXIT SUB
 
-    ' Advance animation phase
+    ' Advance scrolling phase seamlessly modulo 1.0
     ctx.grid.scrollZ = ctx.grid.scrollZ + 0.024!
     IF ctx.grid.scrollZ >= 1.0! THEN ctx.grid.scrollZ = ctx.grid.scrollZ - 1.0!
 
     ' -------------------------------------------------------------
-    ' 1. Sky & Stars (Above Horizon)
+    ' 1. Twilight Horizon Haze & Twinkling Stars (Above Horizon)
     ' -------------------------------------------------------------
+    DIM hx AS LONG
+    IF horizonY - 1 >= minY THEN
+        COLOR __BG_COLOR_MAGENTA, __BG_COLOR_BLACK
+        _PRINTSTRING (minX, horizonY - 1), STRING$(W, __BG_GLYPH_LIGHT_SHADE)
+    END IF
+    IF horizonY - 2 >= minY THEN
+        DIM hazeMid AS STRING: hazeMid = SPACE$(W)
+        FOR hx = 1 TO W STEP 2
+            MID$(hazeMid, hx, 1) = __BG_GLYPH_LIGHT_SHADE
+        NEXT hx
+        COLOR __BG_COLOR_MAGENTA, __BG_COLOR_BLACK
+        _PRINTSTRING (minX, horizonY - 2), hazeMid
+    END IF
+    IF horizonY - 3 >= minY THEN
+        DIM hazeTop AS STRING: hazeTop = SPACE$(W)
+        FOR hx = 1 TO W STEP 4
+            MID$(hazeTop, hx, 1) = "."
+        NEXT hx
+        COLOR __BG_COLOR_BLUE, __BG_COLOR_BLACK
+        _PRINTSTRING (minX, horizonY - 3), hazeTop
+    END IF
+
     DIM i AS LONG
     FOR i = 1 TO ctx.grid.starCount
         ctx.grid.starBlink(i) = ctx.grid.starBlink(i) + 0.045!
@@ -1415,10 +1442,10 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
 
         IF sx >= minX _ANDALSO sx <= maxX _ANDALSO sy >= minY _ANDALSO sy < horizonY - 1 THEN
             DIM bVal AS SINGLE: bVal = SIN(ctx.grid.starBlink(i))
-            IF bVal > 0.4! THEN
+            IF bVal > 0.45! THEN
                 COLOR __BG_COLOR_BRIGHT_WHITE, __BG_COLOR_BLACK
                 _PRINTSTRING (sx, sy), "*"
-            ELSEIF bVal > -0.2! THEN
+            ELSEIF bVal > -0.15! THEN
                 COLOR __BG_COLOR_LIGHT_CYAN, __BG_COLOR_BLACK
                 _PRINTSTRING (sx, sy), __BG_GLYPH_BULLET
             ELSE
@@ -1429,81 +1456,151 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
     NEXT i
 
     ' -------------------------------------------------------------
-    ' 2. Segmented Synthwave Sun (On the Horizon)
+    ' 2. Round Synthwave Sun with Progressive Outrun Slice Cutouts
     ' -------------------------------------------------------------
-    DIM sunRadY AS LONG: sunRadY = _CLAMP(H \ 7, 4, 12)
-    DIM sunRadX AS LONG: sunRadX = _CLAMP(CLNG(CSNG(sunRadY) * 1.85!), 8, 25)
-    DIM sunCenterY AS LONG: sunCenterY = horizonY - 1
+    DIM sunRadY AS LONG: sunRadY = _CLAMP(CLNG(CSNG(H) * 0.21!), 5, _MAX(5, _MIN(16, skyH - 2)))
+    DIM sunRadX AS LONG: sunRadX = CLNG(CSNG(sunRadY) * 1.15!)
+    DIM sunCenterY AS LONG: sunCenterY = horizonY - CLNG(CSNG(sunRadY) * 0.72!)
 
     DIM syRow AS LONG
-    FOR syRow = sunCenterY - sunRadY TO horizonY
-        IF syRow >= minY _ANDALSO syRow <= horizonY THEN
+    FOR syRow = sunCenterY - sunRadY TO horizonY - 1
+        IF syRow >= minY THEN
             DIM relY AS SINGLE: relY = CSNG(syRow - sunCenterY) / CSNG(sunRadY)
             IF ABS(relY) <= 1.0! THEN
                 DIM halfW AS LONG: halfW = CLNG(CSNG(sunRadX) * SQR(1.0! - relY * relY))
                 DIM sunLeft AS LONG: sunLeft = _MAX(minX, centerX - halfW)
                 DIM sunRight AS LONG: sunRight = _MIN(maxX, centerX + halfW)
 
-                ' Classic horizontal scanline slats in lower half of sun
-                DIM isSlat AS _BYTE: isSlat = _FALSE
-                DIM distFromHoriz AS LONG: distFromHoriz = horizonY - syRow
-                IF distFromHoriz <= (sunRadY * 3) \ 4 THEN
-                    IF (distFromHoriz MOD 2 = 0) _ORELSE (distFromHoriz <= 2) THEN
-                        isSlat = _TRUE
-                    END IF
-                END IF
-
-                IF NOT isSlat _ANDALSO sunLeft <= sunRight THEN
-                    DIM sunCol AS LONG, sunChar AS STRING
-                    IF relY < -0.35! THEN
-                        sunCol = __BG_COLOR_YELLOW: sunChar = __BG_GLYPH_SOLID
-                    ELSEIF relY < 0.25! THEN
-                        sunCol = __BG_COLOR_LIGHT_RED: sunChar = __BG_GLYPH_SOLID
-                    ELSE
-                        sunCol = __BG_COLOR_LIGHT_MAGENTA: sunChar = __BG_GLYPH_DARK_SHADE
-                    END IF
-
+                IF sunLeft <= sunRight THEN
                     DIM sunW AS LONG: sunW = sunRight - sunLeft + 1
-                    COLOR sunCol, __BG_COLOR_BLACK
-                    _PRINTSTRING (sunLeft, syRow), STRING$(sunW, sunChar)
+                    ' Widening horizontal cutouts across lower half of the sun
+                    DIM isSlat AS _BYTE
+                    isSlat = (relY >= 0.08! _ANDALSO relY < 0.15!) _ORELSE _
+                             (relY >= 0.27! _ANDALSO relY < 0.36!) _ORELSE _
+                             (relY >= 0.46! _ANDALSO relY < 0.57!)
+
+                    IF isSlat THEN
+                        COLOR __BG_COLOR_BLACK, __BG_COLOR_BLACK
+                        _PRINTSTRING (sunLeft, syRow), SPACE$(sunW)
+                    ELSE
+                        DIM sunCol AS LONG
+                        IF relY < -0.25! THEN
+                            sunCol = __BG_COLOR_YELLOW
+                        ELSEIF relY < 0.08! THEN
+                            sunCol = __BG_COLOR_LIGHT_RED
+                        ELSEIF relY < 0.46! THEN
+                            sunCol = __BG_COLOR_LIGHT_MAGENTA
+                        ELSE
+                            sunCol = __BG_COLOR_MAGENTA
+                        END IF
+                        COLOR sunCol, __BG_COLOR_BLACK
+                        _PRINTSTRING (sunLeft, syRow), STRING$(sunW, __BG_GLYPH_SOLID)
+                    END IF
                 END IF
             END IF
         END IF
     NEXT syRow
 
     ' -------------------------------------------------------------
-    ' 3. Distant Mountain Silhouette & Horizon Line
+    ' 3. Valley-Framed Twin Mountain Ranges with Neon Ridge Crest
     ' -------------------------------------------------------------
+    REDIM mPeaks(minX TO maxX) AS LONG
     DIM mx AS LONG
     FOR mx = minX TO maxX
-        DIM mH AS LONG
-        mH = CLNG(1.8! * SIN(CSNG(mx) * 0.075! + 1.2!) + 1.2! * COS(CSNG(mx) * 0.16! - 0.5!))
+        DIM valley AS SINGLE
+        valley = _CLAMP((ABS(CSNG(mx - centerX)) - CSNG(sunRadX) * 0.55!) / (CSNG(W) * 0.24!), 0.0!, 1.0!)
+        valley = valley * valley * (3.0! - 2.0! * valley)
+
+        DIM mxRel AS SINGLE: mxRel = CSNG(mx - minX)
+        DIM ridge AS SINGLE
+        ridge = 0.28! + _
+                0.36! * (1.0! - ABS(SIN(mxRel * 0.065! + 0.5!))) + _
+                0.26! * (1.0! - ABS(SIN(mxRel * 0.145! - 0.9!))) + _
+                0.14! * (1.0! - ABS(SIN(mxRel * 0.29! + 1.7!)))
+
+        DIM mH AS LONG: mH = CLNG(valley * ridge * CSNG(skyH) * 0.52!)
         IF mH < 0 THEN mH = 0
-        DIM mPeakY AS LONG: mPeakY = horizonY - mH
+        mPeaks(mx) = horizonY - mH
+    NEXT mx
+
+    FOR mx = minX TO maxX
+        DIM mPeakY AS LONG: mPeakY = mPeaks(mx)
         IF mPeakY < horizonY THEN
             DIM my AS LONG
-            FOR my = mPeakY TO horizonY - 1
+            FOR my = mPeakY + 1 TO horizonY - 1
                 IF my >= minY THEN
                     COLOR __BG_COLOR_BLUE, __BG_COLOR_BLACK
                     _PRINTSTRING (mx, my), __BG_GLYPH_LIGHT_SHADE
                 END IF
             NEXT my
+
+            IF mPeakY >= minY THEN
+                DIM slopeDiff AS LONG
+                IF mx > minX THEN
+                    slopeDiff = mPeakY - mPeaks(mx - 1)
+                ELSE
+                    slopeDiff = mPeaks(mx + 1) - mPeakY
+                END IF
+
+                DIM crestChar AS STRING
+                IF slopeDiff < 0 THEN
+                    crestChar = "/"
+                ELSEIF slopeDiff > 0 THEN
+                    crestChar = "\"
+                ELSE
+                    crestChar = "_"
+                END IF
+
+                COLOR __BG_COLOR_LIGHT_MAGENTA, __BG_COLOR_BLACK
+                _PRINTSTRING (mx, mPeakY), crestChar
+            END IF
         END IF
     NEXT mx
 
-    ' Glowing horizon neon line
-    COLOR __BG_COLOR_LIGHT_CYAN, __BG_COLOR_BLACK
-    _PRINTSTRING (minX, horizonY), STRING$(maxX - minX + 1, __BG_GLYPH_HLINE)
+    ' -------------------------------------------------------------
+    ' 4. Gradient Glowing Horizon Line
+    ' -------------------------------------------------------------
+    DIM hRunStart AS LONG: hRunStart = minX
+    DIM hLastCol AS LONG: hLastCol = -1
+    DIM hRunStr AS STRING: hRunStr = _STR_EMPTY
+    FOR mx = minX TO maxX
+        DIM hDist AS LONG: hDist = ABS(mx - centerX)
+        DIM hCol AS LONG
+        IF hDist <= sunRadX \ 2 THEN
+            hCol = __BG_COLOR_YELLOW
+        ELSEIF hDist <= sunRadX THEN
+            hCol = __BG_COLOR_LIGHT_RED
+        ELSEIF hDist <= sunRadX * 2 THEN
+            hCol = __BG_COLOR_LIGHT_MAGENTA
+        ELSE
+            hCol = __BG_COLOR_LIGHT_CYAN
+        END IF
+
+        IF hCol <> hLastCol THEN
+            IF hLastCol >= 0 THEN
+                COLOR hLastCol, __BG_COLOR_BLACK
+                _PRINTSTRING (hRunStart, horizonY), hRunStr
+            END IF
+            hRunStart = mx
+            hLastCol = hCol
+            hRunStr = __BG_GLYPH_HLINE_DBL
+        ELSE
+            hRunStr = hRunStr + __BG_GLYPH_HLINE_DBL
+        END IF
+    NEXT mx
+    IF hLastCol >= 0 THEN
+        COLOR hLastCol, __BG_COLOR_BLACK
+        _PRINTSTRING (hRunStart, horizonY), hRunStr
+    END IF
 
     ' -------------------------------------------------------------
-    ' 4. 3D Wireframe Perspective Ground Grid (Scrolling Forward)
+    ' 5. 3D Wireframe Perspective Ground Grid (Scrolling Forward)
     ' -------------------------------------------------------------
-    DIM groundH AS LONG: groundH = maxY - horizonY
-    IF groundH < 3 THEN EXIT SUB
-
-    ' Precompute perspective transverse horizontal grid lines
-    DIM numTransverse AS LONG: numTransverse = _CLAMP(groundH \ 3, 6, 16)
     REDIM isTransLine(0 TO groundH) AS _BYTE
+    REDIM rowGridCol(1 TO groundH) AS LONG
+    REDIM rowCrossCol(1 TO groundH) AS LONG
+
+    DIM numTransverse AS LONG: numTransverse = _CLAMP(groundH \ 2, 10, 22)
     DIM k AS LONG
     FOR k = 1 TO numTransverse
         DIM vFrac AS SINGLE: vFrac = 1.0! / (CSNG(k) + (1.0! - ctx.grid.scrollZ))
@@ -1513,65 +1610,102 @@ SUB __Background_UpdateAndDrawGrid (ctx AS Background)
         END IF
     NEXT k
 
-    ' Render ground rows with longitudinal rays and intersection crosses
+    DIM hLineFull AS STRING: hLineFull = STRING$(W, __BG_GLYPH_HLINE)
     DIM gy AS LONG
     FOR gy = horizonY + 1 TO maxY
-        DIM depthV AS SINGLE: depthV = CSNG(gy - horizonY) / CSNG(groundH)
-        DIM isHLine AS _BYTE: isHLine = isTransLine(gy - horizonY)
+        DIM gyOff AS LONG: gyOff = gy - horizonY
+        DIM depthV AS SINGLE: depthV = CSNG(gyOff) / CSNG(groundH)
 
-        ' Depth-based color shading
-        DIM gridCol AS LONG, crossCol AS LONG
         IF depthV > 0.65! THEN
-            gridCol = __BG_COLOR_CYAN: crossCol = __BG_COLOR_BRIGHT_WHITE
+            rowGridCol(gyOff) = __BG_COLOR_CYAN
+            rowCrossCol(gyOff) = __BG_COLOR_BRIGHT_WHITE
         ELSEIF depthV > 0.35! THEN
-            gridCol = __BG_COLOR_LIGHT_MAGENTA: crossCol = __BG_COLOR_LIGHT_CYAN
+            rowGridCol(gyOff) = __BG_COLOR_LIGHT_MAGENTA
+            rowCrossCol(gyOff) = __BG_COLOR_LIGHT_CYAN
         ELSEIF depthV > 0.15! THEN
-            gridCol = __BG_COLOR_MAGENTA: crossCol = __BG_COLOR_LIGHT_MAGENTA
+            rowGridCol(gyOff) = __BG_COLOR_MAGENTA
+            rowCrossCol(gyOff) = __BG_COLOR_LIGHT_MAGENTA
         ELSE
-            gridCol = __BG_COLOR_BLUE: crossCol = __BG_COLOR_BLUE
+            rowGridCol(gyOff) = __BG_COLOR_BLUE
+            rowCrossCol(gyOff) = __BG_COLOR_LIGHT_BLUE
         END IF
 
-        DIM runStart AS LONG: runStart = 0
-        DIM lastCol AS LONG: lastCol = -1
-        DIM runStr AS STRING: runStr = _STR_EMPTY
-
-        DIM gx AS LONG
-        FOR gx = minX TO maxX
-            DIM xDist AS SINGLE: xDist = CSNG(gx - centerX)
-            DIM rayFrac AS SINGLE: rayFrac = (xDist / depthV)
-            DIM rayIdx AS SINGLE: rayIdx = rayFrac / 14.0!
-            DIM isVLine AS _BYTE
-            isVLine = (ABS(rayIdx - CSNG(CLNG(rayIdx))) < _MIN(0.30!, 0.04! / depthV))
-
-            DIM c AS LONG: c = -1
-            DIM ch AS STRING: ch = " "
-
-            IF isHLine _ANDALSO isVLine THEN
-                c = crossCol: ch = "+"
-            ELSEIF isHLine THEN
-                c = gridCol: ch = __BG_GLYPH_HLINE
-            ELSEIF isVLine THEN
-                c = gridCol: ch = "|"
-            END IF
-
-            IF c <> lastCol THEN
-                IF runStart > 0 _ANDALSO lastCol >= 0 THEN
-                    COLOR lastCol, __BG_COLOR_BLACK
-                    _PRINTSTRING (runStart, gy), runStr
-                END IF
-                runStart = gx
-                lastCol = c
-                runStr = ch
-            ELSE
-                runStr = runStr + ch
-            END IF
-        NEXT gx
-
-        IF runStart > 0 _ANDALSO lastCol >= 0 THEN
-            COLOR lastCol, __BG_COLOR_BLACK
-            _PRINTSTRING (runStart, gy), runStr
+        IF isTransLine(gyOff) THEN
+            COLOR rowGridCol(gyOff), __BG_COLOR_BLACK
+            _PRINTSTRING (minX, gy), hLineFull
         END IF
     NEXT gy
+
+    ' Connected perspective longitudinal rays fanning out from the vanishing point
+    CONST GRID_LANE_STEP! = 14.0!
+    DIM maxLane AS LONG: maxLane = CLNG(CSNG(W) / GRID_LANE_STEP!) + 1
+    DIM lane AS LONG
+    FOR lane = -maxLane TO maxLane
+        DIM slope AS SINGLE: slope = CSNG(lane) * GRID_LANE_STEP! / CSNG(groundH)
+        DIM rayChar AS STRING
+        IF lane = 0 _ORELSE ABS(slope) < 0.40! THEN
+            rayChar = "|"
+        ELSEIF lane < 0 THEN
+            rayChar = "/"
+        ELSE
+            rayChar = "\"
+        END IF
+
+        DIM prevX AS LONG: prevX = centerX
+        FOR gy = horizonY + 1 TO maxY
+            gyOff = gy - horizonY
+            depthV = CSNG(gyOff) / CSNG(groundH)
+            DIM curX AS LONG: curX = centerX + CLNG(CSNG(lane) * GRID_LANE_STEP! * depthV)
+
+            IF lane < 0 _ANDALSO curX < minX _ANDALSO prevX < minX THEN EXIT FOR
+            IF lane > 0 _ANDALSO curX > maxX _ANDALSO prevX > maxX THEN EXIT FOR
+
+            ' Keep the vanishing point row clean by skipping crowded outer rays right beneath the horizon
+            IF NOT (gyOff = 1 _ANDALSO ABS(lane) > 3) THEN
+                DIM stepDir AS LONG
+                IF curX > prevX THEN
+                    stepDir = 1
+                ELSEIF curX < prevX THEN
+                    stepDir = -1
+                ELSE
+                    stepDir = 0
+                END IF
+
+                DIM drawStartX AS LONG
+                IF stepDir = 0 _ORELSE ABS(curX - prevX) = 1 THEN
+                    drawStartX = curX
+                ELSE
+                    drawStartX = prevX + stepDir
+                END IF
+
+                DIM drawX AS LONG
+                IF stepDir = 0 THEN
+                    IF curX >= minX _ANDALSO curX <= maxX THEN
+                        IF isTransLine(gyOff) THEN
+                            COLOR rowCrossCol(gyOff), __BG_COLOR_BLACK
+                            _PRINTSTRING (curX, gy), "+"
+                        ELSE
+                            COLOR rowGridCol(gyOff), __BG_COLOR_BLACK
+                            _PRINTSTRING (curX, gy), rayChar
+                        END IF
+                    END IF
+                ELSE
+                    FOR drawX = drawStartX TO curX STEP stepDir
+                        IF drawX >= minX _ANDALSO drawX <= maxX THEN
+                            IF drawX = curX _ANDALSO isTransLine(gyOff) THEN
+                                COLOR rowCrossCol(gyOff), __BG_COLOR_BLACK
+                                _PRINTSTRING (drawX, gy), "+"
+                            ELSE
+                                COLOR rowGridCol(gyOff), __BG_COLOR_BLACK
+                                _PRINTSTRING (drawX, gy), rayChar
+                            END IF
+                        END IF
+                    NEXT drawX
+                END IF
+            END IF
+            prevX = curX
+        NEXT gy
+    NEXT lane
 END SUB
 
 ''' @brief Initializes fish, swaying kelp, aeration bubbles, and seabed for aquarium simulation.

@@ -3465,7 +3465,7 @@ SUB Test_Background
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Background: Cyber Grid initialization"
-    TEST_CHECK bg.grid.starCount = 32, "Cyber Grid star count allocated"
+    TEST_CHECK bg.grid.starCount = __BACKGROUND_GRID_STAR_COUNT, "Cyber Grid star count allocated"
     TEST_CHECK bg.grid.stars(1).x > 0! AND bg.grid.stars(1).y > 0!, "Cyber Grid star 1 coordinates initialized"
     TEST_CASE_END
 
