@@ -1154,7 +1154,17 @@ SUB __MODPlayer_PlayPCMChannelVoice (player AS MODPlayer, nChannel AS _UNSIGNED 
         effectiveMode = player.channel(nChannel).playModeOverride
     END IF
 
-    SoftSynth_PlayVoice player.synth, nChannel, inst, SoftSynth_ConvertBytesToFrames(player.channel(nChannel).startPosition, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), effectiveMode, SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopStart, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopEnd, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
+    DIM playStartFrame AS _UNSIGNED LONG
+    DIM playEndFrame AS _UNSIGNED LONG
+    IF effectiveMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
+        playStartFrame = 0
+        playEndFrame = SoftSynth_ConvertBytesToFrames(player.instrument(inst).length, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
+    ELSE
+        playStartFrame = SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopStart, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
+        playEndFrame = SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopEnd, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
+    END IF
+
+    SoftSynth_PlayVoice player.synth, nChannel, inst, SoftSynth_ConvertBytesToFrames(player.channel(nChannel).startPosition, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), effectiveMode, playStartFrame, playEndFrame
 
     IF player.instrument(inst).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
         player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH
@@ -2128,9 +2138,9 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                         player.channel(nChannel).period = player.channel(nChannel).lastPeriod
                         IF player.song.format = MODPLAYER_FORMAT_MDL THEN
                             __MODPlayer_ResetMDLEnvelopes player, nChannel, curInst
-                            IF rowEffect1 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS _ANDALSO rowEffect2 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS THEN
-                                player.channel(nChannel).playModeOverride = -1
-                            END IF
+                        END IF
+                        IF (player.song.format = MODPLAYER_FORMAT_MDL _ORELSE player.song.format = MODPLAYER_FORMAT_ULT) _ANDALSO rowEffect1 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS _ANDALSO rowEffect2 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS THEN
+                            player.channel(nChannel).playModeOverride = -1
                         END IF
                     END IF
                 ELSE
@@ -2548,15 +2558,26 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 SELECT CASE nOperand
                     CASE 0: newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD
                     CASE 1: newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP
+                    CASE 2: newPlayMode = SOFTSYNTH_VOICE_PLAY_REVERSE
                     CASE 3: newPlayMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP
                 END SELECT
                 IF newPlayMode >= 0 THEN
                     player.channel(nChannel).playModeOverride = newPlayMode
                     IF nChannel < player.synth.totalVoices _ANDALSO player.synth.voices(nChannel).sound >= 0 THEN
-                        IF (newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ORELSE newPlayMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP) _ANDALSO player.synth.voices(nChannel).endPosition <= player.synth.voices(nChannel).startPosition THEN
+                        IF newPlayMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
+                            DIM revSndIdx AS LONG: revSndIdx = player.synth.voices(nChannel).sound
+                            player.synth.voices(nChannel).playMode = SOFTSYNTH_VOICE_PLAY_REVERSE
+                            player.synth.voices(nChannel).isReverse = _TRUE
+                            player.synth.voices(nChannel).startPosition = 0
+                            IF revSndIdx < player.synth.totalSounds THEN
+                                player.synth.voices(nChannel).endPosition = player.synth.sounds(revSndIdx).length
+                            END IF
+                        ELSEIF (newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ORELSE newPlayMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP) _ANDALSO player.synth.voices(nChannel).endPosition <= player.synth.voices(nChannel).startPosition THEN
                             player.synth.voices(nChannel).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+                            player.synth.voices(nChannel).isReverse = _FALSE
                         ELSE
                             player.synth.voices(nChannel).playMode = newPlayMode
+                            player.synth.voices(nChannel).isReverse = _FALSE
                         END IF
                     END IF
                 END IF

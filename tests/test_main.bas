@@ -1561,6 +1561,78 @@ SUB Test_ULTLoader
     TEST_CHECK ue = 0 AND uo = 0, "E83 no longer mis-mapped to pattern loop"
     __ULTLoader_TranslateEffect &H0E, &HE2, 4, ue, uo, uv
     TEST_CHECK ue = __MODPLAYER_FX_EXT AND uo = &HE2, "EE2 -> pattern delay"
+    __ULTLoader_TranslateEffect &H05, 2, 4, ue, uo, uv
+    TEST_CHECK ue = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND uo = 2, "502 triggers reverse one-shot (v1.5+)"
+    __ULTLoader_TranslateEffect &H05, 2, 2, ue, uo, uv
+    TEST_CHECK ue = 0 AND uo = 0, "502 ignored below v1.5"
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "ULTLoader: 502 reverse playback, override reset, and reverse interpolation"
+    ' 1. SoftSynth standalone reverse playback & reverse linear interpolation
+    DIM revSynth AS SoftSynth
+    TEST_REQUIRE SoftSynth_Initialize(revSynth), "Initialize revSynth"
+    SoftSynth_SetTotalVoices revSynth, 1
+    SoftSynth_SetGlobalVolume revSynth, 1!
+    SoftSynth_SetVoiceVolume revSynth, 0, 1!
+    SoftSynth_SetVoiceFrequency revSynth, 0, SoftSynth_GetSampleRate(revSynth)
+
+    ' 100 signed 8-bit ascending ramp frames: -100 to +98 (step +2)
+    DIM revRaw AS STRING: revRaw = SPACE$(100)
+    DIM rIdx AS LONG
+    FOR rIdx = 0 TO 99
+        ASC(revRaw, rIdx + 1) = (-100 + rIdx * 2) AND &HFF
+    NEXT rIdx
+    SoftSynth_LoadSound revSynth, 0, revRaw, 1, 1
+
+    ' Play reverse one-shot across full sample [0, 100)
+    SoftSynth_PlayVoice revSynth, 0, 0, 0, SOFTSYNTH_VOICE_PLAY_REVERSE, 0, 100
+    TEST_CHECK revSynth.voices(0).playMode = SOFTSYNTH_VOICE_PLAY_REVERSE, "PlayMode is reverse"
+    TEST_CHECK revSynth.voices(0).isReverse, "isReverse is TRUE"
+    TEST_CHECK revSynth.voices(0).position = 99!, "Starts at last frame (99)"
+
+    SoftSynth_Render revSynth, 100
+    DIM revFirst AS SINGLE: revFirst = revSynth.soundBuffer(0)
+    DIM revLast AS SINGLE: revLast = revSynth.soundBuffer(99 * 2)
+    TEST_CHECK revFirst > 0.4! AND revLast < -0.4!, "Reverse ramp renders high-to-low"
+    DIM revMono AS _BYTE: revMono = _TRUE
+    FOR rIdx = 1 TO 99
+        IF revSynth.soundBuffer(rIdx * 2) >= revSynth.soundBuffer((rIdx - 1) * 2) THEN revMono = _FALSE
+    NEXT rIdx
+    TEST_CHECK revMono, "Reverse ramp is strictly decreasing"
+
+    ' One more frame must terminate the reverse one-shot voice
+    SoftSynth_Render revSynth, 1
+    TEST_CHECK revSynth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND, "Reverse one-shot stops after frame 0"
+
+    ' Reverse fractional interpolation (half-speed): 99.0 -> 98.5 -> 98.0
+    SoftSynth_SetVoiceFrequency revSynth, 0, SoftSynth_GetSampleRate(revSynth) \ 2
+    SoftSynth_PlayVoice revSynth, 0, 0, 0, SOFTSYNTH_VOICE_PLAY_REVERSE, 0, 100
+    SoftSynth_Render revSynth, 3
+    DIM revS0 AS SINGLE: revS0 = revSynth.soundBuffer(0)
+    DIM revS1 AS SINGLE: revS1 = revSynth.soundBuffer(2)
+    DIM revS2 AS SINGLE: revS2 = revSynth.soundBuffer(4)
+    TEST_CHECK ABS(revS1 - 0.5! * (revS0 + revS2)) < 0.01!, "Reverse linear interpolation midpoint matches average"
+
+    ' Offset out of range stops immediately without underflow
+    SoftSynth_PlayVoice revSynth, 0, 0, 100, SOFTSYNTH_VOICE_PLAY_REVERSE, 0, 100
+    TEST_CHECK revSynth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND, "Out-of-range reverse offset stops cleanly"
+    SoftSynth_Finalize revSynth
+
+    ' 2. Shakinna.ult: pattern 10 ch 5 uses 502 on row 1 and reverts to forward on row 3
+    DIM pRev AS MODPlayer
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pRev, "mods/Shakinna.ult"), "Load Shakinna.ult"
+    TEST_CHECK pRev.pattern(10).note(1, 5).effect = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pRev.pattern(10).note(1, 5).operand = 2, "Shakinna p10 r1 ch5 decoded as 502 reverse"
+    pRev.song.tickPattern = 10
+    pRev.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow pRev
+    TEST_CHECK pRev.channel(5).playModeOverride = -1 AND pRev.synth.voices(5).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Row 0 plays forward"
+    pRev.song.tickPatternRow = 1
+    __MODPlayer_UpdateRow pRev
+    TEST_CHECK pRev.channel(5).playModeOverride = SOFTSYNTH_VOICE_PLAY_REVERSE AND pRev.synth.voices(5).isReverse AND pRev.synth.voices(5).playMode = SOFTSYNTH_VOICE_PLAY_REVERSE, "Row 1 (502) plays in reverse"
+    pRev.song.tickPatternRow = 3
+    __MODPlayer_UpdateRow pRev
+    TEST_CHECK pRev.channel(5).playModeOverride = -1 AND NOT pRev.synth.voices(5).isReverse AND pRev.synth.voices(5).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Row 3 (no 502) resets override to forward"
+    MODPlayer_Finalize pRev
     TEST_CASE_END
 END SUB
 

@@ -55,10 +55,15 @@ SUB __ULTLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYT
             outEffect = __MODPLAYER_FX_VIBRATO
             outOperand = param
 
-        CASE &H05 ' Special (501 = disable loop; 50C key-off handled in caller)
-            IF version >= 3 _ANDALSO param = 1 THEN
-                outEffect = __MODPLAYER_FX_MDL_SAMPLE_STATUS
-                outOperand = 0
+        CASE &H05 ' Special (501 = disable loop, 502 = reverse one-shot; 50C key-off handled in caller)
+            IF version >= 3 THEN
+                IF param = 1 THEN
+                    outEffect = __MODPLAYER_FX_MDL_SAMPLE_STATUS
+                    outOperand = 0
+                ELSEIF param = 2 THEN
+                    outEffect = __MODPLAYER_FX_MDL_SAMPLE_STATUS
+                    outOperand = 2
+                END IF
             END IF
 
         CASE &H07 ' Tremolo (version >= 4)

@@ -14,6 +14,7 @@ CONST SOFTSYNTH_VOICE_NO_SOUND = -1 ' used to unbind a sound from a voice
 CONST SOFTSYNTH_VOICE_PLAY_FORWARD = 0 ' single-shot forward playback
 CONST SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP = 1 ' forward-looping playback
 CONST SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP = 2 ' bidirectional (ping-pong) looping playback
+CONST SOFTSYNTH_VOICE_PLAY_REVERSE = 3 ' single-shot reverse playback
 CONST SOFTSYNTH_VOICE_VOLUME_MAX! = 1! ' maximum volume of any sample
 CONST SOFTSYNTH_VOICE_VOLUME_MIN! = 0! ' minimum volume
 CONST SOFTSYNTH_VOICE_PAN_LEFT! = -1! ' leftmost panning position
@@ -478,7 +479,7 @@ END SUB
 ''' @param voice Voice index (0-based).
 ''' @param snd Sound slot index.
 ''' @param position Initial playback position in sample frames.
-''' @param mode Loop mode (SOFTSYNTH_VOICE_PLAY_FORWARD or SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP).
+''' @param mode Loop mode (SOFTSYNTH_VOICE_PLAY_FORWARD, FORWARD_LOOP, BIDIRECTIONAL_LOOP, or REVERSE).
 ''' @param startPosition Loop start position in sample frames.
 ''' @param endPosition Loop end position in sample frames.
 SUB SoftSynth_PlayVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG, position AS _UNSIGNED LONG, mode AS LONG, startPosition AS _UNSIGNED LONG, endPosition AS _UNSIGNED LONG)
@@ -489,7 +490,7 @@ SUB SoftSynth_PlayVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG,
     DIM v AS __SoftSynthVoice
     v = ctx.voices(voice) ' work on local copy to preserve pan
 
-    IF mode < SOFTSYNTH_VOICE_PLAY_FORWARD _ORELSE mode > SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP THEN
+    IF mode < SOFTSYNTH_VOICE_PLAY_FORWARD _ORELSE mode > SOFTSYNTH_VOICE_PLAY_REVERSE THEN
         v.playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
     ELSE
         v.playMode = mode
@@ -501,21 +502,46 @@ SUB SoftSynth_PlayVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG,
         END IF
     END IF
 
-    v.isReverse = _FALSE
-
-    v.position = CSNG(position)
-    v.iPosition = position
-    v.startPosition = startPosition
-    v.endPosition = endPosition
-    v.sound = snd
-
-    ' Pre-fetch initial frames to avoid clicks/pops at start
-    IF position < ctx.sounds(snd).length THEN
-        v.frame = ctx.sounds(snd).frames(position)
-        v.oldFrame = v.frame
+    IF v.playMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
+        DIM revEnd AS _UNSIGNED LONG: revEnd = endPosition
+        IF revEnd = 0 _ORELSE revEnd > ctx.sounds(snd).length THEN revEnd = ctx.sounds(snd).length
+        IF revEnd <= startPosition _ORELSE position >= revEnd - startPosition THEN
+            v.sound = SOFTSYNTH_VOICE_NO_SOUND
+            v.isReverse = _TRUE
+            v.position = 0!
+            v.iPosition = 0
+            v.startPosition = startPosition
+            v.endPosition = revEnd
+            v.frame = 0!
+            v.oldFrame = 0!
+        ELSE
+            DIM revStartIdx AS _UNSIGNED LONG: revStartIdx = revEnd - 1 - position
+            v.isReverse = _TRUE
+            v.position = CSNG(revStartIdx)
+            v.iPosition = revStartIdx
+            v.startPosition = startPosition
+            v.endPosition = revEnd
+            v.sound = snd
+            v.frame = ctx.sounds(snd).frames(revStartIdx)
+            v.oldFrame = v.frame
+        END IF
     ELSE
-        v.frame = 0!
-        v.oldFrame = 0!
+        v.isReverse = _FALSE
+
+        v.position = CSNG(position)
+        v.iPosition = position
+        v.startPosition = startPosition
+        v.endPosition = endPosition
+        v.sound = snd
+
+        ' Pre-fetch initial frames to avoid clicks/pops at start
+        IF position < ctx.sounds(snd).length THEN
+            v.frame = ctx.sounds(snd).frames(position)
+            v.oldFrame = v.frame
+        ELSE
+            v.frame = 0!
+            v.oldFrame = 0!
+        END IF
     END IF
 
     ctx.voices(voice) = v
@@ -631,6 +657,11 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
                         IF voicePos < CSNG(voiceStartPos) THEN voicePos = CSNG(voiceStartPos)
                     END IF
                 END IF
+            ELSEIF voiceMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
+                IF voicePos < CSNG(voiceStartPos) THEN
+                    voiceSound = SOFTSYNTH_VOICE_NO_SOUND
+                    EXIT FOR
+                END IF
             ELSE
                 IF voicePos > CSNG(voiceEndPos) THEN
                     IF voiceMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
@@ -653,8 +684,14 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
                 END IF
             END IF
 
+            DIM interpFrac AS SINGLE
+            IF voiceIsReverse THEN
+                interpFrac = 1! - (voicePos - CSNG(voiceIPos))
+            ELSE
+                interpFrac = voicePos - CSNG(voiceIPos)
+            END IF
             DIM outFrame AS SINGLE
-            outFrame = (voiceOldFrame + (voiceFrame - voiceOldFrame) * (voicePos - CSNG(voiceIPos))) * voiceVol
+            outFrame = (voiceOldFrame + (voiceFrame - voiceOldFrame) * interpFrac) * voiceVol
 
             IF voiceIsReverse THEN
                 voicePos = voicePos - voicePitch
