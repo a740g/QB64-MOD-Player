@@ -19,9 +19,9 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [Channel Mute and Solo Controls](#channel-mute-and-solo-controls)
 - [Dedicated Format Loaders API (`*Loader.bi`)](#dedicated-format-loaders-api-loaderbi)
   - [ProTracker Loader (`MODLoader.bi`)](#protracker-loader-modloaderbi)
-  - [Scream Tracker 2 Loader (`STMLoader.bi`)](#scream-tracker-2-loader-stmloaderbi)
   - [Scream Tracker 3 Loader (`S3MLoader.bi`)](#scream-tracker-3-loader-s3mloaderbi)
   - [MultiTracker Loader (`MTMLoader.bi`)](#multitracker-loader-mtmloaderbi)
+  - [Scream Tracker 2 Loader (`STMLoader.bi`)](#scream-tracker-2-loader-stmloaderbi)
   - [Farandole Composer Loader (`FARLoader.bi`)](#farandole-composer-loader-farloaderbi)
   - [Composer 669 Loader (`C669Loader.bi`)](#composer-669-loader-c669loaderbi)
   - [Reality Adlib Tracker Loader (`RADLoader.bi`)](#reality-adlib-tracker-loader-radloaderbi)
@@ -150,8 +150,9 @@ FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
 ```
 
 - **Description**: Loads and parses a tracker module file from disk.
-  Automatically identifies the file format (S3M, MTM, or MOD), auto-detects
-  any StarTrekker companion instrument files (`.mod.nt`, `.nt`, `.as`), and
+  Automatically identifies the file format across all registered loaders
+  (FAR, S3M, MTM, STM, 669, RAD, ULT, MDL, AMF, MOD), auto-detects any
+  StarTrekker companion instrument files (`.mod.nt`, `.nt`, `.as`), and
   delegates parsing to the appropriate format loader.
 - **Parameters**:
   - `player`: Target MOD player instance.
@@ -165,7 +166,8 @@ FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
 - **Description**: Parses a tracker module from an in-memory binary string.
-  Automatically tries registered loaders (S3M, MTM, MOD) in sequence.
+  Automatically tries registered loaders (FAR, S3M, MTM, STM, 669, RAD, ULT,
+  MDL, AMF, MOD) in sequence.
 - **Parameters**:
   - `player`: Target MOD player instance.
   - `buffer`: In-memory binary representation of the module file.
@@ -315,6 +317,31 @@ FUNCTION MODPlayer_GetFormat~% (player AS MODPlayer)
   - `player`: Target MOD player instance.
 - **Returns**: Format constant (e.g. `MODPLAYER_FORMAT_MOD`, `MODPLAYER_FORMAT_S3M`,
   `MODPLAYER_FORMAT_MDL`, etc.), or `MODPLAYER_FORMAT_NONE` if uninitialized.
+
+#### `MODPlayer_IsStereo%%`
+
+```vb
+FUNCTION MODPlayer_IsStereo%% (player AS MODPlayer)
+```
+
+- **Description**: Checks whether the loaded song uses stereo channel panning.
+- **Parameters**:
+  - `player`: Target MOD player instance.
+- **Returns**: `_TRUE` if stereo; `_FALSE` if mono.
+
+#### `MODPlayer_GetChannelSubtypeCaption$`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+FUNCTION MODPlayer_GetChannelSubtypeCaption$ (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Returns a short display badge for a channel's active synthesis mode.
+- **Parameters**:
+  - `player`: Target MOD player instance.
+  - `nChannel`: Channel index (0-based).
+- **Returns**: Badge string (`"PCM"`, `"AM"`, `"FMm"`, or `"FMd"`), or empty string if `nChannel` is out of range.
 
 #### `MODPlayer_GetPosition&`
 
@@ -491,8 +518,8 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
 - **Supported Formats**: Scream Tracker 3 (`SCRM` signature) modules with
-  mono/stereo panning, variable sample rates, and uncompressed 8-bit PCM or
-  ADPCM-4 samples.
+  mono/stereo panning, variable sample rates, uncompressed 8-bit PCM or
+  ADPCM-4 samples, and AdLib OPL2/OPL3 FM melody and percussion instruments.
 - **Parameters**:
   - `player`: Target MOD player instance.
 - **Returns**: `_TRUE` on successful parse; `_FALSE` if incompatible or invalid.
@@ -649,6 +676,8 @@ CONST SOFTSYNTH_VOICE_PAN_CENTER! = 0!
 CONST SOFTSYNTH_GLOBAL_VOLUME_MAX! = 1!
 CONST SOFTSYNTH_MASTER_VOLUME_MAX! = 1!
 CONST SOFTSYNTH_SOUND_BUFFER_CHANNELS = 2 ' Stereo output
+CONST SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE = _SIZE_OF_SINGLE ' 4 bytes (SINGLE)
+CONST SOFTSYNTH_SOUND_BUFFER_FRAME_SIZE = SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE * SOFTSYNTH_SOUND_BUFFER_CHANNELS
 CONST SOFTSYNTH_SOUND_BUFFER_TIME_DEFAULT! = 0.05! ' 50 ms default refill
 ```
 
@@ -705,6 +734,21 @@ FUNCTION SoftSynth_IsInitialized%% (ctx AS SoftSynth)
 ---
 
 ### SoftSynth Audio Buffer and Playback Control
+
+#### `SoftSynth_ConvertBytesToFrames~&`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+FUNCTION SoftSynth_ConvertBytesToFrames~& (bytes AS _UNSIGNED LONG, bytesPerSample AS _UNSIGNED _BYTE, channels AS _UNSIGNED _BYTE)
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Converts a raw PCM byte count into an audio frame count.
+- **Parameters**:
+  - `bytes`: Total byte length of the sample buffer.
+  - `bytesPerSample`: Bytes per sample (e.g. 1 for 8-bit, 2 for 16-bit).
+  - `channels`: Channel count per frame (e.g. 1 for mono, 2 for stereo).
+- **Returns**: Frame count, or `0` if `bytesPerSample` or `channels` is `0`.
 
 #### `SoftSynth_LoadSound`
 
@@ -768,22 +812,6 @@ SUB SoftSynth_PushAudio (ctx AS SoftSynth)
 - **Description**: Streams the rendered audio samples currently in the internal
   mix buffer to the QB64 raw sound pipe (`_SNDRAWBATCH`).
 
-#### `SoftSynth_MixInterleavedI16`
-
-<!-- markdownlint-disable MD013 -->
-```vb
-SUB SoftSynth_MixInterleavedI16 (ctx AS SoftSynth, samples() AS INTEGER, frames AS _UNSIGNED LONG)
-```
-<!-- markdownlint-enable MD013 -->
-
-- **Description**: Accumulates 16-bit interleaved stereo PCM frames (e.g. from
-  the Opal FM emulator) directly into the internal 32-bit floating-point mix
-  buffer with global volume scaling.
-- **Parameters**:
-  - `ctx`: Software synthesizer context.
-  - `samples()`: Interleaved 16-bit signed stereo PCM samples (`L, R, L, R...`).
-  - `frames`: Number of stereo frames to mix.
-
 #### `SoftSynth_GetBufferedSoundTime#`
 
 ```vb
@@ -812,6 +840,7 @@ FUNCTION SoftSynth_GetVoiceVolume! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
 SUB SoftSynth_SetVoiceVolume (ctx AS SoftSynth, voice AS _UNSIGNED LONG, volume AS SINGLE)
 FUNCTION SoftSynth_GetVoiceBalance! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
 SUB SoftSynth_SetVoiceBalance (ctx AS SoftSynth, voice AS _UNSIGNED LONG, balance AS SINGLE)
+SUB SoftSynth_SetVoiceSurround (ctx AS SoftSynth, voice AS _UNSIGNED LONG, enabled AS _BYTE)
 FUNCTION SoftSynth_GetVoiceFrequency~& (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
 SUB SoftSynth_SetVoiceFrequency (ctx AS SoftSynth, voice AS _UNSIGNED LONG, frequency AS _UNSIGNED LONG)
 ```
@@ -974,23 +1003,48 @@ Include headers:
 CONST OPAL_OPL3_SAMPLE_RATE = 49716 ' Native OPL3 clock sample rate
 CONST OPAL_CHANNEL_COUNT = 18       ' 18 channels (OPL3) or 9 channels (OPL2)
 CONST OPAL_OPERATOR_COUNT = 36      ' 36 operators (OPL3) or 18 operators (OPL2)
+CONST OPAL_DEFAULT_GAIN! = 1.15!    ' OPL mixer gain factor to align FM and PCM volume
+
+' Chip types
+CONST OPAL_CHIP_TYPE_OPL2 = 0
+CONST OPAL_CHIP_TYPE_OPL3 = 1
+
 CONST OPAL_WRITEBUF_SIZE = 4096     ' Internal register write queue capacity
 CONST OPAL_WRITEBUF_DELAY = 2       ' Write queue delay in sample clocks
+
+' Sentinel values
+CONST OPAL_OP_NONE~%% = 255~%%
+CONST OPAL_MOD_OWN_FB~%% = 254~%%
+CONST OPAL_CH_NONE~%% = 255~%%
+
+' Envelope stages
+CONST OPAL_ENVELOPE_STAGE_OFF = -1
+CONST OPAL_ENVELOPE_STAGE_ATTACK = 0
+CONST OPAL_ENVELOPE_STAGE_DECAY = 1
+CONST OPAL_ENVELOPE_STAGE_SUSTAIN = 2
+CONST OPAL_ENVELOPE_STAGE_RELEASE = 3
+
+' Channel types
+CONST OPAL_CHANNEL_TYPE_2OP = 0
+CONST OPAL_CHANNEL_TYPE_4OP = 1
+CONST OPAL_CHANNEL_TYPE_4OP2 = 2
+CONST OPAL_CHANNEL_TYPE_DRUM = 3
 ```
 
 ### Opal Types
 
 ```vb
 TYPE Opal
+    chipType AS LONG
     sampleRate AS LONG
     sampleAccum AS LONG
-    lastOutput(0 TO 1) _STATIC AS INTEGER
-    currOutput(0 TO 1) _STATIC AS INTEGER
-    chan(0 TO 17) _STATIC AS __OpalChannel
-    op(0 TO 35) _STATIC AS __OpalOperator
-    timer(0 TO 1) _STATIC AS _UNSIGNED _BYTE
+    lastOutput(0 TO 1) AS INTEGER
+    currOutput(0 TO 1) AS INTEGER
+    chan(0 TO 17) AS __OpalChannel
+    op(0 TO 35) AS __OpalOperator
+    timer(0 TO 1) AS _UNSIGNED _BYTE
     timerControl AS _UNSIGNED _BYTE
-    timerCount(0 TO 1) _STATIC AS _UNSIGNED INTEGER
+    timerCount(0 TO 1) AS _UNSIGNED INTEGER
     status AS _UNSIGNED _BYTE
     newMode AS _UNSIGNED _BYTE
     pairEnable AS _UNSIGNED _BYTE
@@ -1011,7 +1065,7 @@ TYPE Opal
     lastDue AS _UNSIGNED _INTEGER64
     queueHead AS _UNSIGNED INTEGER
     queueCount AS _UNSIGNED INTEGER
-    queue(0 TO 4095) _STATIC AS __OpalQueuedWrite
+    queue(0 TO 4095) AS __OpalQueuedWrite
 END TYPE
 ```
 
@@ -1022,26 +1076,26 @@ END TYPE
 #### `Opal_Initialize`
 
 ```vb
-SUB Opal_Initialize (self AS Opal, sampleRate AS LONG)
+SUB Opal_Initialize (opl AS Opal, sampleRate AS LONG)
 ```
 
 - **Description**: Initializes an Opal emulator instance, resets all channel
   and operator states, zeroes registers, and configures the target output sample
   rate with internal linear resampling.
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
   - `sampleRate`: Target playback sample rate (e.g. 44100 or 48000 Hz).
 
 #### `Opal_SetSampleRate`
 
 ```vb
-SUB Opal_SetSampleRate (self AS Opal, sampleRate AS LONG)
+SUB Opal_SetSampleRate (opl AS Opal, sampleRate AS LONG)
 ```
 
 - **Description**: Updates the output sample rate and resets internal
   resampling accumulators.
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
   - `sampleRate`: New output sample rate.
 
 ---
@@ -1052,14 +1106,14 @@ SUB Opal_SetSampleRate (self AS Opal, sampleRate AS LONG)
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-SUB Opal_Write (self AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE)
+SUB Opal_Write (opl AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE)
 ```
 <!-- markdownlint-enable MD013 -->
 
 - **Description**: Writes directly to an OPL2/OPL3 register. Primary registers
   use `&H00..&HFF`; secondary OPL3 bank registers use `&H100..&H1FF`.
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
   - `regNum`: 9-bit register index (`0x000` - `0x1FF`).
   - `valByte`: 8-bit register data byte.
 
@@ -1067,21 +1121,21 @@ SUB Opal_Write (self AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED 
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-SUB Opal_WriteBuffered (self AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE)
+SUB Opal_WriteBuffered (opl AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE)
 ```
 <!-- markdownlint-enable MD013 -->
 
 - **Description**: Enqueues a register write into the internal write buffer
   with a slight sample clock delay, emulating ISA bus timing.
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
   - `regNum`: Register index.
   - `valByte`: Register data byte.
 
 #### `Opal_FlushWriteBuffer`
 
 ```vb
-SUB Opal_FlushWriteBuffer (self AS Opal)
+SUB Opal_FlushWriteBuffer (opl AS Opal)
 ```
 
 - **Description**: Immediately executes all queued register writes without
@@ -1090,7 +1144,7 @@ SUB Opal_FlushWriteBuffer (self AS Opal)
 #### `Opal_ReadStatus~%%`
 
 ```vb
-FUNCTION Opal_ReadStatus~%% (self AS Opal)
+FUNCTION Opal_ReadStatus~%% (opl AS Opal)
 ```
 
 - **Returns**: Current 8-bit chip status byte (including timer flag bits 7, 6,
@@ -1100,66 +1154,70 @@ FUNCTION Opal_ReadStatus~%% (self AS Opal)
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-SUB Opal_SetPan (self AS Opal, channel AS _UNSIGNED INTEGER, pan AS _UNSIGNED _BYTE)
+SUB Opal_SetPan (opl AS Opal, channel AS _UNSIGNED INTEGER, pan AS _UNSIGNED _BYTE)
 ```
 <!-- markdownlint-enable MD013 -->
 
 - **Description**: Configures stereo panning attenuation for an OPL channel
   (`0` = hard left, `64` = center, `127` = hard right).
 - **Parameters**:
-  - `self`: Opal instance context.
-  - `channel`: Zero-based channel index (`0` - `17`).
+  - `opl`: Opal instance context.
+  - `channel`: Zero-based channel index (`0` - `17`, or `&H100 + offset` for the secondary bank).
   - `pan`: Pan position byte (`0` - `127`).
 
 #### `Opal_GetChipType&`
 
 ```vb
-FUNCTION Opal_GetChipType& (self AS Opal)
+FUNCTION Opal_GetChipType& (opl AS Opal)
 ```
 
 - **Description**: Returns the active chip mode constant (`OPAL_CHIP_TYPE_OPL2` = 0, `OPAL_CHIP_TYPE_OPL3` = 1). Following real Yamaha YMF262 (OPL3) hardware behavior, the chip powers up in backwards-compatible OPL2 mode by default, and enters OPL3 mode when register `0x105` bit 0 is written as 1.
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
 - **Returns**: Chip mode constant (`OPAL_CHIP_TYPE_OPL2` or `OPAL_CHIP_TYPE_OPL3`).
 
 #### `Opal_SetChipType`
 
 ```vb
-SUB Opal_SetChipType (self AS Opal, chipType AS LONG)
+SUB Opal_SetChipType (opl AS Opal, chipType AS LONG)
 ```
 
 - **Description**: Configures OPL2 mode (`OPAL_CHIP_TYPE_OPL2`) or OPL3 mode (`OPAL_CHIP_TYPE_OPL3`). In OPL2 mode, writes to Bank 1 registers (>= 0x100) are ignored except register 0x105, 4-op register 0x104 is inactive, and waveforms are gated by register 0x01 bit 5 (`waveSelectEnable`).
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
   - `chipType`: `OPAL_CHIP_TYPE_OPL2` or `OPAL_CHIP_TYPE_OPL3`.
 
 #### `Opal_IsOPL3%%`
 
 ```vb
-FUNCTION Opal_IsOPL3%% (self AS Opal)
+FUNCTION Opal_IsOPL3%% (opl AS Opal)
 ```
 
 - **Description**: Checks whether the emulator is currently operating in OPL3 mode (newMode <> 0).
 - **Parameters**:
-  - `self`: Opal instance context.
+  - `opl`: Opal instance context.
 - **Returns**: `_TRUE` if active in OPL3 mode; `_FALSE` if in OPL2 mode.
 
 ---
 
 ### Opal Audio Generation
 
-#### `Opal_GenerateSample`
+#### `Opal_MixSamples`
 
+<!-- markdownlint-disable MD013 -->
 ```vb
-SUB Opal_GenerateSample (self AS Opal, left AS INTEGER, right AS INTEGER)
+SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
 ```
+<!-- markdownlint-enable MD013 -->
 
-- **Description**: Generates a single stereo 16-bit PCM output sample frame
-  resampled to the configured output sample rate.
+- **Description**: Renders and accumulates resampled stereo OPL2/OPL3 audio
+  frames directly into an interleaved floating-point output buffer, scaled by
+  `OPAL_DEFAULT_GAIN` and `volume`.
 - **Parameters**:
-  - `self`: Opal instance context.
-  - `left`: Output variable receiving signed 16-bit left channel sample.
-  - `right`: Output variable receiving signed 16-bit right channel sample.
+  - `opl`: Opal emulator instance.
+  - `buffer()`: Single-precision interleaved stereo output buffer (`L, R, L, R...`).
+  - `frames`: Number of stereo frames to mix.
+  - `volume`: Master gain multiplier (`0.0` to `1.0`).
 
 
 ---
