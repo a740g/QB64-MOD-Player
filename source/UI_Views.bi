@@ -1216,26 +1216,40 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     SHARED __TUI AS __TUI_Context
     DIM action AS _BYTE
 
-    ' Left Panel: Playlist Queue Table (columns 3 to 94, rows 10 to 86)
-    TUI_Panel 3, 10, 92, 77, "Playback Queue (" + _TOSTR$(pl.count) + " Tracks)", _TRUE
+    CONST PL_PANEL_X& = 3&
+    CONST PL_PANEL_W& = 112& ' cols 3..114 (list cols 5..111 = 107 chars, v-scroll col 112)
+    CONST PL_LIST_X& = 5&
+    CONST PL_LIST_Y& = 12&
+    CONST PL_VIS_ROWS& = 72& ' rows 12..83
+    CONST PL_TEXT_W& = 107&
+    CONST PL_PFX_W& = 7& ' "X 001. "
+    CONST PL_NAME_W& = 100& ' PL_TEXT_W - PL_PFX_W
+    CONST PL_VSCROLL_X& = 112&
+    CONST PL_HSCROLL_Y& = 84&
+    CONST QM_PANEL_X& = 117&
+    CONST QM_PANEL_W& = 26& ' cols 117..142
+    CONST QM_BTN_X& = 119&
+    CONST QM_BTN_W& = 22& ' innerW = 20 (fits 17-char captions comfortably)
 
-    DIM maxNameLen AS LONG: maxNameLen = 80
+    ' Left Panel: Playlist Queue Table (columns 3 to 114, rows 10 to 86)
+    TUI_Panel PL_PANEL_X, 10, PL_PANEL_W, 77, "Playback Queue (" + _TOSTR$(pl.count) + " Tracks)", _TRUE
+
+    DIM maxNameLen AS LONG: maxNameLen = PL_NAME_W
     DIM i AS LONG
     FOR i = 1 TO pl.count
         IF LEN(pl.entries(i).fileName) > maxNameLen THEN maxNameLen = LEN(pl.entries(i).fileName)
     NEXT i
 
     STATIC plHScroll AS LONG
-    IF plHScroll < 1 THEN plHScroll = 1
-    DIM visRows AS LONG: visRows = 72
-    DIM maxScroll AS LONG: maxScroll = _MAX(1, pl.count - visRows + 1)
+    plHScroll = _CLAMP(plHScroll, 1, _MAX(1, maxNameLen - PL_NAME_W + 1))
+    DIM maxScroll AS LONG: maxScroll = _MAX(1, pl.count - PL_VIS_ROWS + 1)
     scrollOffset = _CLAMP(scrollOffset, 1, maxScroll)
 
     DIM activated AS LONG
     DIM r AS LONG
-    FOR r = 0 TO visRows - 1
+    FOR r = 0 TO PL_VIS_ROWS - 1
         DIM itemIdx AS LONG: itemIdx = scrollOffset + r
-        DIM drawY AS LONG: drawY = 12 + r
+        DIM drawY AS LONG: drawY = PL_LIST_Y + r
 
         IF itemIdx <= pl.count THEN
             DIM mark AS STRING: mark = _IIF(itemIdx = pl.currentIndex, __UI_GLYPH_RIGHT_ARROW + " ", "  ")
@@ -1245,18 +1259,18 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
             DIM visName AS STRING
             IF plHScroll > 1 THEN
                 IF LEN(rawName) >= plHScroll THEN
-                    visName = MID$(rawName, plHScroll, 80)
+                    visName = MID$(rawName, plHScroll, PL_NAME_W)
                 ELSE
                     visName = ""
                 END IF
             ELSE
-                visName = MID$(rawName, 1, 80)
+                visName = MID$(rawName, 1, PL_NAME_W)
             END IF
-            IF LEN(visName) < 80 THEN visName = visName + SPACE$(80 - LEN(visName))
+            IF LEN(visName) < PL_NAME_W THEN visName = visName + SPACE$(PL_NAME_W - LEN(visName))
 
             DIM isSelected AS _BYTE: isSelected = (itemIdx = selectedItem)
             DIM rowBounds AS Bounds2f
-            Bounds2f_Set 5, drawY, 91, drawY + 0.999!, rowBounds
+            Bounds2f_Set PL_LIST_X, drawY, PL_VSCROLL_X - 0.001!, drawY + 0.999!, rowBounds
             DIM isRowHovered AS _BYTE
             IF NOT __TUI_IsInputBlockedByModal THEN
                 isRowHovered = Bounds2f_ContainsPoint(rowBounds, __TUI.mousePos) _ANDALSO __TUI.activeId = 0
@@ -1280,24 +1294,24 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
                 COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
             END IF
 
-            _PRINTSTRING (5, drawY), pfx + visName
+            _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
         ELSE
             COLOR TUI_COLOR_BLACK, TUI_COLOR_BLACK
-            _PRINTSTRING (5, drawY), SPACE$(87)
+            _PRINTSTRING (PL_LIST_X, drawY), SPACE$(PL_TEXT_W)
         END IF
     NEXT r
 
-    ' Standalone Vertical Scrollbar at column 92 (rows 12 to 83, height 72, client columns 5 to 92)
+    ' Standalone Vertical Scrollbar at column 112 (rows 12 to 83, height 72, client columns 5 to 112)
     ' Inherits Up, Down, PageUp, PageDown, Home, End, and mouse wheel
-    scrollOffset = TUI_ScrollBarVEx(92, 12, visRows, scrollOffset, visRows, pl.count, 5, 88)
+    scrollOffset = TUI_ScrollBarVEx(PL_VSCROLL_X, PL_LIST_Y, PL_VIS_ROWS, scrollOffset, PL_VIS_ROWS, pl.count, PL_LIST_X, PL_TEXT_W + 1)
 
-    ' Standalone Horizontal Scrollbar at row 84 (columns 12 to 91, width 80, client rows 12 to 84)
+    ' Standalone Horizontal Scrollbar spanning full list width at row 84 (columns 5 to 111, width 107)
     ' Inherits Left and Right arrow keys
-    plHScroll = TUI_ScrollBarHEx(12, 84, 80, plHScroll, 80, maxNameLen, 12, visRows + 1)
+    plHScroll = TUI_ScrollBarHEx(PL_LIST_X, PL_HSCROLL_Y, PL_TEXT_W, plHScroll, PL_NAME_W, maxNameLen, PL_LIST_Y, PL_VIS_ROWS + 1)
 
     ' Enter key confirms selected item in playlist table
     DIM tableBounds AS Bounds2f
-    Bounds2f_Set 5, 12, 92, 12 + visRows - 0.001!, tableBounds
+    Bounds2f_Set PL_LIST_X, PL_LIST_Y, PL_VSCROLL_X - 0.001!, PL_LIST_Y + PL_VIS_ROWS - 0.001!, tableBounds
     IF NOT __TUI_IsInputBlockedByModal THEN
         IF Bounds2f_ContainsPoint(tableBounds, __TUI.mousePos) THEN
             IF Input_PeekKeyboardKey = KEY_ENTER THEN
@@ -1312,43 +1326,43 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     ' Keep selection within visible bounds when scrollOffset was moved by vertical scrollbar
     IF selectedItem < scrollOffset THEN
         selectedItem = scrollOffset
-    ELSEIF pl.count > 0 _ANDALSO selectedItem >= scrollOffset + visRows THEN
-        selectedItem = scrollOffset + visRows - 1
+    ELSEIF pl.count > 0 _ANDALSO selectedItem >= scrollOffset + PL_VIS_ROWS THEN
+        selectedItem = scrollOffset + PL_VIS_ROWS - 1
     END IF
 
-    ' Corner junction cell at (92, 84)
+    ' Corner junction cell at (112, 84)
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (92, 84), __TUI_GLYPH_CORNER_BR
+    _PRINTSTRING (PL_VSCROLL_X, PL_HSCROLL_Y), __TUI_GLYPH_CORNER_BR
 
     IF activated > 0 THEN
         pl.currentIndex = activated
         action = UI_ACTION_PLAY_INDEX
     END IF
 
-    ' Right Panel: Playlist Controls (columns 97 to 142, rows 10 to 86)
-    TUI_Panel 97, 10, 46, 77, "Queue Manager", _TRUE
+    ' Right Panel: Lean Queue Manager (columns 117 to 142, rows 10 to 86)
+    TUI_Panel QM_PANEL_X, 10, QM_PANEL_W, 77, "Queue Manager", _TRUE
 
-    DIM bY AS LONG: bY = 13
-    IF TUI_Button(106, bY, 28, __UI_GLYPH_NOTE + " Add File(s)...") THEN action = UI_ACTION_ADD_FILE
+    DIM bY AS LONG: bY = 12
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, __UI_GLYPH_NOTE + " Add File(s)...") THEN action = UI_ACTION_ADD_FILE
     bY = bY + 4
 
-    IF TUI_Button(106, bY, 28, __UI_GLYPH_NOTE + " Add Folder...") THEN action = UI_ACTION_ADD_FOLDER
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, __UI_GLYPH_NOTE + " Add Folder...") THEN action = UI_ACTION_ADD_FOLDER
     bY = bY + 4
 
-    IF TUI_Button(106, bY, 28, "- Remove Selected") THEN
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, "- Remove Selected") THEN
         IF selectedItem >= 1 _ANDALSO selectedItem <= pl.count THEN
             Playlist_Remove pl, selectedItem
         END IF
     END IF
     bY = bY + 4
 
-    IF TUI_Button(106, bY, 28, "Clear Playlist") THEN
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, "Clear Playlist") THEN
         Playlist_Clear pl
     END IF
     bY = bY + 6
 
     ' Shuffle toggle
-    IF TUI_ToggleButton(106, bY, 28, _IIF(pl.isShuffle, "Shuffle: ON ", "Shuffle: OFF"), pl.isShuffle) THEN
+    IF TUI_ToggleButton(QM_BTN_X, bY, QM_BTN_W, _IIF(pl.isShuffle, "Shuffle: ON ", "Shuffle: OFF"), pl.isShuffle) THEN
         Playlist_SetShuffle pl, NOT pl.isShuffle
     END IF
     bY = bY + 4
@@ -1360,7 +1374,7 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
         CASE PLAYLIST_REPEAT_ALL: rLabel = "Loop: All "
         CASE PLAYLIST_REPEAT_ONE: rLabel = "Loop: Song"
     END SELECT
-    IF TUI_Button(106, bY, 28, rLabel) THEN
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, rLabel) THEN
         DIM nextR AS _BYTE
         SELECT CASE pl.repeatMode
             CASE PLAYLIST_REPEAT_NONE: nextR = PLAYLIST_REPEAT_ALL
@@ -1371,25 +1385,27 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     END IF
     bY = bY + 6
 
-    IF TUI_Button(106, bY, 28, "Save M3U Playlist") THEN
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, "Save M3U Playlist") THEN
         DIM saveM3UPath AS STRING
         saveM3UPath = _OPENFILEDIALOG$("Save Playlist M3U", , "*.m3u|*.m3u8", "M3U Playlist Files", _FALSE)
         IF LEN(saveM3UPath) > 0 THEN Playlist_SaveM3U pl, saveM3UPath
     END IF
     bY = bY + 4
 
-    IF TUI_Button(106, bY, 28, "Load M3U Playlist") THEN
+    IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, "Load M3U Playlist") THEN
         DIM loadM3UPath AS STRING
         loadM3UPath = _OPENFILEDIALOG$("Load Playlist M3U", , "*.m3u|*.m3u8", "M3U Playlist Files", _FALSE)
         IF LEN(loadM3UPath) > 0 THEN Playlist_LoadM3U pl, loadM3UPath
     END IF
-    bY = bY + 8
 
+    ' Queue statistics anchored cleanly near the bottom of the panel (rows 79 to 84)
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (QM_BTN_X, 77), STRING$(QM_BTN_W, __UI_GLYPH_HLINE)
     COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (106, bY), "Queue Statistics:"
+    _PRINTSTRING (QM_BTN_X, 79), "Queue Statistics:"
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (106, bY + 2), "Total Tracks:  " + _TOSTR$(pl.count)
-    _PRINTSTRING (106, bY + 4), "Current Index: " + _TOSTR$(pl.currentIndex)
+    _PRINTSTRING (QM_BTN_X, 81), "Total Tracks:  " + _TOSTR$(pl.count)
+    _PRINTSTRING (QM_BTN_X, 83), "Current Index: " + _TOSTR$(pl.currentIndex)
 
     UI_RenderPlaylist = action
 END FUNCTION
