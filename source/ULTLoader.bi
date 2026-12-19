@@ -55,8 +55,11 @@ SUB __ULTLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYT
             outEffect = __MODPLAYER_FX_VIBRATO
             outOperand = param
 
-        CASE &H05 ' Special (Key-off and reverse playback handled in caller)
-            ' Handled in caller
+        CASE &H05 ' Special (501 = disable loop; 50C key-off handled in caller)
+            IF version >= 3 _ANDALSO param = 1 THEN
+                outEffect = __MODPLAYER_FX_MDL_SAMPLE_STATUS
+                outOperand = 0
+            END IF
 
         CASE &H07 ' Tremolo (version >= 4)
             IF version >= 4 THEN
@@ -97,11 +100,12 @@ SUB __ULTLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYT
                 CASE &H02 ' Fine Portamento Down
                     outEffect = __MODPLAYER_FX_EXT
                     outOperand = &H20 OR eVal
-                CASE &H08 ' Pattern Loop (version >= 4)
-                    IF version >= 4 THEN
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H60 OR eVal
-                    END IF
+                CASE &H05 ' Set Finetune
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H50 OR eVal
+                CASE &H06 ' Pattern Loop
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H60 OR eVal
                 CASE &H09 ' Retrigger Note
                     outEffect = __MODPLAYER_FX_EXT
                     outOperand = &H90 OR eVal
@@ -117,6 +121,9 @@ SUB __ULTLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYT
                 CASE &H0D ' Note Delay
                     outEffect = __MODPLAYER_FX_EXT
                     outOperand = &HD0 OR eVal
+                CASE &H0E ' Pattern Delay
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &HE0 OR eVal
             END SELECT
 
         CASE &H0F ' Speed / BPM
@@ -156,8 +163,9 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     ' Song message lines (1 byte)
     DIM msgLines AS _UNSIGNED _BYTE: msgLines = StringFile_ReadByte(memFile)
 
-    ' Initialize player synthesizer
+    ' Initialize player synthesizer and reset song state
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
+    __MODPlayer_InitializeSong player
 
     ' Set song globals
     player.song.caption = String_MakePrintable(String_ConvertToBStr(songName))
@@ -207,8 +215,11 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     END IF
 
     ' Read sample headers
+    DIM smpHdrSize AS LONG: smpHdrSize = 64
+    IF version >= 4 THEN smpHdrSize = 66
     DIM s AS LONG
     FOR s = 0 TO player.song.instruments - 1
+        IF StringFile_GetPosition(memFile) + smpHdrSize > StringFile_GetSize(memFile) THEN EXIT FUNCTION
         DIM sName AS STRING: sName = StringFile_ReadString(memFile, 32)
         DIM dosName AS STRING: dosName = StringFile_ReadString(memFile, 12)
         DIM loopStart AS _UNSIGNED LONG: loopStart = StringFile_ReadLong(memFile)
@@ -259,19 +270,27 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
         DIM smpBytes AS _UNSIGNED LONG: smpBytes = smpLength * CLNG(player.instrument(s).bytesPerSample)
         player.instrument(s).length = smpBytes
+        player.instrument(s).mdlVolEnv = -1
+        player.instrument(s).mdlPanEnv = -1
+        player.instrument(s).mdlFrqEnv = -1
 
         ' Loop setup
-        ' In ULT: Bit 3 (8) = loop, Bit 4 (16) = bidi loop
-        ' Values: 8=forward 8-bit, 12=forward 16-bit, 16/20/24/28=bidi
-        IF (flags AND 24) _ANDALSO smpBytes > 0 _ANDALSO loopEnd > loopStart _ANDALSO loopStart < smpBytes THEN
+        ' In ULT: Bit 3 (8) = loop enable, Bit 4 (16) = bidi loop (only valid when bit 3 is set)
+        ' Values: 0/4=no loop, 8/12=forward loop, 24/28=bidi loop (16/20 have no loop bit)
+        IF (flags AND 8) <> 0 _ANDALSO smpBytes > 0 _ANDALSO loopEnd > loopStart _ANDALSO loopStart < smpBytes THEN
+            DIM safeLoopStart AS _UNSIGNED LONG: safeLoopStart = loopStart
             DIM safeLoopEnd AS _UNSIGNED LONG: safeLoopEnd = _MIN(loopEnd, smpBytes)
-            IF safeLoopEnd > loopStart THEN
-                IF (flags AND 16) THEN
+            IF player.instrument(s).bytesPerSample = 2 THEN
+                safeLoopStart = safeLoopStart AND &HFFFFFFFE~&
+                safeLoopEnd = safeLoopEnd AND &HFFFFFFFE~&
+            END IF
+            IF safeLoopEnd > safeLoopStart THEN
+                IF (flags AND 16) <> 0 THEN
                     player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP
                 ELSE
                     player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP
                 END IF
-                player.instrument(s).loopStart = loopStart
+                player.instrument(s).loopStart = safeLoopStart
                 player.instrument(s).loopEnd = safeLoopEnd
             ELSE
                 player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
@@ -285,7 +304,8 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         END IF
     NEXT s
 
-    ' Read order sequence (256 bytes)
+    ' Read order sequence (256 bytes) + channels + patterns
+    IF StringFile_GetPosition(memFile) + 258 > StringFile_GetSize(memFile) THEN EXIT FUNCTION
     DIM rawOrders(0 TO 255) AS _UNSIGNED _BYTE
     DIM oCount AS LONG
     DIM oIdx AS LONG
@@ -321,22 +341,33 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
     REDIM player.channel(0 TO numChannels - 1) AS __MODPLAYERCHANNEL
 
-    ' Read channel panning table
+    ' Initialize channels and read channel panning table
     DIM ch AS LONG
-    IF version >= 3 THEN
-        FOR ch = 0 TO numChannels - 1
-            DIM pVal AS _UNSIGNED _BYTE: pVal = StringFile_ReadByte(memFile) AND &H0F
-            __MODPlayer_SetChannelPanning player, ch, pVal * 17
-        NEXT ch
-    ELSE
-        FOR ch = 0 TO numChannels - 1
+    DIM panVal AS _UNSIGNED _BYTE
+    IF version >= 3 _ANDALSO StringFile_GetPosition(memFile) + numChannels > StringFile_GetSize(memFile) THEN EXIT FUNCTION
+    FOR ch = 0 TO numChannels - 1
+        IF version >= 3 THEN
+            panVal = (StringFile_ReadByte(memFile) AND &H0F) * 17
+        ELSE
             IF (ch AND 1) THEN
-                __MODPlayer_SetChannelPanning player, ch, 192
+                panVal = 192
             ELSE
-                __MODPlayer_SetChannelPanning player, ch, 64
+                panVal = 64
             END IF
-        NEXT ch
-    END IF
+        END IF
+        player.channel(ch).defaultPanning = panVal
+        player.channel(ch).panning = panVal
+        player.channel(ch).volume = 64
+        player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+        player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
+        player.channel(ch).playModeOverride = -1
+        player.channel(ch).mdlVolEnv = -1
+        player.channel(ch).mdlPanEnv = -1
+        player.channel(ch).mdlFrqEnv = -1
+        player.channel(ch).mdlFadeout = 65536
+        player.channel(ch).mdlVolGain = 1.0!
+        __MODPlayer_SetChannelPanning player, ch, panVal
+    NEXT ch
 
     ' Allocate patterns (64 rows each)
     REDIM player.pattern(0 TO numPatterns - 1) AS __MODPLAYERPATTERN
@@ -351,118 +382,135 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                 player.pattern(p).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
                 player.pattern(p).note(r, ch).effect = 0
                 player.pattern(p).note(r, ch).operand = 0
+                player.pattern(p).note(r, ch).effect2 = 0
+                player.pattern(p).note(r, ch).operand2 = 0
             NEXT ch
         NEXT r
     NEXT p
 
-    ' Read and unpack pattern data (stored channel-by-channel across all patterns)
+    ' Read and unpack pattern data (stored channel-by-channel across all patterns;
+    ' RLE runs may span pattern boundaries)
+    DIM totalChRows AS LONG: totalChRows = CLNG(numPatterns) * 64
     FOR ch = 0 TO numChannels - 1
-        FOR p = 0 TO numPatterns - 1
-            r = 0
-            WHILE r < 64 AND NOT StringFile_IsEOF(memFile)
-                DIM x8 AS _UNSIGNED _BYTE: x8 = StringFile_ReadByte(memFile)
-                DIM repeatCount AS _UNSIGNED _BYTE: repeatCount = 1
+        DIM chRow AS LONG: chRow = 0
+        WHILE chRow < totalChRows AND NOT StringFile_IsEOF(memFile)
+            DIM x8 AS _UNSIGNED _BYTE: x8 = StringFile_ReadByte(memFile)
+            DIM repeatCount AS _UNSIGNED _BYTE: repeatCount = 1
 
-                IF x8 = &HFC THEN
-                    repeatCount = StringFile_ReadByte(memFile)
-                    x8 = StringFile_ReadByte(memFile)
-                END IF
+            IF x8 = &HFC THEN
+                IF StringFile_GetPosition(memFile) + 2 > StringFile_GetSize(memFile) THEN EXIT WHILE
+                repeatCount = StringFile_ReadByte(memFile)
+                x8 = StringFile_ReadByte(memFile)
+            END IF
 
-                DIM insByte AS _UNSIGNED _BYTE: insByte = StringFile_ReadByte(memFile)
-                DIM fxtByte AS _UNSIGNED _BYTE: fxtByte = StringFile_ReadByte(memFile)
-                DIM f2pByte AS _UNSIGNED _BYTE: f2pByte = StringFile_ReadByte(memFile)
-                DIM fxpByte AS _UNSIGNED _BYTE: fxpByte = StringFile_ReadByte(memFile)
+            IF StringFile_GetPosition(memFile) + 4 > StringFile_GetSize(memFile) THEN EXIT WHILE
+            DIM insByte AS _UNSIGNED _BYTE: insByte = StringFile_ReadByte(memFile)
+            DIM fxtByte AS _UNSIGNED _BYTE: fxtByte = StringFile_ReadByte(memFile)
+            DIM f2pByte AS _UNSIGNED _BYTE: f2pByte = StringFile_ReadByte(memFile)
+            DIM fxpByte AS _UNSIGNED _BYTE: fxpByte = StringFile_ReadByte(memFile)
 
-                IF repeatCount = 0 THEN repeatCount = 1
-                IF r + repeatCount > 64 THEN repeatCount = 64 - r
+            IF repeatCount = 0 THEN repeatCount = 1
+            IF chRow + repeatCount > totalChRows THEN repeatCount = totalChRows - chRow
 
-                ' Note decoding
-                DIM decNote AS _UNSIGNED _BYTE
-                IF x8 >= 1 AND x8 <= 96 THEN
-                    decNote = x8 + 23
-                ELSE
-                    decNote = __MODPLAYER_NOTE_NONE
-                END IF
+            ' Note decoding
+            DIM decNote AS _UNSIGNED _BYTE
+            IF x8 >= 1 AND x8 <= 96 THEN
+                decNote = x8 + 23
+            ELSE
+                decNote = __MODPLAYER_NOTE_NONE
+            END IF
 
-                ' Instrument
-                DIM decIns AS _UNSIGNED INTEGER: decIns = insByte
+            ' Instrument
+            DIM decIns AS _UNSIGNED INTEGER: decIns = insByte
 
-                ' Effect 1 (primary) and Effect 2 (secondary)
-                DIM cmd1 AS _UNSIGNED _BYTE: cmd1 = _SHR(fxtByte, 4)
-                DIM param1 AS _UNSIGNED _BYTE: param1 = fxpByte
-                DIM cmd2 AS _UNSIGNED _BYTE: cmd2 = fxtByte AND &H0F
-                DIM param2 AS _UNSIGNED _BYTE: param2 = f2pByte
+            ' Effect 1 (primary) and Effect 2 (secondary)
+            DIM cmd1 AS _UNSIGNED _BYTE: cmd1 = _SHR(fxtByte, 4)
+            DIM param1 AS _UNSIGNED _BYTE: param1 = fxpByte
+            DIM cmd2 AS _UNSIGNED _BYTE: cmd2 = fxtByte AND &H0F
+            DIM param2 AS _UNSIGNED _BYTE: param2 = f2pByte
 
-                ' Check for Key-off special effect (50C / 5C0 in version >= 3)
-                IF (cmd1 = &H05 _ANDALSO ((param1 AND &H0F) = &H0C _ORELSE (param1 AND &HF0) = &HC0) _ANDALSO version >= 3) _ORELSE _
-                   (cmd2 = &H05 _ANDALSO ((param2 AND &H0F) = &H0C _ORELSE (param2 AND &HF0) = &HC0) _ANDALSO version >= 3) THEN
-                    decNote = __MODPLAYER_NOTE_KEY_OFF
-                END IF
+            ' Check for Key-off special effect (50C / 5C0 in version >= 3)
+            IF (cmd1 = &H05 _ANDALSO ((param1 AND &H0F) = &H0C _ORELSE (param1 AND &HF0) = &HC0) _ANDALSO version >= 3) _ORELSE _
+               (cmd2 = &H05 _ANDALSO ((param2 AND &H0F) = &H0C _ORELSE (param2 AND &HF0) = &HC0) _ANDALSO version >= 3) THEN
+                decNote = __MODPLAYER_NOTE_KEY_OFF
+            END IF
 
-                DIM eff1 AS _UNSIGNED _BYTE, op1 AS _UNSIGNED _BYTE, vol1 AS _UNSIGNED _BYTE
-                DIM eff2 AS _UNSIGNED _BYTE, op2 AS _UNSIGNED _BYTE, vol2 AS _UNSIGNED _BYTE
+            DIM eff1 AS _UNSIGNED _BYTE, op1 AS _UNSIGNED _BYTE, vol1 AS _UNSIGNED _BYTE
+            DIM eff2 AS _UNSIGNED _BYTE, op2 AS _UNSIGNED _BYTE, vol2 AS _UNSIGNED _BYTE
+            eff1 = 0: op1 = 0: vol1 = __MODPLAYER_NOTE_NO_VOLUME
+            eff2 = 0: op2 = 0: vol2 = __MODPLAYER_NOTE_NO_VOLUME
 
+            ' Special handling for dual/extended 9xx sample offset (1024*param1 + 4*param2 bytes)
+            IF cmd1 = &H09 _ANDALSO cmd2 = &H09 THEN
+                DIM combinedUnits AS LONG: combinedUnits = CLNG(param1) * 4 + (CLNG(param2) \ 64)
+                eff1 = __MODPLAYER_FX_HIGH_OFFSET
+                op1 = _SHR(combinedUnits, 8) AND &H0F
+                eff2 = __MODPLAYER_FX_SAMPLE_OFFSET
+                op2 = combinedUnits AND &HFF
+            ELSE
                 __ULTLoader_TranslateEffect cmd1, param1, version, eff1, op1, vol1
                 __ULTLoader_TranslateEffect cmd2, param2, version, eff2, op2, vol2
 
-                ' Volume
-                DIM decVol AS _UNSIGNED _BYTE: decVol = __MODPLAYER_NOTE_NO_VOLUME
-                IF vol1 <= 64 THEN decVol = vol1
-                IF vol2 <= 64 THEN decVol = vol2
-
-                ' Effect combination
-                DIM decEff AS _UNSIGNED _BYTE: decEff = 0
-                DIM decOp AS _UNSIGNED _BYTE: decOp = 0
-                DIM extraEff AS _UNSIGNED _BYTE: extraEff = 0
-                DIM extraOp AS _UNSIGNED _BYTE: extraOp = 0
-
-                IF eff1 > 0 AND eff2 = 0 THEN
-                    decEff = eff1: decOp = op1
-                ELSEIF eff2 > 0 AND eff1 = 0 THEN
-                    decEff = eff2: decOp = op2
-                ELSEIF eff1 > 0 AND eff2 > 0 THEN
-                    DIM isGlobal1 AS _BYTE, isGlobal2 AS _BYTE
-                    isGlobal1 = (eff1 = __MODPLAYER_FX_SPEED _ORELSE eff1 = __MODPLAYER_FX_TEMPO _ORELSE eff1 = __MODPLAYER_FX_PATTERN_BREAK)
-                    isGlobal2 = (eff2 = __MODPLAYER_FX_SPEED _ORELSE eff2 = __MODPLAYER_FX_TEMPO _ORELSE eff2 = __MODPLAYER_FX_PATTERN_BREAK)
-
-                    IF isGlobal1 AND NOT isGlobal2 THEN
-                        decEff = eff2: decOp = op2
-                        extraEff = eff1: extraOp = op1
-                    ELSEIF isGlobal2 AND NOT isGlobal1 THEN
-                        decEff = eff1: decOp = op1
-                        extraEff = eff2: extraOp = op2
-                    ELSE
-                        decEff = eff1: decOp = op1
-                        extraEff = eff2: extraOp = op2
-                    END IF
+                ' Preserve full >64KB offset for single 9xx when the second slot is free
+                IF cmd1 = &H09 _ANDALSO (eff2 = 0 _ANDALSO op2 = 0) THEN
+                    DIM fullOfs1 AS LONG: fullOfs1 = CLNG(param1) * 4
+                    eff1 = __MODPLAYER_FX_HIGH_OFFSET
+                    op1 = _SHR(fullOfs1, 8) AND &H0F
+                    eff2 = __MODPLAYER_FX_SAMPLE_OFFSET
+                    op2 = fullOfs1 AND &HFF
+                ELSEIF cmd2 = &H09 _ANDALSO (eff1 = 0 _ANDALSO op1 = 0) THEN
+                    DIM fullOfs2 AS LONG: fullOfs2 = CLNG(param2) * 4
+                    eff1 = __MODPLAYER_FX_HIGH_OFFSET
+                    op1 = _SHR(fullOfs2, 8) AND &H0F
+                    eff2 = __MODPLAYER_FX_SAMPLE_OFFSET
+                    op2 = fullOfs2 AND &HFF
+                ELSEIF cmd1 = &H0F _ANDALSO param1 = 0 _ANDALSO (eff2 = 0 _ANDALSO op2 = 0) THEN
+                    ' F00 resets both speed (6) and BPM (125)
+                    eff1 = __MODPLAYER_FX_SPEED: op1 = 6
+                    eff2 = __MODPLAYER_FX_TEMPO: op2 = 125
+                ELSEIF cmd2 = &H0F _ANDALSO param2 = 0 _ANDALSO (eff1 = 0 _ANDALSO op1 = 0) THEN
+                    eff1 = __MODPLAYER_FX_SPEED: op1 = 6
+                    eff2 = __MODPLAYER_FX_TEMPO: op2 = 125
                 END IF
+            END IF
 
-                ' Write to pattern note matrix across repeated rows
-                DIM k AS LONG
-                FOR k = 0 TO repeatCount - 1
-                    DIM curRow AS LONG: curRow = r + k
-                    player.pattern(p).note(curRow, ch).note = decNote
-                    player.pattern(p).note(curRow, ch).instrument = decIns
-                    player.pattern(p).note(curRow, ch).volume = decVol
-                    player.pattern(p).note(curRow, ch).effect = decEff
-                    player.pattern(p).note(curRow, ch).operand = decOp
+            ' Volume
+            DIM decVol AS _UNSIGNED _BYTE: decVol = __MODPLAYER_NOTE_NO_VOLUME
+            IF vol1 <= 64 THEN decVol = vol1
+            IF vol2 <= 64 THEN decVol = vol2
 
-                    ' If there is an extra global effect, try to host it on an earlier vacant channel
-                    IF extraEff > 0 THEN
-                        DIM altCh AS LONG
-                        FOR altCh = 0 TO ch - 1
-                            IF player.pattern(p).note(curRow, altCh).effect = 0 THEN
-                                player.pattern(p).note(curRow, altCh).effect = extraEff
-                                player.pattern(p).note(curRow, altCh).operand = extraOp
-                                EXIT FOR
-                            END IF
-                        NEXT altCh
-                    END IF
-                NEXT k
+            ' Store both effects directly on the same channel (never steal other channels)
+            DIM decEff AS _UNSIGNED _BYTE: decEff = 0
+            DIM decOp AS _UNSIGNED _BYTE: decOp = 0
+            DIM decEff2 AS _UNSIGNED _BYTE: decEff2 = 0
+            DIM decOp2 AS _UNSIGNED _BYTE: decOp2 = 0
 
-                r = r + repeatCount
-            WEND
-        NEXT p
+            IF eff1 > 0 _ORELSE op1 > 0 THEN
+                decEff = eff1: decOp = op1
+                IF eff2 > 0 _ORELSE op2 > 0 THEN
+                    decEff2 = eff2: decOp2 = op2
+                END IF
+            ELSEIF eff2 > 0 _ORELSE op2 > 0 THEN
+                decEff = eff2: decOp = op2
+            END IF
+
+            ' Write to pattern note matrix across repeated rows (may span pattern boundary)
+            DIM k AS LONG
+            FOR k = 0 TO repeatCount - 1
+                DIM absRow AS LONG: absRow = chRow + k
+                DIM dstPat AS LONG: dstPat = absRow \ 64
+                DIM dstRow AS LONG: dstRow = absRow AND 63
+                player.pattern(dstPat).note(dstRow, ch).note = decNote
+                player.pattern(dstPat).note(dstRow, ch).instrument = decIns
+                player.pattern(dstPat).note(dstRow, ch).volume = decVol
+                player.pattern(dstPat).note(dstRow, ch).effect = decEff
+                player.pattern(dstPat).note(dstRow, ch).operand = decOp
+                player.pattern(dstPat).note(dstRow, ch).effect2 = decEff2
+                player.pattern(dstPat).note(dstRow, ch).operand2 = decOp2
+            NEXT k
+
+            chRow = chRow + repeatCount
+        WEND
     NEXT ch
 
     ' Load sample PCM audio data into SoftSynth
@@ -479,6 +527,16 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                 remainingBytes = StringFile_GetSize(memFile) - StringFile_GetPosition(memFile)
                 IF remainingBytes > 0 THEN
                     DIM partialData AS STRING: partialData = StringFile_ReadString(memFile, remainingBytes)
+                    IF player.instrument(s).bytesPerSample = 2 THEN
+                        remainingBytes = remainingBytes AND &HFFFFFFFE~&
+                    END IF
+                    player.instrument(s).length = remainingBytes
+                    IF player.instrument(s).loopEnd > remainingBytes THEN player.instrument(s).loopEnd = remainingBytes
+                    IF player.instrument(s).loopEnd <= player.instrument(s).loopStart THEN
+                        player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+                        player.instrument(s).loopStart = 0
+                        player.instrument(s).loopEnd = remainingBytes
+                    END IF
                     SoftSynth_LoadSound player.synth, s, partialData, player.instrument(s).bytesPerSample, 1
                 END IF
             END IF
@@ -495,6 +553,7 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     NEXT ch
 
     __MODPlayer_LoadTables
+    player.initialized = _TRUE
 
     ULTLoader_LoadFromMemory = _TRUE
 END FUNCTION

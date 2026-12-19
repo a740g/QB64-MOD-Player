@@ -1456,6 +1456,112 @@ SUB Test_ULTLoader
     TEST_CHECK foundBidi, "Found bidirectional looping instruments in CybOccultation.ult"
     MODPlayer_Finalize pBidi
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "ULTLoader: Panning, loop flags, E6x/E8x, dual (9,9) offset, and state reset"
+    ' 1. Break The Beat.ult: alternating defaultPanning (34 / 221) preserved in stereo output
+    DIM pUlt AS MODPlayer
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Break The Beat.ult"), "Load Break The Beat.ult"
+    TEST_CHECK pUlt.channel(0).defaultPanning = 34, "Break The Beat ch 0 defaultPanning is 34"
+    TEST_CHECK pUlt.channel(1).defaultPanning = 221, "Break The Beat ch 1 defaultPanning is 221"
+    TEST_CHECK pUlt.synth.voices(1).panPosition > 0.5!, "Break The Beat voice 1 panned right"
+    MODPlayer_Play pUlt
+    DIM hasLeftBTB AS _BYTE, hasRightBTB AS _BYTE
+    DIM uTick AS LONG, uIdx AS LONG
+    FOR uTick = 1 TO 12
+        pUlt.song.tick = pUlt.song.speed
+        pUlt.song.tickPattern = pUlt.order(pUlt.song.orderPosition)
+        pUlt.song.tickPatternRow = pUlt.song.patternRow
+        __MODPlayer_UpdateRow pUlt
+        pUlt.song.patternRow = (pUlt.song.patternRow + 1) AND 63
+        SoftSynth_Render pUlt.synth, pUlt.song.framesPerTick
+        FOR uIdx = 0 TO pUlt.song.framesPerTick - 1
+            IF ABS(pUlt.synth.soundBuffer(uIdx * 2)) > 0.001! THEN hasLeftBTB = _TRUE
+            IF ABS(pUlt.synth.soundBuffer(uIdx * 2 + 1)) > 0.001! THEN hasRightBTB = _TRUE
+        NEXT uIdx
+    NEXT uTick
+    TEST_CHECK hasLeftBTB AND hasRightBTB, "Break The Beat renders both left and right channels"
+    MODPlayer_Finalize pUlt
+
+    ' 2. No Time.ult: centered panning (119) preserved on all 6 channels
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/No Time.ult"), "Load No Time.ult"
+    TEST_CHECK pUlt.channel(0).defaultPanning = 119, "No Time ch 0 defaultPanning is 119"
+    TEST_CHECK pUlt.channel(5).defaultPanning = 119, "No Time ch 5 defaultPanning is 119"
+    TEST_CHECK ABS(pUlt.synth.voices(0).panPosition) < 0.15!, "No Time voice 0 near center"
+    MODPlayer_Finalize pUlt
+
+    ' 3. Seasons.ult: flags=20 (no loop bit 8) is NOT looped; E8x is NOT pattern loop
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Seasons.ult"), "Load Seasons.ult"
+    TEST_CHECK pUlt.instrument(18).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Seasons sample 19 (flags=20) is non-looping"
+    DIM foundWrongE8Loop AS _BYTE: foundWrongE8Loop = _FALSE
+    DIM uPat AS LONG, uRow AS LONG, uCh AS LONG
+    FOR uPat = 0 TO pUlt.song.patterns - 1
+        FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
+            FOR uCh = 0 TO pUlt.song.channels - 1
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand, 4) = 6 THEN
+                    foundWrongE8Loop = _TRUE
+                END IF
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand2, 4) = 6 THEN
+                    foundWrongE8Loop = _TRUE
+                END IF
+            NEXT uCh
+        NEXT uRow
+    NEXT uPat
+    TEST_CHECK_FALSE foundWrongE8Loop, "Seasons E80/E83 not mapped to pattern loop E6x"
+    MODPlayer_Finalize pUlt
+
+    ' 4. A.L.S.O. (Multichannel Remix).ult: E60/E61 mapped to pattern loop E6x
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/A.L.S.O. (Multichannel Remix).ult"), "Load A.L.S.O. (Multichannel Remix).ult"
+    DIM foundE6Loop AS _BYTE: foundE6Loop = _FALSE
+    FOR uPat = 0 TO pUlt.song.patterns - 1
+        FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
+            FOR uCh = 0 TO pUlt.song.channels - 1
+                IF (pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand, 4) = 6) OR (pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand2, 4) = 6) THEN
+                    foundE6Loop = _TRUE
+                END IF
+            NEXT uCh
+        NEXT uRow
+    NEXT uPat
+    TEST_CHECK foundE6Loop, "A.L.S.O. E60/E61 decoded as pattern loop E6x"
+    MODPlayer_Finalize pUlt
+
+    ' 5. Illusions Of Love.ult: dual (9,9) offset decoded cleanly without channel stealing
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Illusions Of Love.ult"), "Load Illusions Of Love.ult"
+    DIM foundDual9 AS _BYTE: foundDual9 = _FALSE
+    FOR uPat = 0 TO pUlt.song.patterns - 1
+        FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
+            FOR uCh = 0 TO pUlt.song.channels - 1
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).operand2 = 4 THEN
+                    foundDual9 = _TRUE
+                END IF
+            NEXT uCh
+        NEXT uRow
+    NEXT uPat
+    TEST_CHECK foundDual9, "Illusions Of Love (9,9) decoded as HIGH_OFFSET + SAMPLE_OFFSET"
+    MODPlayer_Finalize pUlt
+
+    ' 6. Stale song state reset when switching from MDL (globalVolume=0, envelopes on) to ULT
+    DIM pSwitch AS MODPlayer
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pSwitch, "mods/Beyond All Cognitive.mdl"), "Load MDL before ULT"
+    TEST_CHECK pSwitch.song.globalVolume = 0 AND pSwitch.mdlHasEnvelopes, "MDL left globalVolume=0 and mdlHasEnvelopes=true"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pSwitch, "mods/No Time.ult"), "Load ULT over MDL player"
+    TEST_CHECK pSwitch.song.globalVolume = 64, "ULTLoader resets globalVolume to 64"
+    TEST_CHECK_FALSE pSwitch.mdlHasEnvelopes, "ULTLoader clears mdlHasEnvelopes"
+    TEST_CHECK pSwitch.channel(0).mdlVolEnv = -1, "ULTLoader resets channel mdlVolEnv to -1"
+    MODPlayer_Finalize pSwitch
+
+    ' 7. ULTLoader_TranslateEffect unit checks
+    DIM ue AS _UNSIGNED _BYTE, uo AS _UNSIGNED _BYTE, uv AS _UNSIGNED _BYTE
+    __ULTLoader_TranslateEffect &H05, 1, 4, ue, uo, uv
+    TEST_CHECK ue = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND uo = 0, "501 disables looping"
+    __ULTLoader_TranslateEffect &H0E, &H53, 4, ue, uo, uv
+    TEST_CHECK ue = __MODPLAYER_FX_EXT AND uo = &H53, "E53 -> finetune"
+    __ULTLoader_TranslateEffect &H0E, &H62, 4, ue, uo, uv
+    TEST_CHECK ue = __MODPLAYER_FX_EXT AND uo = &H62, "E62 -> pattern loop"
+    __ULTLoader_TranslateEffect &H0E, &H83, 4, ue, uo, uv
+    TEST_CHECK ue = 0 AND uo = 0, "E83 no longer mis-mapped to pattern loop"
+    __ULTLoader_TranslateEffect &H0E, &HE2, 4, ue, uo, uv
+    TEST_CHECK ue = __MODPLAYER_FX_EXT AND uo = &HE2, "EE2 -> pattern delay"
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for Digitrakker (MDL) format loader.

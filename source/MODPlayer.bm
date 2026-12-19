@@ -567,14 +567,20 @@ SUB MODPlayer_Play (player AS MODPlayer)
                         Opal_SetPan player.opl, player.channel(channelIndex).oplChannel, 64
                     END IF
                 END IF
-            ELSEIF player.song.format = MODPLAYER_FORMAT_FAR THEN
+            ELSEIF player.song.format = MODPLAYER_FORMAT_FAR _ORELSE player.song.format = MODPLAYER_FORMAT_ULT THEN
                 player.channel(channelIndex).panning = player.channel(channelIndex).defaultPanning
                 SoftSynth_SetVoiceSurround player.synth, channelIndex, _FALSE
                 player.channel(channelIndex).portamentoSpeed = 0
                 player.channel(channelIndex).portamentoTo = 0
                 player.channel(channelIndex).vibratoPosition = 0
                 player.channel(channelIndex).vibratoSpeed = 0
-                player.channel(channelIndex).vibratoDepth = 4
+                IF player.song.format = MODPLAYER_FORMAT_FAR THEN
+                    player.channel(channelIndex).vibratoDepth = 4
+                ELSE
+                    player.channel(channelIndex).vibratoDepth = 0
+                    player.channel(channelIndex).sampleOffsetHigh = 0
+                    player.channel(channelIndex).playModeOverride = -1
+                END IF
                 SoftSynth_SetVoiceBalance player.synth, channelIndex, (CSNG(player.channel(channelIndex).panning) / 255!) * 2! - 1!
             END IF
         NEXT channelIndex
@@ -2239,11 +2245,16 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
 
             CASE __MODPLAYER_FX_SAMPLE_OFFSET
                 IF nOperand THEN player.channel(nChannel).lastSampleOffset = nOperand ELSE nOperand = player.channel(nChannel).lastSampleOffset
+                IF (player.song.format = MODPLAYER_FORMAT_MDL _ORELSE player.song.format = MODPLAYER_FORMAT_ULT) _ANDALSO rowEffect1 <> __MODPLAYER_FX_HIGH_OFFSET _ANDALSO rowEffect2 <> __MODPLAYER_FX_HIGH_OFFSET THEN
+                    player.channel(nChannel).sampleOffsetHigh = 0
+                END IF
                 IF nNote < __MODPLAYER_NOTE_NONE THEN
                     IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO player.channel(nChannel).instrument < player.song.instruments THEN
                         DIM mdlOffsetFrames AS _UNSIGNED LONG
                         mdlOffsetFrames = _SHL(CLNG(player.channel(nChannel).sampleOffsetHigh), 16) OR _SHL(CLNG(nOperand), 8)
                         player.channel(nChannel).startPosition = mdlOffsetFrames * CLNG(player.instrument(player.channel(nChannel).instrument).bytesPerSample)
+                    ELSEIF player.song.format = MODPLAYER_FORMAT_ULT THEN
+                        player.channel(nChannel).startPosition = _SHL(CLNG(player.channel(nChannel).sampleOffsetHigh), 16) OR _SHL(CLNG(nOperand), 8)
                     ELSE
                         player.channel(nChannel).startPosition = _SHL(nOperand, 8)
                     END IF
@@ -2516,7 +2527,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 END SELECT
 
             CASE __MODPLAYER_FX_HIGH_OFFSET
-                IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+                IF player.song.format = MODPLAYER_FORMAT_MDL _ORELSE player.song.format = MODPLAYER_FORMAT_ULT THEN
                     player.channel(nChannel).sampleOffsetHigh = nOperand AND &H0F
                 END IF
 
