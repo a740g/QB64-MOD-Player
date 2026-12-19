@@ -600,8 +600,9 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     DIM dispOrder AS LONG: dispOrder = player.song.orderPosition
     DIM dispRow AS LONG: dispRow = player.song.patternRow
     DIM rowsAbove AS LONG: rowsAbove = centerLine - 13
+    DIM blankRowsAbove AS LONG: blankRowsAbove = 0
 
-    ' Rewind dispOrder / dispRow by rowsAbove
+    ' Rewind dispOrder / dispRow by rowsAbove; keep leading blank rows so current row stays on centerLine
     WHILE rowsAbove > 0
         IF dispRow >= rowsAbove THEN
             dispRow = dispRow - rowsAbove
@@ -615,10 +616,12 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                     dispRow = player.pattern(prevP).rows
                 ELSE
                     dispRow = 0
+                    blankRowsAbove = rowsAbove
                     rowsAbove = 0
                 END IF
             ELSE
                 dispRow = 0
+                blankRowsAbove = rowsAbove
                 rowsAbove = 0
             END IF
         END IF
@@ -629,11 +632,13 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         DIM isValidRow AS _BYTE: isValidRow = _FALSE
         DIM drawP AS LONG: drawP = -1
 
-        IF dispOrder >= 0 _ANDALSO dispOrder < player.song.orders THEN
-            drawP = player.order(dispOrder)
-            IF drawP >= 0 _ANDALSO drawP < player.song.patterns THEN
-                IF dispRow >= 0 _ANDALSO dispRow < player.pattern(drawP).rows THEN
-                    isValidRow = _TRUE
+        IF r >= 13 + blankRowsAbove THEN
+            IF dispOrder >= 0 _ANDALSO dispOrder < player.song.orders THEN
+                drawP = player.order(dispOrder)
+                IF drawP >= 0 _ANDALSO drawP < player.song.patterns THEN
+                    IF dispRow >= 0 _ANDALSO dispRow < player.pattern(drawP).rows THEN
+                        isValidRow = _TRUE
+                    END IF
                 END IF
             END IF
         END IF
@@ -641,6 +646,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         IF isValidRow THEN
             IF r = centerLine THEN
                 COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLUE
+                _PRINTSTRING (3, r), SPACE$(139)
             ELSE
                 COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
             END IF
