@@ -134,6 +134,10 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.isStereo = _FALSE
     player.song.pcmMasterGain = 1.0!
     player.song.fmMasterGain = 1.0!
+    player.mdlHasEnvelopes = _FALSE
+    REDIM player.mdlVolEnv(0 TO 0) AS __MODPlayerEnvelope
+    REDIM player.mdlPanEnv(0 TO 0) AS __MODPlayerEnvelope
+    REDIM player.mdlFrqEnv(0 TO 0) AS __MODPlayerEnvelope
 END SUB
 
 ''' @brief Calculates middle-C playback speed in Hertz for a ProTracker finetune nibble.
@@ -428,6 +432,9 @@ SUB MODPlayer_Finalize (player AS MODPlayer)
         REDIM player.pattern(0 TO 0) AS __MODPLAYERPATTERN
         REDIM player.instrument(0 TO 0) AS __MODPLAYERINSTRUMENT
         REDIM player.channel(0 TO 0) AS __MODPLAYERCHANNEL
+        REDIM player.mdlVolEnv(0 TO 0) AS __MODPlayerEnvelope
+        REDIM player.mdlPanEnv(0 TO 0) AS __MODPlayerEnvelope
+        REDIM player.mdlFrqEnv(0 TO 0) AS __MODPlayerEnvelope
         __MODPlayer_InitializeSong player
         player.initialized = _FALSE
     END IF
@@ -489,6 +496,21 @@ SUB MODPlayer_Play (player AS MODPlayer)
             player.channel(channelIndex).amVibratoPos = 0
             player.channel(channelIndex).amPitchDelta = 0
             player.channel(channelIndex).amBasePeriod = 0
+            player.channel(channelIndex).sampleOffsetHigh = 0
+            player.channel(channelIndex).playModeOverride = -1
+            player.channel(channelIndex).mdlVolEnv = -1
+            player.channel(channelIndex).mdlPanEnv = -1
+            player.channel(channelIndex).mdlFrqEnv = -1
+            player.channel(channelIndex).mdlVolEnvPos = 0
+            player.channel(channelIndex).mdlPanEnvPos = 0
+            player.channel(channelIndex).mdlFrqEnvPos = 0
+            player.channel(channelIndex).mdlEnvFreshNote = _FALSE
+            player.channel(channelIndex).mdlEnvReleased = _FALSE
+            player.channel(channelIndex).mdlFadeActive = _FALSE
+            player.channel(channelIndex).mdlFadeout = 65536
+            player.channel(channelIndex).mdlVolGain = 1.0!
+            player.channel(channelIndex).mdlAutoVibPos = 0
+            player.channel(channelIndex).mdlAutoVibSweep = 0
             player.channel(channelIndex).noteDelayPending = _FALSE
             player.channel(channelIndex).noteDelayTick = 0
             player.channel(channelIndex).delayedNote = __MODPLAYER_NOTE_NONE
@@ -784,10 +806,233 @@ SUB __MODPlayer_SetVoiceVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
     IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_FAR THEN
         outputVolume = outputVolume * (player.channel(nChannel).channelVolume / __MODPLAYER_S3M_GLOBAL_VOLUME_MAX)
     END IF
+    IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+        outputVolume = outputVolume * player.channel(nChannel).mdlVolGain
+    END IF
     outputVolume = outputVolume * player.song.pcmMasterGain
     IF player.channel(nChannel).tremorMuted _ORELSE player.channel(nChannel).isMuted THEN outputVolume = 0!
 
     SoftSynth_SetVoiceVolume player.synth, nChannel, outputVolume
+END SUB
+
+''' @brief Evaluates a Digitrakker envelope at the given tick using linear interpolation.
+FUNCTION __MODPlayer_EvalEnvelope (env AS __MODPlayerEnvelope, tickPos AS LONG, defaultValue AS SINGLE) AS SINGLE
+    IF NOT env.valid _ORELSE env.pointCount = 0 THEN
+        __MODPlayer_EvalEnvelope = defaultValue
+        EXIT FUNCTION
+    END IF
+
+    IF env.pointCount = 1 _ORELSE tickPos <= env.points(0).tick THEN
+        __MODPlayer_EvalEnvelope = env.points(0).value
+        EXIT FUNCTION
+    END IF
+
+    DIM lastIdx AS LONG: lastIdx = CLNG(env.pointCount) - 1
+    IF tickPos >= env.points(lastIdx).tick THEN
+        __MODPlayer_EvalEnvelope = env.points(lastIdx).value
+        EXIT FUNCTION
+    END IF
+
+    DIM k AS LONG
+    FOR k = 0 TO lastIdx - 1
+        DIM x1 AS LONG: x1 = env.points(k).tick
+        DIM x2 AS LONG: x2 = env.points(k + 1).tick
+        IF tickPos >= x1 _ANDALSO tickPos <= x2 THEN
+            DIM y1 AS SINGLE: y1 = env.points(k).value
+            DIM y2 AS SINGLE: y2 = env.points(k + 1).value
+            IF x2 = x1 THEN
+                __MODPlayer_EvalEnvelope = y2
+            ELSE
+                __MODPlayer_EvalEnvelope = y1 + (y2 - y1) * (CSNG(tickPos - x1) / CSNG(x2 - x1))
+            END IF
+            EXIT FUNCTION
+        END IF
+    NEXT k
+
+    __MODPlayer_EvalEnvelope = env.points(lastIdx).value
+END FUNCTION
+
+''' @brief Advances a Digitrakker envelope tick cursor honoring sustain and loop points.
+FUNCTION __MODPlayer_AdvanceEnvelope (env AS __MODPlayerEnvelope, tickPos AS LONG, isReleased AS _BYTE) AS LONG
+    IF NOT env.valid _ORELSE env.pointCount = 0 THEN
+        __MODPlayer_AdvanceEnvelope = tickPos
+        EXIT FUNCTION
+    END IF
+
+    DIM lastIdx AS LONG: lastIdx = CLNG(env.pointCount) - 1
+    DIM maxTick AS LONG: maxTick = env.points(lastIdx).tick
+    DIM hasSus AS _BYTE: hasSus = env.sustainEnabled
+    DIM hasLoop AS _BYTE: hasLoop = env.loopEnabled
+    DIM susPt AS LONG: susPt = _MIN(CLNG(env.sustainPoint), lastIdx)
+    DIM lpStart AS LONG: lpStart = _MIN(CLNG(env.loopStart), lastIdx)
+    DIM lpEnd AS LONG: lpEnd = _MIN(CLNG(env.loopEnd), lastIdx)
+
+    IF lpEnd < lpStart THEN hasLoop = _FALSE
+    IF hasLoop _ANDALSO hasSus _ANDALSO susPt = lpEnd _ANDALSO NOT isReleased THEN hasSus = _FALSE
+
+    DIM relFlag AS _BYTE: relFlag = isReleased
+    IF hasLoop _ANDALSO tickPos > env.points(lpEnd).tick + 1 THEN
+        relFlag = _TRUE
+    ELSEIF hasSus _ANDALSO tickPos > env.points(susPt).tick + 1 THEN
+        relFlag = _TRUE
+    END IF
+
+    DIM nextPos AS LONG: nextPos = tickPos + 1
+    IF hasSus _ANDALSO NOT relFlag _ANDALSO nextPos >= env.points(susPt).tick THEN
+        __MODPlayer_AdvanceEnvelope = env.points(susPt).tick
+        EXIT FUNCTION
+    END IF
+
+    IF hasLoop _ANDALSO nextPos >= env.points(lpEnd).tick _ANDALSO NOT (relFlag _ANDALSO hasSus _ANDALSO susPt = lpEnd) THEN
+        __MODPlayer_AdvanceEnvelope = env.points(lpStart).tick
+        EXIT FUNCTION
+    END IF
+
+    IF nextPos > maxTick THEN nextPos = maxTick
+    __MODPlayer_AdvanceEnvelope = nextPos
+END FUNCTION
+
+''' @brief Resets Digitrakker envelope, fadeout, and auto-vibrato state on a new note trigger.
+SUB __MODPlayer_ResetMDLEnvelopes (player AS MODPlayer, nChannel AS _UNSIGNED LONG, inst AS LONG)
+    player.channel(nChannel).mdlVolEnvPos = 0
+    player.channel(nChannel).mdlPanEnvPos = 0
+    player.channel(nChannel).mdlFrqEnvPos = 0
+    player.channel(nChannel).mdlEnvFreshNote = _TRUE
+    player.channel(nChannel).mdlEnvReleased = _FALSE
+    player.channel(nChannel).mdlFadeActive = _FALSE
+    player.channel(nChannel).mdlFadeout = 65536
+    player.channel(nChannel).mdlVolGain = 1.0!
+    player.channel(nChannel).mdlAutoVibPos = 0
+    player.channel(nChannel).mdlAutoVibSweep = 0
+
+    IF inst >= 0 _ANDALSO inst < player.song.instruments THEN
+        player.channel(nChannel).mdlVolEnv = player.instrument(inst).mdlVolEnv
+        player.channel(nChannel).mdlPanEnv = player.instrument(inst).mdlPanEnv
+        player.channel(nChannel).mdlFrqEnv = player.instrument(inst).mdlFrqEnv
+    ELSE
+        player.channel(nChannel).mdlVolEnv = -1
+        player.channel(nChannel).mdlPanEnv = -1
+        player.channel(nChannel).mdlFrqEnv = -1
+    END IF
+END SUB
+
+''' @brief Applies Digitrakker volume, panning, and frequency envelopes, fadeout, and auto-vibrato.
+SUB __MODPlayer_ApplyMDLEnvelopes (player AS MODPlayer, nChannel AS _UNSIGNED LONG, advanceState AS _BYTE)
+    SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
+    IF player.song.format <> MODPLAYER_FORMAT_MDL THEN EXIT SUB
+
+    DIM inst AS LONG: inst = player.channel(nChannel).instrument
+    DIM envIdx AS LONG
+    DIM volScale AS SINGLE: volScale = 1.0!
+
+    ' Volume envelope
+    envIdx = player.channel(nChannel).mdlVolEnv
+    IF player.mdlHasEnvelopes _ANDALSO envIdx >= 0 _ANDALSO envIdx <= UBOUND(player.mdlVolEnv) THEN
+        IF player.mdlVolEnv(envIdx).valid THEN
+            DIM envVolY AS SINGLE
+            envVolY = __MODPlayer_EvalEnvelope(player.mdlVolEnv(envIdx), player.channel(nChannel).mdlVolEnvPos, 63.0!)
+            volScale = _CLAMP(envVolY / 63.0!, 0!, 1!)
+            IF advanceState THEN
+                player.channel(nChannel).mdlVolEnvPos = __MODPlayer_AdvanceEnvelope(player.mdlVolEnv(envIdx), player.channel(nChannel).mdlVolEnvPos, player.channel(nChannel).mdlEnvReleased)
+            END IF
+        END IF
+    END IF
+
+    ' Key-off fadeout
+    IF player.channel(nChannel).mdlFadeActive THEN
+        IF inst >= 0 _ANDALSO inst < player.song.instruments THEN
+            DIM fdo AS LONG: fdo = player.instrument(inst).mdlFadeout
+            IF advanceState _ANDALSO fdo > 0 THEN
+                IF fdo >= 65535 _ORELSE player.channel(nChannel).mdlFadeout <= fdo THEN
+                    player.channel(nChannel).mdlFadeout = 0
+                ELSE
+                    player.channel(nChannel).mdlFadeout = player.channel(nChannel).mdlFadeout - fdo
+                END IF
+            END IF
+        END IF
+        volScale = volScale * (CSNG(player.channel(nChannel).mdlFadeout) / 65536.0!)
+    END IF
+
+    player.channel(nChannel).mdlVolGain = volScale
+
+    ' Panning envelope (applied relative to channel panning without mutating base panning)
+    envIdx = player.channel(nChannel).mdlPanEnv
+    IF player.mdlHasEnvelopes _ANDALSO envIdx >= 0 _ANDALSO envIdx <= UBOUND(player.mdlPanEnv) THEN
+        IF player.mdlPanEnv(envIdx).valid THEN
+            DIM envPanY AS SINGLE
+            envPanY = __MODPlayer_EvalEnvelope(player.mdlPanEnv(envIdx), player.channel(nChannel).mdlPanEnvPos, 32.0!)
+            DIM basePan AS SINGLE: basePan = CSNG(player.channel(nChannel).panning)
+            DIM effPan AS SINGLE
+            effPan = _CLAMP(basePan + ((envPanY - 32.0!) * (128.0! - ABS(basePan - 128.0!))) / 32.0!, 0!, 255!)
+            IF player.song.isStereo THEN
+                SoftSynth_SetVoiceBalance player.synth, nChannel, effPan / 255! * 2! - SOFTSYNTH_VOICE_PAN_RIGHT
+            END IF
+            IF advanceState THEN
+                player.channel(nChannel).mdlPanEnvPos = __MODPlayer_AdvanceEnvelope(player.mdlPanEnv(envIdx), player.channel(nChannel).mdlPanEnvPos, player.channel(nChannel).mdlEnvReleased)
+            END IF
+        END IF
+    END IF
+
+    ' Frequency envelope and instrument auto-vibrato
+    IF player.channel(nChannel).period > 0 THEN
+        DIM modPeriod AS DOUBLE: modPeriod = CDbl(player.channel(nChannel).period)
+        DIM pitchChanged AS _BYTE: pitchChanged = _FALSE
+
+        envIdx = player.channel(nChannel).mdlFrqEnv
+        IF player.mdlHasEnvelopes _ANDALSO envIdx >= 0 _ANDALSO envIdx <= UBOUND(player.mdlFrqEnv) THEN
+            IF player.mdlFrqEnv(envIdx).valid THEN
+                DIM envFrqY AS SINGLE
+                envFrqY = __MODPlayer_EvalEnvelope(player.mdlFrqEnv(envIdx), player.channel(nChannel).mdlFrqEnvPos, 32.0!)
+                ' Map 0..63 centered at 32 to +/-4 semitones (1/8 semitone per unit)
+                DIM semitones AS DOUBLE: semitones = (CDBL(envFrqY) - 32.0#) * 0.125#
+                modPeriod = modPeriod * (2.0# ^ (-semitones / 12.0#))
+                pitchChanged = _TRUE
+                IF advanceState THEN
+                    player.channel(nChannel).mdlFrqEnvPos = __MODPlayer_AdvanceEnvelope(player.mdlFrqEnv(envIdx), player.channel(nChannel).mdlFrqEnvPos, player.channel(nChannel).mdlEnvReleased)
+                END IF
+            END IF
+        END IF
+
+        IF inst >= 0 _ANDALSO inst < player.song.instruments THEN
+            DIM vSpd AS LONG: vSpd = player.instrument(inst).mdlVibSpeed
+            DIM vDep AS LONG: vDep = player.instrument(inst).mdlVibDepth
+            IF vSpd > 0 _ANDALSO vDep > 0 THEN
+                DIM vPos AS LONG: vPos = player.channel(nChannel).mdlAutoVibPos
+                DIM vWave AS LONG
+                SELECT CASE player.instrument(inst).mdlVibForm
+                    CASE 1 ' Ramp
+                        vWave = ((vPos + 128) AND 255) * 2 - 255
+                    CASE 2 ' Square
+                        IF vPos < 128 THEN vWave = 255 ELSE vWave = -255
+                    CASE ELSE ' Sine
+                        DIM sIdx AS LONG: sIdx = _SHR(vPos, 2) AND 31
+                        vWave = __MODPlayer_SineTable(sIdx)
+                        IF vPos >= 128 THEN vWave = -vWave
+                END SELECT
+
+                DIM vSweepMax AS LONG: vSweepMax = player.instrument(inst).mdlVibSweep
+                DIM vSweepScale AS DOUBLE: vSweepScale = 1.0#
+                IF vSweepMax > 0 THEN
+                    vSweepScale = _MIN(1.0#, CDBL(player.channel(nChannel).mdlAutoVibSweep) / CDBL(vSweepMax))
+                END IF
+
+                modPeriod = modPeriod + (CDBL(vWave) * CDBL(vDep) * 2.0# * vSweepScale) / 4096.0#
+                pitchChanged = _TRUE
+
+                IF advanceState THEN
+                    player.channel(nChannel).mdlAutoVibPos = (vPos + vSpd) AND 255
+                    IF player.channel(nChannel).mdlAutoVibSweep < vSweepMax THEN
+                        player.channel(nChannel).mdlAutoVibSweep = _MIN(vSweepMax, player.channel(nChannel).mdlAutoVibSweep + 2)
+                    END IF
+                END IF
+            END IF
+        END IF
+
+        IF pitchChanged THEN
+            IF modPeriod < 1.0# THEN modPeriod = 1.0#
+            SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(CLNG(modPeriod))
+        END IF
+    END IF
 END SUB
 
 SUB __MODPlayer_ApplyChannelVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
@@ -898,7 +1143,12 @@ SUB __MODPlayer_PlayPCMChannelVoice (player AS MODPlayer, nChannel AS _UNSIGNED 
     DIM inst AS LONG: inst = player.channel(nChannel).instrument
     IF inst < 0 _ORELSE inst >= player.song.instruments THEN EXIT SUB
 
-    SoftSynth_PlayVoice player.synth, nChannel, inst, SoftSynth_ConvertBytesToFrames(player.channel(nChannel).startPosition, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), player.instrument(inst).playMode, SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopStart, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopEnd, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
+    DIM effectiveMode AS LONG: effectiveMode = player.instrument(inst).playMode
+    IF player.channel(nChannel).playModeOverride >= 0 THEN
+        effectiveMode = player.channel(nChannel).playModeOverride
+    END IF
+
+    SoftSynth_PlayVoice player.synth, nChannel, inst, SoftSynth_ConvertBytesToFrames(player.channel(nChannel).startPosition, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), effectiveMode, SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopStart, player.instrument(inst).bytesPerSample, player.instrument(inst).channels), SoftSynth_ConvertBytesToFrames(player.instrument(inst).loopEnd, player.instrument(inst).bytesPerSample, player.instrument(inst).channels)
 
     IF player.instrument(inst).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
         player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH
@@ -1040,6 +1290,23 @@ SUB __MODPlayer_TriggerDelayedNote (player AS MODPlayer, nChannel AS _UNSIGNED L
     END IF
 
     IF player.channel(nChannel).delayedNote = __MODPLAYER_NOTE_KEY_OFF THEN
+        IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+            DIM dInst AS LONG: dInst = player.channel(nChannel).instrument
+            DIM dHasEnv AS _BYTE: dHasEnv = (player.channel(nChannel).mdlVolEnv >= 0 _ANDALSO player.mdlHasEnvelopes)
+            DIM dFdo AS LONG: dFdo = 0
+            IF dInst >= 0 _ANDALSO dInst < player.song.instruments THEN dFdo = player.instrument(dInst).mdlFadeout
+            IF dHasEnv _ORELSE dFdo > 0 THEN
+                player.channel(nChannel).mdlEnvReleased = _TRUE
+                player.channel(nChannel).mdlFadeActive = _TRUE
+                IF NOT dHasEnv _ANDALSO dFdo >= 65535 THEN
+                    player.channel(nChannel).mdlFadeout = 0
+                    player.channel(nChannel).mdlVolGain = 0!
+                END IF
+                __MODPlayer_ApplyMDLEnvelopes player, nChannel, _FALSE
+                __MODPlayer_ApplyChannelVolume player, nChannel
+                EXIT SUB
+            END IF
+        END IF
         player.channel(nChannel).volume = 0
         SoftSynth_StopVoice player.synth, nChannel
         EXIT SUB
@@ -1067,9 +1334,14 @@ SUB __MODPlayer_TriggerDelayedNote (player AS MODPlayer, nChannel AS _UNSIGNED L
                 __MODPlayer_SetChannelPanning player, nChannel, (player.channel(nChannel).delayedVolume - 128) * 4
         END SELECT
     END IF
+    IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO NOT delayedPortamento THEN
+        __MODPlayer_ResetMDLEnvelopes player, nChannel, player.channel(nChannel).instrument
+        __MODPlayer_ApplyMDLEnvelopes player, nChannel, _FALSE
+    END IF
     __MODPlayer_ApplyChannelVolume player, nChannel
     IF delayedPortamento THEN EXIT SUB
     SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(player.channel(nChannel).period)
+    IF player.song.format = MODPLAYER_FORMAT_MDL THEN __MODPlayer_ApplyMDLEnvelopes player, nChannel, _FALSE
     __MODPlayer_PlayPCMChannelVoice player, nChannel
 END SUB
 
@@ -1848,6 +2120,12 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                     ' A tone-portamento volume column keeps the current note running.
                     IF nEffect <> __MODPLAYER_FX_PORTAMENTO _ANDALSO nEffect <> __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE _ANDALSO nEffect <> __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE _ANDALSO NOT (__MODPlayer_UsesS3MSemantics(player) _ANDALSO nVolume = 125) THEN
                         player.channel(nChannel).period = player.channel(nChannel).lastPeriod
+                        IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+                            __MODPlayer_ResetMDLEnvelopes player, nChannel, curInst
+                            IF rowEffect1 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS _ANDALSO rowEffect2 <> __MODPLAYER_FX_MDL_SAMPLE_STATUS THEN
+                                player.channel(nChannel).playModeOverride = -1
+                            END IF
+                        END IF
                     END IF
                 ELSE
                     player.channel(nChannel).restart = _FALSE
@@ -1872,7 +2150,24 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
         END IF
 
         IF nNote = __MODPLAYER_NOTE_KEY_OFF THEN
-            player.channel(nChannel).volume = 0
+            IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+                DIM kInst AS LONG: kInst = player.channel(nChannel).instrument
+                DIM kHasEnv AS _BYTE: kHasEnv = (player.channel(nChannel).mdlVolEnv >= 0 _ANDALSO player.mdlHasEnvelopes)
+                DIM kFdo AS LONG: kFdo = 0
+                IF kInst >= 0 _ANDALSO kInst < player.song.instruments THEN kFdo = player.instrument(kInst).mdlFadeout
+                IF kHasEnv _ORELSE kFdo > 0 THEN
+                    player.channel(nChannel).mdlEnvReleased = _TRUE
+                    player.channel(nChannel).mdlFadeActive = _TRUE
+                    IF NOT kHasEnv _ANDALSO kFdo >= 65535 THEN
+                        player.channel(nChannel).mdlFadeout = 0
+                        player.channel(nChannel).mdlVolGain = 0!
+                    END IF
+                ELSE
+                    player.channel(nChannel).volume = 0
+                END IF
+            ELSE
+                player.channel(nChannel).volume = 0
+            END IF
             IF __MODPlayer_UsesS3MSemantics(player) THEN SoftSynth_StopVoice player.synth, nChannel
             IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
                 player.channel(nChannel).amLevel = 0
@@ -1946,7 +2241,9 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 IF nOperand THEN player.channel(nChannel).lastSampleOffset = nOperand ELSE nOperand = player.channel(nChannel).lastSampleOffset
                 IF nNote < __MODPLAYER_NOTE_NONE THEN
                     IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO player.channel(nChannel).instrument < player.song.instruments THEN
-                        player.channel(nChannel).startPosition = _SHL(CLNG(nOperand), 8) * CLNG(player.instrument(player.channel(nChannel).instrument).bytesPerSample)
+                        DIM mdlOffsetFrames AS _UNSIGNED LONG
+                        mdlOffsetFrames = _SHL(CLNG(player.channel(nChannel).sampleOffsetHigh), 16) OR _SHL(CLNG(nOperand), 8)
+                        player.channel(nChannel).startPosition = mdlOffsetFrames * CLNG(player.instrument(player.channel(nChannel).instrument).bytesPerSample)
                     ELSE
                         player.channel(nChannel).startPosition = _SHL(nOperand, 8)
                     END IF
@@ -2219,7 +2516,39 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 END SELECT
 
             CASE __MODPLAYER_FX_HIGH_OFFSET
-                ' Reserved by ST3.20; ignored by this PCM player.
+                IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+                    player.channel(nChannel).sampleOffsetHigh = nOperand AND &H0F
+                END IF
+
+            CASE __MODPLAYER_FX_MDL_SET_ENVELOPE
+                IF nOperand <= &H3F THEN
+                    player.channel(nChannel).mdlVolEnv = nOperand
+                    player.channel(nChannel).mdlVolEnvPos = 0
+                ELSEIF nOperand <= &H7F THEN
+                    player.channel(nChannel).mdlPanEnv = nOperand - &H40
+                    player.channel(nChannel).mdlPanEnvPos = 0
+                ELSEIF nOperand <= &HBF THEN
+                    player.channel(nChannel).mdlFrqEnv = nOperand - &H80
+                    player.channel(nChannel).mdlFrqEnvPos = 0
+                END IF
+
+            CASE __MODPLAYER_FX_MDL_SAMPLE_STATUS
+                DIM newPlayMode AS LONG: newPlayMode = -1
+                SELECT CASE nOperand
+                    CASE 0: newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+                    CASE 1: newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP
+                    CASE 3: newPlayMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP
+                END SELECT
+                IF newPlayMode >= 0 THEN
+                    player.channel(nChannel).playModeOverride = newPlayMode
+                    IF nChannel < player.synth.totalVoices _ANDALSO player.synth.voices(nChannel).sound >= 0 THEN
+                        IF (newPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ORELSE newPlayMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP) _ANDALSO player.synth.voices(nChannel).endPosition <= player.synth.voices(nChannel).startPosition THEN
+                            player.synth.voices(nChannel).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+                        ELSE
+                            player.synth.voices(nChannel).playMode = newPlayMode
+                        END IF
+                    END IF
+                END IF
 
             CASE __MODPLAYER_FX_STEREO_CONTROL
                 SELECT CASE nOperand
@@ -2268,13 +2597,19 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
 
         IF NOT isAMInst THEN
             IF NOT noFrequency THEN
+                IF player.song.format = MODPLAYER_FORMAT_MDL THEN
+                    __MODPlayer_ApplyMDLEnvelopes player, nChannel, (NOT player.channel(nChannel).mdlEnvFreshNote)
+                    player.channel(nChannel).mdlEnvFreshNote = _FALSE
+                END IF
                 IF rowEffect1 <> __MODPLAYER_FX_TREMOLO _ANDALSO rowEffect2 <> __MODPLAYER_FX_TREMOLO THEN
                     __MODPlayer_ApplyChannelVolume player, nChannel
                 ELSEIF __MODPlayer_UsesS3MSemantics(player) THEN
                     __MODPlayer_ApplyChannelVolume player, nChannel
                 END IF
                 IF player.channel(nChannel).period > 0 THEN
-                    SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(player.channel(nChannel).period)
+                    IF player.song.format <> MODPLAYER_FORMAT_MDL _ORELSE (player.channel(nChannel).mdlFrqEnv < 0 _ANDALSO (player.channel(nChannel).instrument >= player.song.instruments _ORELSE player.instrument(player.channel(nChannel).instrument).mdlVibDepth = 0 _ORELSE player.instrument(player.channel(nChannel).instrument).mdlVibSpeed = 0)) THEN
+                        SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(player.channel(nChannel).period)
+                    END IF
                 END IF
             ELSEIF delayedNoteRow THEN
                 __MODPlayer_ApplyChannelVolume player, nChannel
@@ -2635,6 +2970,15 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
                     CASE 126
                         IF player.channel(nChannel).period > 0 THEN __MODPlayer_DoVibrato player, nChannel, _TRUE
                 END SELECT
+            END IF
+        END IF
+
+        IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO player.channel(nChannel).period > 0 _ANDALSO NOT player.channel(nChannel).noteDelayPending THEN
+            __MODPlayer_ApplyMDLEnvelopes player, nChannel, _TRUE
+            DIM tickEff1 AS _UNSIGNED _BYTE: tickEff1 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
+            DIM tickEff2 AS _UNSIGNED _BYTE: tickEff2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect2
+            IF tickEff1 <> __MODPLAYER_FX_TREMOLO _ANDALSO tickEff2 <> __MODPLAYER_FX_TREMOLO THEN
+                __MODPlayer_ApplyChannelVolume player, nChannel
             END IF
         END IF
 

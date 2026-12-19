@@ -1655,6 +1655,11 @@ SUB Test_MDLLoader
     pReg.song.tickPattern = pReg.order(0)
     pReg.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pReg
+    DIM bTick AS LONG
+    FOR bTick = 1 TO 5
+        pReg.song.tick = bTick
+        __MODPlayer_UpdateTick pReg
+    NEXT bTick
     SoftSynth_Render pReg.synth, pReg.song.framesPerTick
     DIM beyondAudible AS _BYTE: beyondAudible = _FALSE
     DIM bsIdx AS LONG
@@ -1665,7 +1670,7 @@ SUB Test_MDLLoader
         END IF
     NEXT bsIdx
     TEST_CHECK pReg.song.globalVolume = 16, "Global volume updated to 16 after row 0"
-    TEST_CHECK beyondAudible, "Beyond All Cognitive renders audible audio on row 0"
+    TEST_CHECK beyondAudible, "Beyond All Cognitive renders audible audio after VE#1 attack ramp"
     MODPlayer_Finalize pReg
 
     ' 2. Floating In The Waves Of Fate.mdl: 16-bit byte lengths, trailing IDs 21/22, fx2 78D & CFF
@@ -1702,7 +1707,7 @@ SUB Test_MDLLoader
     FOR ePat = 0 TO pReg.song.patterns - 1
         FOR eRow = 0 TO pReg.pattern(ePat).rows - 1
             FOR eCh = 0 TO pReg.song.channels - 1
-                IF pReg.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_SAMPLE_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand = 1 THEN
+                IF pReg.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand = 0 AND pReg.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand2 = 1 THEN
                     foundEF = _TRUE
                     EXIT FOR
                 END IF
@@ -1711,8 +1716,121 @@ SUB Test_MDLLoader
         NEXT eRow
         IF foundEF THEN EXIT FOR
     NEXT ePat
-    TEST_CHECK foundEF, "Heartbreak EF0 -01 decoded as FX_SAMPLE_OFFSET operand 1"
+    TEST_CHECK foundEF, "Heartbreak EF0 -01 decoded as HIGH_OFFSET 0 + SAMPLE_OFFSET 1"
     MODPlayer_Finalize pReg
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "MDLLoader: Envelopes (VE/PE/FE), fadeout, auto-vibrato, 9xx, E8x, and EFx high offset"
+    ' Beyond All Cognitive.mdl: VE/PE loaded, II fadeout & auto-vibrato on sample 19 (slot 18)
+    DIM pEnv AS MODPlayer
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
+    TEST_CHECK pEnv.mdlHasEnvelopes, "mdlHasEnvelopes is true"
+    TEST_CHECK pEnv.mdlVolEnv(1).valid AND pEnv.mdlVolEnv(1).pointCount = 4, "VE#1 parsed with 4 points"
+    TEST_CHECK pEnv.mdlVolEnv(1).sustainEnabled AND pEnv.mdlVolEnv(1).sustainPoint = 1, "VE#1 sustain point 1 enabled"
+    TEST_CHECK pEnv.mdlPanEnv(1).valid AND pEnv.mdlPanEnv(1).loopEnabled, "PE#1 loop enabled"
+    TEST_CHECK pEnv.mdlPanEnv(1).loopStart = 0 AND pEnv.mdlPanEnv(1).loopEnd = 3, "PE#1 loopEnd shifted from upper nibble"
+    TEST_CHECK pEnv.instrument(0).mdlVolEnv = 1 AND pEnv.instrument(0).mdlPanEnv = 1, "Sample 1 links VE#1 and PE#1"
+    TEST_CHECK pEnv.instrument(18).mdlFadeout = 3224, "Sample 19 fadeout is 3224"
+    TEST_CHECK pEnv.instrument(18).mdlVibSpeed = 25 AND pEnv.instrument(18).mdlVibDepth = 30 AND pEnv.instrument(18).mdlVibSweep = 49, "Sample 19 auto-vibrato loaded"
+
+    ' Synthetic envelope eval, sustain hold, release, loop wrap, and fadeout
+    DIM testEnv AS __MODPlayerEnvelope
+    testEnv = pEnv.mdlVolEnv(1)
+    TEST_CHECK ABS(__MODPlayer_EvalEnvelope(testEnv, 0, 0!) - 0!) < 0.01!, "VE#1 tick 0 value is 0"
+    TEST_CHECK ABS(__MODPlayer_EvalEnvelope(testEnv, 3, 0!) - 31.5!) < 0.5!, "VE#1 interpolates midpoint at tick 3"
+    TEST_CHECK ABS(__MODPlayer_EvalEnvelope(testEnv, 6, 0!) - 63!) < 0.01!, "VE#1 tick 6 value is 63"
+    DIM advPos AS LONG
+    advPos = __MODPlayer_AdvanceEnvelope(testEnv, 6, _FALSE)
+    TEST_CHECK advPos = 6, "Sustain holds at tick 6 before key-off"
+    advPos = __MODPlayer_AdvanceEnvelope(testEnv, 6, _TRUE)
+    TEST_CHECK advPos = 7, "Key-off releases sustain to tick 7"
+
+    ' Pan envelope loop wrap
+    DIM pTestEnv AS __MODPlayerEnvelope
+    pTestEnv = pEnv.mdlPanEnv(1)
+    DIM lpEndTick AS LONG: lpEndTick = pTestEnv.points(pTestEnv.loopEnd).tick
+    DIM lpStartTick AS LONG: lpStartTick = pTestEnv.points(pTestEnv.loopStart).tick
+    TEST_CHECK __MODPlayer_AdvanceEnvelope(pTestEnv, lpEndTick - 1, _FALSE) = lpStartTick, "PE#1 wraps loopEnd to loopStart"
+
+    ' Key-off fadeout test on sample 19 (slot 18, fadeout 3224)
+    MODPlayer_Play pEnv
+    pEnv.channel(0).instrument = 18
+    pEnv.channel(0).period = 1712
+    pEnv.channel(0).volume = 64
+    __MODPlayer_ResetMDLEnvelopes pEnv, 0, 18
+    pEnv.channel(0).mdlEnvReleased = _TRUE
+    pEnv.channel(0).mdlFadeActive = _TRUE
+    __MODPlayer_ApplyMDLEnvelopes pEnv, 0, _TRUE
+    TEST_CHECK pEnv.channel(0).mdlFadeout = 65536 - 3224, "Fadeout decreases by 3224 per tick"
+    TEST_CHECK pEnv.channel(0).mdlAutoVibPos = 25, "Auto-vibrato advances phase by speed 25"
+    MODPlayer_Finalize pEnv
+
+    ' Socket01.mdl: FE#0 pitch envelope loaded and linked to sample 22 (slot 21)
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Socket01.mdl"), "Load Socket01.mdl"
+    TEST_CHECK pEnv.mdlFrqEnv(0).valid AND pEnv.mdlFrqEnv(0).pointCount = 2, "Socket01 FE#0 has 2 points"
+    TEST_CHECK pEnv.mdlFrqEnv(0).loopEnabled AND pEnv.mdlFrqEnv(0).loopStart = 0 AND pEnv.mdlFrqEnv(0).loopEnd = 1, "Socket01 FE#0 loop 0..1 enabled"
+    TEST_CHECK pEnv.instrument(21).mdlFrqEnv = 0, "Socket01 sample 22 links FE#0"
+    MODPlayer_Finalize pEnv
+
+    ' Church On The Coast.mdl: 903 envelope switching command parsed
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Church On The Coast.mdl"), "Load Church On The Coast.mdl"
+    DIM found9xx AS _BYTE: found9xx = _FALSE
+    FOR ePat = 0 TO pEnv.song.patterns - 1
+        FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
+            FOR eCh = 0 TO pEnv.song.channels - 1
+                IF pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_MDL_SET_ENVELOPE AND pEnv.pattern(ePat).note(eRow, eCh).operand = 3 THEN
+                    found9xx = _TRUE
+                    EXIT FOR
+                END IF
+            NEXT eCh
+            IF found9xx THEN EXIT FOR
+        NEXT eRow
+        IF found9xx THEN EXIT FOR
+    NEXT ePat
+    TEST_CHECK found9xx, "Church On The Coast 903 parsed as FX_MDL_SET_ENVELOPE 3"
+    MODPlayer_Finalize pEnv
+
+    ' Calliope.mdl: E80 sample status command parsed
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Calliope.mdl"), "Load Calliope.mdl"
+    DIM foundE8x AS _BYTE: foundE8x = _FALSE
+    FOR ePat = 0 TO pEnv.song.patterns - 1
+        FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
+            FOR eCh = 0 TO pEnv.song.channels - 1
+                IF (pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand = 0) OR (pEnv.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand2 = 0) THEN
+                    foundE8x = _TRUE
+                    EXIT FOR
+                END IF
+            NEXT eCh
+            IF foundE8x THEN EXIT FOR
+        NEXT eRow
+        IF foundE8x THEN EXIT FOR
+    NEXT ePat
+    TEST_CHECK foundE8x, "Calliope E80 parsed as FX_MDL_SAMPLE_STATUS 0"
+    MODPlayer_Finalize pEnv
+
+    ' Wrong - The Mighty Mix.mdl: EF1 -BF parsed as HIGH_OFFSET 1 + SAMPLE_OFFSET &HBF
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Wrong - The Mighty Mix.mdl"), "Load Wrong - The Mighty Mix.mdl"
+    DIM foundEF1 AS _BYTE: foundEF1 = _FALSE
+    FOR ePat = 0 TO pEnv.song.patterns - 1
+        FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
+            FOR eCh = 0 TO pEnv.song.channels - 1
+                IF pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand = 1 AND pEnv.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand2 = &HBF THEN
+                    foundEF1 = _TRUE
+                    EXIT FOR
+                END IF
+            NEXT eCh
+            IF foundEF1 THEN EXIT FOR
+        NEXT eRow
+        IF foundEF1 THEN EXIT FOR
+    NEXT ePat
+    TEST_CHECK foundEF1, "Wrong EF1 -BF decoded as HIGH_OFFSET 1 + SAMPLE_OFFSET &HBF"
+    MODPlayer_Finalize pEnv
+
+    ' TranslateEffect checks for 9xx and E8x
+    __MDLLoader_TranslateEffect &H09, _FALSE, &H42, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_MDL_SET_ENVELOPE AND fxOp = &H42, "942 -> FX_MDL_SET_ENVELOPE &H42"
+    __MDLLoader_TranslateEffect &H0E, _TRUE, &H83, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND fxOp = 3, "fx2 E83 -> FX_MDL_SAMPLE_STATUS 3"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MDLLoader: Reject incompatible formats and invalid headers"

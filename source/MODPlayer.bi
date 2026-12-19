@@ -108,6 +108,26 @@ CONST __MODPLAYER_FX_PANBRELLO~%% = 35~%%
 CONST __MODPLAYER_FX_MIDI_MACRO~%% = 36~%%
 CONST __MODPLAYER_FX_STEREO_CONTROL~%% = 37~%% ' Legacy S3M SAx channel panning
 CONST __MODPLAYER_FX_ARPEGGIO_MEMORY~%% = 38~%% ' Explicit S3M J00, distinct from an empty cell
+CONST __MODPLAYER_FX_MDL_SET_ENVELOPE~%% = 39~%% ' Digitrakker 9xx envelope switching
+CONST __MODPLAYER_FX_MDL_SAMPLE_STATUS~%% = 40~%% ' Digitrakker E8x sample loop mode override
+CONST __MODPLAYER_MAX_ENV_POINTS~%% = 15~%% ' Maximum envelope nodes per Digitrakker envelope
+CONST __MODPLAYER_MAX_ENVELOPES~%% = 64~%% ' Maximum envelopes per type (VE/PE/FE)
+
+TYPE __MODPlayerEnvelopePoint
+    tick AS _UNSIGNED INTEGER
+    value AS _UNSIGNED _BYTE ' 0 - 63
+END TYPE
+
+TYPE __MODPlayerEnvelope
+    valid AS _BYTE
+    pointCount AS _UNSIGNED _BYTE
+    points(0 TO __MODPLAYER_MAX_ENV_POINTS - 1) AS __MODPlayerEnvelopePoint
+    sustainEnabled AS _BYTE
+    sustainPoint AS _UNSIGNED _BYTE
+    loopEnabled AS _BYTE
+    loopStart AS _UNSIGNED _BYTE
+    loopEnd AS _UNSIGNED _BYTE
+END TYPE
 
 TYPE __MODPlayerNote
     note AS _UNSIGNED _BYTE ' contains info on 1 note
@@ -155,6 +175,14 @@ TYPE __MODPlayerInstrument
     channels AS _UNSIGNED _BYTE ' number of channels per frame (SoftSynth will flatten sounds to mono)
     adlib(0 TO 11) AS _UNSIGNED _BYTE ' 12 AdLib instrument parameter bytes (D00..D0B)
     am AS __MODPlayerAMInfo ' StarTrekker AM synthesizer parameters
+    mdlVolEnv AS _BYTE ' Digitrakker volume envelope index (0-63), or -1 if none
+    mdlPanEnv AS _BYTE ' Digitrakker panning envelope index (0-63), or -1 if none
+    mdlFrqEnv AS _BYTE ' Digitrakker frequency envelope index (0-63), or -1 if none
+    mdlFadeout AS _UNSIGNED INTEGER ' Digitrakker fadeout speed (0-65535)
+    mdlVibSpeed AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato speed (0-255)
+    mdlVibDepth AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato depth (0-255)
+    mdlVibSweep AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato sweep (0-255)
+    mdlVibForm AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato waveform (0=sine, 1=ramp, 2=square)
 END TYPE
 
 TYPE __MODPlayerChannel
@@ -228,6 +256,21 @@ TYPE __MODPlayerChannel
     amVibratoPos AS LONG ' AM vibrato phase position
     amPitchDelta AS LONG ' cumulative pitch fall offset
     amBasePeriod AS LONG ' base note period including octave transpose
+    sampleOffsetHigh AS _UNSIGNED _BYTE ' Digitrakker EFx high offset nibble (0-15)
+    playModeOverride AS _BYTE ' Digitrakker E8x loop mode override (-1 = instrument default)
+    mdlVolEnv AS _BYTE ' Active Digitrakker volume envelope index (0-63), or -1 if none
+    mdlPanEnv AS _BYTE ' Active Digitrakker panning envelope index (0-63), or -1 if none
+    mdlFrqEnv AS _BYTE ' Active Digitrakker frequency envelope index (0-63), or -1 if none
+    mdlVolEnvPos AS LONG ' Volume envelope tick position
+    mdlPanEnvPos AS LONG ' Panning envelope tick position
+    mdlFrqEnvPos AS LONG ' Frequency envelope tick position
+    mdlEnvFreshNote AS _BYTE ' True on tick 0 of a freshly triggered note (skip envelope advance)
+    mdlEnvReleased AS _BYTE ' True after key-off releases envelope sustain
+    mdlFadeActive AS _BYTE ' True while key-off fadeout is running
+    mdlFadeout AS LONG ' Current fadeout level (0-65536)
+    mdlVolGain AS SINGLE ' Cached volume envelope * fadeout multiplier (0.0 - 1.0)
+    mdlAutoVibPos AS _UNSIGNED _BYTE ' Auto-vibrato phase (0-255)
+    mdlAutoVibSweep AS LONG ' Auto-vibrato sweep ramp counter
 END TYPE
 
 TYPE __MODPlayerSong
@@ -286,6 +329,10 @@ TYPE MODPlayer
     _DYNAMIC pattern(0 TO 0) AS __MODPlayerPattern
     _DYNAMIC instrument(0 TO 0) AS __MODPlayerInstrument
     _DYNAMIC channel(0 TO 0) AS __MODPlayerChannel
+    _DYNAMIC mdlVolEnv(0 TO 0) AS __MODPlayerEnvelope
+    _DYNAMIC mdlPanEnv(0 TO 0) AS __MODPlayerEnvelope
+    _DYNAMIC mdlFrqEnv(0 TO 0) AS __MODPlayerEnvelope
+    mdlHasEnvelopes AS _BYTE
     initialized AS _BYTE
 END TYPE
 

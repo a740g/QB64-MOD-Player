@@ -17,6 +17,56 @@ CONST __MDLLOADER_MAX_SAMPLES = 255
 CONST __MDLLOADER_MAX_INSTRUMENTS = 255
 CONST __MDLLOADER_MAX_TRACKS = 4096
 
+''' @brief Reads a Digitrakker VE/PE/FE envelope chunk into an envelope array.
+SUB __MDLLoader_ReadEnvelopeChunk (memFile AS StringFile, chunkLen AS _UNSIGNED LONG, nextChunk AS _UNSIGNED LONG, envs() AS __MODPlayerEnvelope, hasAny AS _BYTE)
+    IF chunkLen < 1 THEN EXIT SUB
+    DIM envCount AS _UNSIGNED _BYTE: envCount = StringFile_ReadByte(memFile)
+    DIM ptTicks(0 TO __MODPLAYER_MAX_ENV_POINTS - 1) AS _UNSIGNED INTEGER
+    DIM ptVals(0 TO __MODPLAYER_MAX_ENV_POINTS - 1) AS _UNSIGNED _BYTE
+    DIM eIdx AS LONG, k AS LONG
+    FOR eIdx = 1 TO envCount
+        IF StringFile_GetPosition(memFile) + 33 > nextChunk THEN EXIT FOR
+        DIM eNum AS _UNSIGNED _BYTE: eNum = StringFile_ReadByte(memFile)
+        DIM ptCount AS LONG: ptCount = 0
+        DIM lastTick AS LONG: lastTick = -1
+        DIM ended AS _BYTE: ended = _FALSE
+        FOR k = 0 TO __MODPLAYER_MAX_ENV_POINTS - 1
+            DIM dx AS _UNSIGNED _BYTE: dx = StringFile_ReadByte(memFile)
+            DIM py AS _UNSIGNED _BYTE: py = StringFile_ReadByte(memFile)
+            IF NOT ended THEN
+                IF dx = 0 THEN
+                    ended = _TRUE
+                ELSE
+                    lastTick = lastTick + CLNG(dx)
+                    IF lastTick < 0 THEN lastTick = 0
+                    IF lastTick > 65535 THEN lastTick = 65535
+                    ptTicks(ptCount) = lastTick
+                    ptVals(ptCount) = _MIN(py, 63)
+                    ptCount = ptCount + 1
+                END IF
+            END IF
+        NEXT k
+        DIM susByte AS _UNSIGNED _BYTE: susByte = StringFile_ReadByte(memFile)
+        DIM lpByte AS _UNSIGNED _BYTE: lpByte = StringFile_ReadByte(memFile)
+
+        IF eNum < __MODPLAYER_MAX_ENVELOPES _ANDALSO ptCount > 0 THEN
+            envs(eNum).valid = _TRUE
+            envs(eNum).pointCount = ptCount
+            DIM maxPt AS LONG: maxPt = ptCount - 1
+            FOR k = 0 TO maxPt
+                envs(eNum).points(k).tick = ptTicks(k)
+                envs(eNum).points(k).value = ptVals(k)
+            NEXT k
+            envs(eNum).sustainEnabled = ((susByte AND &H10) <> 0)
+            envs(eNum).sustainPoint = _MIN(susByte AND &H0F, maxPt)
+            envs(eNum).loopEnabled = ((susByte AND &H20) <> 0)
+            envs(eNum).loopStart = _MIN(lpByte AND &H0F, maxPt)
+            envs(eNum).loopEnd = _MIN(_SHR(lpByte, 4) AND &H0F, maxPt)
+            hasAny = _TRUE
+        END IF
+    NEXT eIdx
+END SUB
+
 ''' @brief Translates Digitrakker effect commands to MODPlayer internal effect representation.
 ''' @param cmd Command code (low nibble 0-15 for effect 1, or high nibble 1-15 for effect 2 [G-L and common commands]).
 ''' @param isEffect2 _TRUE if translating effect 2 (commands G-L in slots 1-6, common commands in 7-15), _FALSE for effect 1.
@@ -141,7 +191,11 @@ SUB __MDLLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, isEffect2 AS _BYTE, par
             outEffect = __MODPLAYER_FX_PANNING_8
             outOperand = _CLAMP(CLNG(param) * 2, 0, 255)
 
-        CASE &H09 ' 9xx - Set Envelope (Ignored in basic replayer)
+        CASE &H09 ' 9xx - Set Envelope (00-3F vol, 40-7F pan, 80-BF freq)
+            IF param <= &HBF THEN
+                outEffect = __MODPLAYER_FX_MDL_SET_ENVELOPE
+                outOperand = param
+            END IF
 
         CASE &H0B ' Bxx - Position Jump
             outEffect = __MODPLAYER_FX_POSITION_JUMP
@@ -177,6 +231,11 @@ SUB __MDLLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, isEffect2 AS _BYTE, par
                 CASE &H07 ' Tremolo Waveform
                     outEffect = __MODPLAYER_FX_EXT
                     outOperand = &H70 OR eVal
+                CASE &H08 ' E8x - Set Sample Status (0=no loop, 1=forward loop, 3=bidi loop)
+                    IF eVal = 0 _ORELSE eVal = 1 _ORELSE eVal = 3 THEN
+                        outEffect = __MODPLAYER_FX_MDL_SAMPLE_STATUS
+                        outOperand = eVal
+                    END IF
                 CASE &H09 ' Retrig Note
                     outEffect = __MODPLAYER_FX_EXT
                     outOperand = &H90 OR eVal
@@ -423,6 +482,29 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     REDIM insMapVolUsed(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _BYTE
     REDIM insMapPan(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _UNSIGNED _BYTE
     REDIM insMapPanUsed(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _BYTE
+
+    ' Per-sample MDL envelope / fadeout / auto-vibrato metadata
+    REDIM smpVolEnv(0 TO __MDLLOADER_MAX_SAMPLES) AS _BYTE
+    REDIM smpPanEnv(0 TO __MDLLOADER_MAX_SAMPLES) AS _BYTE
+    REDIM smpFrqEnv(0 TO __MDLLOADER_MAX_SAMPLES) AS _BYTE
+    REDIM smpFadeout(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED INTEGER
+    REDIM smpVibSpeed(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED _BYTE
+    REDIM smpVibDepth(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED _BYTE
+    REDIM smpVibSweep(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED _BYTE
+    REDIM smpVibForm(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED _BYTE
+    REDIM smpHasMeta(0 TO __MDLLOADER_MAX_SAMPLES) AS _BYTE
+    DIM initSmp AS LONG
+    FOR initSmp = 0 TO __MDLLOADER_MAX_SAMPLES
+        smpVolEnv(initSmp) = -1
+        smpPanEnv(initSmp) = -1
+        smpFrqEnv(initSmp) = -1
+    NEXT initSmp
+
+    ' Envelopes (VE / PE / FE)
+    REDIM tmpVolEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+    REDIM tmpPanEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+    REDIM tmpFrqEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+    DIM hasAnyEnv AS _BYTE: hasAnyEnv = _FALSE
 
     ' Sample storage
     DIM totalSamples AS _UNSIGNED _BYTE
@@ -695,8 +777,13 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                                 DIM iVolFlags AS _UNSIGNED _BYTE: iVolFlags = StringFile_ReadByte(memFile)
                                 DIM iPan AS _UNSIGNED _BYTE: iPan = StringFile_ReadByte(memFile)
                                 DIM iPanFlags AS _UNSIGNED _BYTE: iPanFlags = StringFile_ReadByte(memFile)
-                                ' Skip 8 remaining bytes (fadeout, vibrato, reserved, frequency envelope flags)
-                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 8
+                                DIM iFadeout AS _UNSIGNED INTEGER: iFadeout = StringFile_ReadInteger(memFile)
+                                DIM iVibSpeed AS _UNSIGNED _BYTE: iVibSpeed = StringFile_ReadByte(memFile)
+                                DIM iVibDepth AS _UNSIGNED _BYTE: iVibDepth = StringFile_ReadByte(memFile)
+                                DIM iVibSweep AS _UNSIGNED _BYTE: iVibSweep = StringFile_ReadByte(memFile)
+                                DIM iVibForm AS _UNSIGNED _BYTE: iVibForm = StringFile_ReadByte(memFile)
+                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' reserved byte
+                                DIM iFrqFlags AS _UNSIGNED _BYTE: iFrqFlags = StringFile_ReadByte(memFile)
 
                                 IF smpM < 16 THEN
                                     insMapSmp(iNum, smpM) = sID
@@ -706,12 +793,33 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                                     insMapPan(iNum, smpM) = _CLAMP(CLNG(iPan AND &H7F) * 2, 0, 255)
                                     insMapPanUsed(iNum, smpM) = ((iPanFlags AND &H40) <> 0)
                                 END IF
+
+                                IF sID > 0 _ANDALSO sID <= __MDLLOADER_MAX_SAMPLES _ANDALSO NOT smpHasMeta(sID) THEN
+                                    IF (iVolFlags AND &H80) <> 0 THEN smpVolEnv(sID) = iVolFlags AND &H3F ELSE smpVolEnv(sID) = -1
+                                    IF (iPanFlags AND &H80) <> 0 THEN smpPanEnv(sID) = iPanFlags AND &H3F ELSE smpPanEnv(sID) = -1
+                                    IF (iFrqFlags AND &H80) <> 0 THEN smpFrqEnv(sID) = iFrqFlags AND &H3F ELSE smpFrqEnv(sID) = -1
+                                    smpFadeout(sID) = iFadeout
+                                    smpVibSpeed(sID) = iVibSpeed
+                                    smpVibDepth(sID) = iVibDepth
+                                    smpVibSweep(sID) = iVibSweep
+                                    smpVibForm(sID) = iVibForm
+                                    smpHasMeta(sID) = _TRUE
+                                END IF
                             NEXT smpM
                         ELSE
                             StringFile_Seek memFile, StringFile_GetPosition(memFile) + CLNG(numSmps) * 14
                         END IF
                     NEXT insIdx
                 END IF
+
+            CASE "VE" ' Volume Envelopes
+                __MDLLoader_ReadEnvelopeChunk memFile, chunkLen, nextChunk, tmpVolEnv(), hasAnyEnv
+
+            CASE "PE" ' Panning Envelopes
+                __MDLLoader_ReadEnvelopeChunk memFile, chunkLen, nextChunk, tmpPanEnv(), hasAnyEnv
+
+            CASE "FE" ' Frequency Envelopes
+                __MDLLoader_ReadEnvelopeChunk memFile, chunkLen, nextChunk, tmpFrqEnv(), hasAnyEnv
 
             CASE "IS" ' Sample Infoblocks
                 IF chunkLen >= 1 THEN
@@ -863,8 +971,28 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         player.channel(cIdx).volume = 64
         player.channel(cIdx).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(cIdx).subtype = __MODPLAYER_INSTRUMENT_PCM
+        player.channel(cIdx).playModeOverride = -1
+        player.channel(cIdx).mdlVolEnv = -1
+        player.channel(cIdx).mdlPanEnv = -1
+        player.channel(cIdx).mdlFrqEnv = -1
+        player.channel(cIdx).mdlFadeout = 65536
+        player.channel(cIdx).mdlVolGain = 1.0!
         __MODPlayer_SetChannelPanning player, cIdx, channelPan(cIdx)
     NEXT cIdx
+
+    ' Copy parsed VE/PE/FE envelopes
+    IF hasAnyEnv THEN
+        REDIM player.mdlVolEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+        REDIM player.mdlPanEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+        REDIM player.mdlFrqEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+        DIM copyE AS LONG
+        FOR copyE = 0 TO __MODPLAYER_MAX_ENVELOPES - 1
+            player.mdlVolEnv(copyE) = tmpVolEnv(copyE)
+            player.mdlPanEnv(copyE) = tmpPanEnv(copyE)
+            player.mdlFrqEnv(copyE) = tmpFrqEnv(copyE)
+        NEXT copyE
+        player.mdlHasEnvelopes = _TRUE
+    END IF
 
     ' Setup orders
     REDIM player.order(0 TO player.song.orders - 1) AS _UNSIGNED INTEGER
@@ -930,6 +1058,15 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         ELSE
             player.instrument(insSetup).volume = 64
         END IF
+
+        player.instrument(insSetup).mdlVolEnv = smpVolEnv(smpNum)
+        player.instrument(insSetup).mdlPanEnv = smpPanEnv(smpNum)
+        player.instrument(insSetup).mdlFrqEnv = smpFrqEnv(smpNum)
+        player.instrument(insSetup).mdlFadeout = smpFadeout(smpNum)
+        player.instrument(insSetup).mdlVibSpeed = smpVibSpeed(smpNum)
+        player.instrument(insSetup).mdlVibDepth = smpVibDepth(smpNum)
+        player.instrument(insSetup).mdlVibSweep = smpVibSweep(smpNum)
+        player.instrument(insSetup).mdlVibForm = smpVibForm(smpNum)
 
         IF LEN(samplePcm(smpNum)) > 0 THEN
             SoftSynth_LoadSound player.synth, insSetup, samplePcm(smpNum), bps, 1
@@ -1036,12 +1173,12 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                             DIM eff2 AS _UNSIGNED _BYTE, op2 AS _UNSIGNED _BYTE, v2 AS _UNSIGNED _BYTE
 
                             IF f1Cmd = &H0E _ANDALSO _SHR(f1Op, 4) = &H0F _ANDALSO f2Cmd = 0 THEN
-                                ' EFx -yz double command: low offset byte is in f2Op
-                                eff1 = __MODPLAYER_FX_SAMPLE_OFFSET
-                                op1 = f2Op
+                                ' EFx -yz double command: high nibble in slot 0 runs before low byte in slot 1
+                                eff1 = __MODPLAYER_FX_HIGH_OFFSET
+                                op1 = f1Op AND &H0F
                                 v1 = __MODPLAYER_NOTE_NO_VOLUME
-                                eff2 = 0
-                                op2 = 0
+                                eff2 = __MODPLAYER_FX_SAMPLE_OFFSET
+                                op2 = f2Op
                                 v2 = __MODPLAYER_NOTE_NO_VOLUME
                             ELSE
                                 __MDLLoader_TranslateEffect f1Cmd, _FALSE, f1Op, eff1, op1, v1
