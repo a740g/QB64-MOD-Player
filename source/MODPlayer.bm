@@ -2119,7 +2119,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
             player.channel(nChannel).panbrelloActive = _FALSE
             __MODPlayer_SetChannelPanning player, nChannel, player.channel(nChannel).panbrelloBasePanning
         END IF
-        IF (__MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_MDL) _ANDALSO player.channel(nChannel).tremorMuted _ANDALSO rowEffect1 <> __MODPLAYER_FX_TREMOR _ANDALSO rowEffect2 <> __MODPLAYER_FX_TREMOR THEN
+        IF (__MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_MDL _ORELSE player.song.format = MODPLAYER_FORMAT_AMF) _ANDALSO player.channel(nChannel).tremorMuted _ANDALSO rowEffect1 <> __MODPLAYER_FX_TREMOR _ANDALSO rowEffect2 <> __MODPLAYER_FX_TREMOR THEN
             player.channel(nChannel).tremorMuted = _FALSE
             __MODPlayer_ApplyChannelVolume player, nChannel
         END IF
@@ -2519,7 +2519,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 END IF
 
             CASE __MODPLAYER_FX_VOLUME_FINE_SLIDE
-                IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_MDL THEN
+                IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_MDL _ORELSE player.song.format = MODPLAYER_FORMAT_AMF THEN
                     IF nOperand THEN player.channel(nChannel).lastVolumeSlide = nOperand ELSE nOperand = player.channel(nChannel).lastVolumeSlide
                     nOpX = _SHR(nOperand, 4)
                     nOpY = nOperand AND &HF

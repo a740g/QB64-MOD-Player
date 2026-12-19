@@ -30,23 +30,25 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
             noteCell.effect = __MODPLAYER_FX_SPEED
             noteCell.operand = param
 
-        CASE &H02 ' Volume slide
-            noteCell.effect = __MODPLAYER_FX_VOLUME_SLIDE
+        CASE &H02 ' Volume slide (S3M memory on 0)
+            noteCell.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(param AND &H0F, 4)
+                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+            ELSEIF signedParam < 0 THEN
+                noteCell.operand = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = (-signedParam) AND &H0F
+                noteCell.operand = 0
             END IF
 
         CASE &H03 ' Set Volume
             noteCell.volume = _MIN(param, 64)
 
-        CASE &H04 ' Portamento Up / Down
+        CASE &H04 ' Portamento Up / Down (S3M memory on 0x00 down and 0x80 up)
             IF signedParam >= 0 THEN
-                noteCell.effect = __MODPLAYER_FX_PORTAMENTO_DOWN
-                noteCell.operand = param
+                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
+                noteCell.operand = _MIN(signedParam, &H7F)
             ELSE
-                noteCell.effect = __MODPLAYER_FX_PORTAMENTO_UP
+                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
                 noteCell.operand = (-signedParam) AND &H7F
             END IF
 
@@ -66,20 +68,24 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
             noteCell.effect = __MODPLAYER_FX_VIBRATO
             noteCell.operand = param
 
-        CASE &H0A ' Tone Portamento + Volume Slide
-            noteCell.effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE
+        CASE &H0A ' Tone Portamento + Volume Slide (S3M memory on 0)
+            noteCell.effect = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(param AND &H0F, 4)
+                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+            ELSEIF signedParam < 0 THEN
+                noteCell.operand = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = (-signedParam) AND &H0F
+                noteCell.operand = 0
             END IF
 
-        CASE &H0B ' Vibrato + Volume Slide
-            noteCell.effect = __MODPLAYER_FX_VIBRATO_VOLUME_SLIDE
+        CASE &H0B ' Vibrato + Volume Slide (S3M memory on 0)
+            noteCell.effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(param AND &H0F, 4)
+                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+            ELSEIF signedParam < 0 THEN
+                noteCell.operand = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = (-signedParam) AND &H0F
+                noteCell.operand = 0
             END IF
 
         CASE &H0C ' Pattern Break
@@ -99,14 +105,15 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
             noteCell.operand = param
 
         CASE &H11 ' Fine Volume Slide
-            noteCell.effect = __MODPLAYER_FX_EXT
             IF signedParam > 0 THEN
-                noteCell.operand = &HA0 OR (param AND &H0F)
-            ELSE
-                noteCell.operand = &HB0 OR ((-signedParam) AND &H0F)
+                noteCell.effect = __MODPLAYER_FX_EXT
+                noteCell.operand = &HA0 OR _MIN(signedParam, 15)
+            ELSEIF signedParam < 0 THEN
+                noteCell.effect = __MODPLAYER_FX_EXT
+                noteCell.operand = &HB0 OR _MIN(-signedParam, 15)
             END IF
 
-        CASE &H12 ' Fine Portamento
+        CASE &H12 ' Fine Portamento (4 Amiga period units per step)
             noteCell.effect = __MODPLAYER_FX_EXT
             IF signedParam < 0 THEN
                 noteCell.operand = &H10 OR ((-signedParam) AND &H0F)
@@ -123,22 +130,24 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
             noteCell.operand = &HC0 OR (param AND &H0F)
 
         CASE &H15 ' Set Tempo (BPM)
-            noteCell.effect = __MODPLAYER_FX_TEMPO
-            IF param < 32 THEN noteCell.operand = 32 ELSE noteCell.operand = param
-
-        CASE &H16 ' Extra Fine Portamento
-            IF signedParam < 0 THEN
-                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
-                noteCell.operand = &HE0 OR ((-signedParam) AND &H0F)
-            ELSE
-                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
-                noteCell.operand = &HE0 OR (param AND &H0F)
+            IF param >= 32 THEN
+                noteCell.effect = __MODPLAYER_FX_TEMPO
+                noteCell.operand = param
             END IF
 
-        CASE &H17 ' Panning
+        CASE &H16 ' Extra Fine Portamento (matches OpenMPT: same 4x period scale as 0x92, ignored if |param| > 15)
+            IF signedParam < 0 _ANDALSO (-signedParam) <= 15 THEN
+                noteCell.effect = __MODPLAYER_FX_EXT
+                noteCell.operand = &H10 OR (-signedParam)
+            ELSEIF signedParam > 0 _ANDALSO signedParam <= 15 THEN
+                noteCell.effect = __MODPLAYER_FX_EXT
+                noteCell.operand = &H20 OR signedParam
+            END IF
+
+        CASE &H17 ' Panning (100 = surround)
             IF param = 100 THEN
-                noteCell.effect = __MODPLAYER_FX_PANNING_8
-                noteCell.operand = 128
+                noteCell.effect = __MODPLAYER_FX_SOUND_CONTROL
+                noteCell.operand = 1
             ELSE
                 noteCell.effect = __MODPLAYER_FX_PANNING_8
                 noteCell.operand = _CLAMP((signedParam + 64) * 2, 0, 255)
@@ -195,7 +204,7 @@ FUNCTION __AMFLoader_LoadDSMI%% (player AS MODPlayer, memFile AS StringFile, buf
         FOR ch = 0 TO panLen - 1
             DIM rawPanByte AS _UNSIGNED _BYTE: rawPanByte = StringFile_ReadByte(memFile)
             IF rawPanByte = 100 THEN
-                chnPanning(ch) = 128
+                chnPanning(ch) = 1000 ' Surround sentinel
             ELSE
                 DIM signedPan AS INTEGER
                 IF rawPanByte >= 128 THEN signedPan = CINT(rawPanByte) - 256 ELSE signedPan = rawPanByte
@@ -420,7 +429,9 @@ FUNCTION __AMFLoader_LoadDSMI%% (player AS MODPlayer, memFile AS StringFile, buf
                                     player.pattern(ord).note(evRow, ch).effect = __MODPLAYER_FX_EXT
                                     player.pattern(ord).note(evRow, ch).operand = &HC0
                                 ELSE
-                                    player.pattern(ord).note(evRow, ch).note = evCmd
+                                    IF evCmd >= 12 _ANDALSO (CLNG(evCmd) - 12) < __MODPLAYER_NOTE_NONE THEN
+                                        player.pattern(ord).note(evRow, ch).note = evCmd - 12
+                                    END IF
                                     IF evVal <> 255 THEN
                                         player.pattern(ord).note(evRow, ch).volume = _MIN(evVal, 64)
                                     END IF
@@ -439,18 +450,30 @@ FUNCTION __AMFLoader_LoadDSMI%% (player AS MODPlayer, memFile AS StringFile, buf
 
     ' Channel configuration
     player.song.channels = numChannels
+    player.song.isStereo = _TRUE
     REDIM player.channel(0 TO numChannels - 1) AS __MODPLAYERCHANNEL
     SoftSynth_SetTotalVoices player.synth, numChannels
     FOR ch = 0 TO numChannels - 1
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
         player.channel(ch).volume = 64
         player.channel(ch).channelVolume = 64
-        IF chnPanning(ch) >= 0 THEN
-            player.channel(ch).panning = chnPanning(ch)
+        IF chnPanning(ch) = 1000 THEN
+            player.channel(ch).panning = 128
+            player.channel(ch).defaultPanning = 128
+            SoftSynth_SetVoiceBalance player.synth, ch, SOFTSYNTH_VOICE_PAN_CENTER
+            SoftSynth_SetVoiceSurround player.synth, ch, _TRUE
+        ELSEIF chnPanning(ch) >= 0 THEN
+            player.channel(ch).defaultPanning = chnPanning(ch)
+            __MODPlayer_SetChannelPanning player, ch, chnPanning(ch)
         ELSE
-            IF (ch AND 1) = 0 THEN player.channel(ch).panning = 64 ELSE player.channel(ch).panning = 192
+            IF (ch AND 1) = 0 THEN
+                player.channel(ch).defaultPanning = 64
+                __MODPlayer_SetChannelPanning player, ch, 64
+            ELSE
+                player.channel(ch).defaultPanning = 192
+                __MODPlayer_SetChannelPanning player, ch, 192
+            END IF
         END IF
-        player.channel(ch).defaultPanning = player.channel(ch).panning
     NEXT ch
 
     player.song.caption = songTitle
@@ -589,14 +612,20 @@ FUNCTION __AMFLoader_LoadAsylum%% (player AS MODPlayer, memFile AS StringFile)
     NEXT s
 
     ' Channel setup (8 channels, Amiga LRRL panning)
+    player.song.isStereo = _TRUE
     REDIM player.channel(0 TO 7) AS __MODPLAYERCHANNEL
     SoftSynth_SetTotalVoices player.synth, 8
     FOR ch = 0 TO 7
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
         player.channel(ch).volume = 64
         player.channel(ch).channelVolume = 64
-        IF (ch AND 1) = 0 THEN player.channel(ch).panning = 64 ELSE player.channel(ch).panning = 192
-        player.channel(ch).defaultPanning = player.channel(ch).panning
+        IF (ch AND 1) = 0 THEN
+            player.channel(ch).defaultPanning = 64
+            __MODPlayer_SetChannelPanning player, ch, 64
+        ELSE
+            player.channel(ch).defaultPanning = 192
+            __MODPlayer_SetChannelPanning player, ch, 192
+        END IF
     NEXT ch
 
     player.song.caption = "Asylum Music"

@@ -2277,6 +2277,110 @@ SUB Test_AMFLoader
     TEST_CHECK_FALSE AMFLoader_LoadFromMemory(pFail, v20Buf), "Rejects invalid version 0x20"
     MODPlayer_Finalize pFail
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "AMFLoader: Note offset, effect mapping, surround, stereo panning, and S3M memory"
+    DIM ac AS __MODPlayerNote
+
+    ' 0x82 volume slide with S3M memory and clamping
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H82, 2
+    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &H20, "0x82 +2 -> vol fine slide up 2"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H82, &HFE
+    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &H02, "0x82 -2 -> vol fine slide down 2"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H82, 0
+    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = 0, "0x82 0 -> vol fine slide memory"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H82, 20
+    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &HF0, "0x82 +20 clamped to +15"
+
+    ' 0x84 portamento up/down with 0x00 and 0x80 memory
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H84, 4
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand = 4, "0x84 +4 -> porta down 4"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H84, 0
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand = 0, "0x84 0 -> porta down memory"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H84, &HFC
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand = 4, "0x84 -4 -> porta up 4"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H84, &H80
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand = 0, "0x84 0x80 -> porta up memory"
+
+    ' 0x8A / 0x8B combined slides with S3M memory
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H8A, &HFE
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE AND ac.operand = &H02, "0x8A -2 -> porta+vol fine slide"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H8B, 2
+    TEST_CHECK ac.effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE AND ac.operand = &H20, "0x8B +2 -> vib+vol fine slide"
+
+    ' 0x91 fine volume slide (0 ignored)
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H91, 8
+    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &HA8, "0x91 +8 -> EA8"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H91, &HFA
+    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &HB6, "0x91 -6 -> EB6"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H91, 0
+    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x91 0 ignored"
+
+    ' 0x92 fine porta and 0x96 extra fine porta (both 4x period scale; |param| > 15 ignored for 0x96)
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H92, &HFE
+    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H12, "0x92 -2 -> E12"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H96, 4
+    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H24, "0x96 +4 -> E24 (4x scale)"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H96, &HFC
+    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H14, "0x96 -4 -> E14 (4x scale)"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H96, &HF0
+    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x96 -16 ignored"
+
+    ' 0x95 tempo (< 32 ignored)
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H95, 137
+    TEST_CHECK ac.effect = __MODPLAYER_FX_TEMPO AND ac.operand = 137, "0x95 137 -> tempo 137"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H95, 16
+    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x95 16 ignored"
+
+    ' 0x97 panning (100 = surround)
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H97, 100
+    TEST_CHECK ac.effect = __MODPLAYER_FX_SOUND_CONTROL AND ac.operand = 1, "0x97 100 -> surround on"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H97, 0
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PANNING_8 AND ac.operand = 128, "0x97 0 -> center pan 128"
+    ac.effect = 0: ac.operand = 0
+    __AMFLoader_TranslateEffect ac, &H97, &HC1
+    TEST_CHECK ac.effect = __MODPLAYER_FX_PANNING_8 AND ac.operand = 2, "0x97 -63 -> left pan 2"
+
+    ' Real modules: note offset (-12), stereo panning applied to SoftSynth, and tremor release
+    DIM pAmf AS MODPlayer
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/Canon In D Remix.amf"), "Load Canon In D Remix.amf"
+    TEST_CHECK pAmf.pattern(0).note(0, 5).note = 50, "Canon p0 r0 ch5 note = 0x3E - 12 = 50"
+    TEST_CHECK pAmf.pattern(0).note(0, 5).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND pAmf.pattern(0).note(0, 5).operand = 1, "Canon ch5 0x84:FF -> porta up 1"
+    TEST_CHECK pAmf.pattern(0).note(0, 7).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND pAmf.pattern(0).note(0, 7).operand = 1, "Canon ch7 0x84:01 -> porta down 1"
+    TEST_CHECK pAmf.synth.voices(0).panPosition < -0.9! AND pAmf.synth.voices(1).panPosition > 0.9!, "Canon initial stereo panning applied to SoftSynth"
+    MODPlayer_Finalize pAmf
+
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/Logarithmic Digressions.amf"), "Load Logarithmic Digressions.amf"
+    TEST_CHECK pAmf.pattern(0).note(0, 0).note = 60, "LogDig p0 r0 ch0 note = 0x48 - 12 = 60"
+    TEST_CHECK pAmf.synth.voices(0).panPosition < -0.9! AND pAmf.synth.voices(1).panPosition > 0.9!, "LogDig initial stereo panning applied to SoftSynth"
+    ' Verify tremor mute releases on a non-tremor row for AMF
+    pAmf.channel(0).tremorMuted = _TRUE
+    pAmf.song.tickPattern = 0
+    pAmf.song.tickPatternRow = 1
+    __MODPlayer_UpdateRow pAmf
+    TEST_CHECK_FALSE pAmf.channel(0).tremorMuted, "AMF tremorMuted clears on next non-tremor row"
+    MODPlayer_Finalize pAmf
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for multi-instance isolation and concurrent state handling.
