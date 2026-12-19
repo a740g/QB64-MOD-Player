@@ -57,6 +57,7 @@ CONST __UI_GLYPH_RIGHT_ARROW = CHR$(16) ' Right pointer
 CONST __UI_GLYPH_LEFT_ARROW = CHR$(17) ' Left pointer
 CONST __UI_GLYPH_DOWN_ARROW = CHR$(25) ' Down arrow
 CONST __UI_GLYPH_HLINE = CHR$(196) ' Horizontal line
+CONST __UI_GLYPH_T_DOWN = CHR$(194) ' Single downward T-junction
 CONST __UI_GLYPH_PAUSE = CHR$(186) ' Double vertical bar
 CONST __UI_GLYPH_VLINE = CHR$(179) ' Single vertical line
 CONST __UI_GLYPH_SOLID = CHR$(219) ' Full block
@@ -1410,58 +1411,57 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     UI_RenderPlaylist = action
 END FUNCTION
 
-''' @brief Renders View 6: Song Metadata, Technical Specifications, and Lyrics / Comments.
-''' @param player The active MODPlayer instance.
-''' @param commentScroll In/Out: Scroll offset for song comment text lines.
-SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
-    IF NOT player.song.isPlaying THEN
-        EXIT SUB
-    END IF
+''' @brief Prints a muted label paired with a colored value for technical spec grids.
+''' @param x Left column.
+''' @param y Row.
+''' @param label Label text drawn in gray.
+''' @param value Value text drawn in valCol.
+''' @param valCol Foreground color for the value text.
+SUB __UI_PrintSpecKV (x AS LONG, y AS LONG, label AS STRING, value AS STRING, valCol AS _UNSIGNED LONG)
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (x, y), label
+    COLOR valCol, TUI_COLOR_BLACK
+    _PRINTSTRING (x + LEN(label), y), value
+END SUB
 
-    ' Top Panel: Technical Specifications (columns 3 to 142, rows 10 to 37)
-    TUI_Panel 3, 10, 140, 28, "Technical Specifications & Tracker Features", _TRUE
-
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (6, 12), "Song Name:     " + player.song.caption
-    _PRINTSTRING (6, 14), "Format Type:   " + UI_GetFormatName(player.song.format) + " (" + player.song.subtype + ")"
-    _PRINTSTRING (6, 16), "Channels:      " + _TOSTR$(player.song.channels)
-    _PRINTSTRING (6, 18), "Orders:        " + _TOSTR$(player.song.orders)
-    _PRINTSTRING (6, 20), "Patterns:      " + _TOSTR$(player.song.patterns)
-    _PRINTSTRING (6, 22), "Instruments:   " + _TOSTR$(player.song.instruments)
-
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-    _PRINTSTRING (50, 12), "Default BPM:   " + _TOSTR$(player.song.defaultBPM)
-    _PRINTSTRING (50, 14), "Default Speed: " + _TOSTR$(player.song.defaultSpeed)
-    _PRINTSTRING (50, 16), "Mixer Rate:    " + _TOSTR$(SoftSynth_GetSampleRate(player.synth)) + " Hz"
-    _PRINTSTRING (50, 18), "Mixer Voices:  " + _TOSTR$(SoftSynth_GetTotalVoices(player.synth))
-    _PRINTSTRING (50, 20), "Stereo Mode:   " + _IIF(player.song.isStereo, "Stereo Panning", "Mono")
-
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (95, 12), "Engine Flags & Hardware Features:"
-    _PRINTSTRING (97, 14), "Amiga Low-Pass Filter: " + _IIF(player.song.useAmigaLPF, "Yes", "No")
-    _PRINTSTRING (97, 16), "Amiga Hardware Slides: " + _IIF(player.song.useAmigaSlides, "Yes", "No")
-    _PRINTSTRING (97, 18), "Amiga Period Limits:   " + _IIF(player.song.useAmigaLimits, "Yes", "No")
-    _PRINTSTRING (97, 20), "ST2 Vibrato Mode:      " + _IIF(player.song.useST2Vibrato, "Yes", "No")
-    _PRINTSTRING (97, 22), "ST3 Volume Slides:     " + _IIF(player.song.useST300VolumeSlides, "Yes", "No")
-    _PRINTSTRING (97, 24), "AdLib FM Channels:     " + _IIF(player.song.hasFMChannels, "Yes", "No")
-
-    ' Bottom Panel: Song Message / Comments / Lyrics (columns 3 to 142, rows 39 to 86)
-    TUI_Panel 3, 39, 140, 48, "Song Message / Comments / Lyrics", _TRUE
-
-    DIM commentText AS STRING: commentText = player.song.comment
-    IF LEN(commentText) = 0 THEN
+''' @brief Prints a hardware/engine flag label with an aligned Yes/No indicator.
+''' @param x Left column.
+''' @param y Row.
+''' @param label Flag label drawn in gray.
+''' @param flag Boolean flag state.
+''' @param valOffset Column offset from x where "Yes"/"No " begins.
+SUB __UI_PrintSpecFlag (x AS LONG, y AS LONG, label AS STRING, flag AS _BYTE, valOffset AS LONG)
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (x, y), label
+    IF flag THEN
+        COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+        _PRINTSTRING (x + valOffset, y), "Yes"
+    ELSE
         COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-        _PRINTSTRING (6, 42), "No author comments or message embedded in this module."
+        _PRINTSTRING (x + valOffset, y), "No "
+    END IF
+END SUB
+
+''' @brief Splits song comment/message text into lines dynamically without a fixed row cap.
+''' @param commentText Raw song comment string (LF or CRLF separated).
+''' @param outLines Output 1-based dynamic array of line strings.
+''' @param outNumLines Output count of parsed lines (0 if commentText is empty).
+''' @param outMaxLineLen Output length of the longest parsed line.
+SUB UI_SplitCommentLines (commentText AS STRING, outLines() AS STRING, outNumLines AS LONG, outMaxLineLen AS LONG)
+    outNumLines = 0
+    outMaxLineLen = 0
+
+    DIM tL AS LONG: tL = LEN(commentText)
+    IF tL = 0 THEN
+        REDIM outLines(1 TO 1) AS STRING
         EXIT SUB
     END IF
 
-    ' Split comments into lines
-    REDIM cLines(1 TO 500) AS STRING
-    DIM numLines AS LONG
-    DIM pS AS LONG: pS = 1
-    DIM tL AS LONG: tL = LEN(commentText)
+    DIM cap AS LONG: cap = 128
+    REDIM outLines(1 TO cap) AS STRING
 
-    WHILE pS <= tL _ANDALSO numLines < 500
+    DIM pS AS LONG: pS = 1
+    WHILE pS <= tL
         DIM pE AS LONG: pE = INSTR(pS, commentText, _STR_LF)
         DIM lStr AS STRING
         IF pE > 0 THEN
@@ -1472,24 +1472,180 @@ SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
             pS = tL + 1
         END IF
         IF RIGHT$(lStr, 1) = _CHR_CR THEN lStr = LEFT$(lStr, LEN(lStr) - 1)
-        numLines = numLines + 1
-        cLines(numLines) = lStr
-    WEND
 
-    DIM visLines AS LONG: visLines = 44
-    commentScroll = _CLAMP(commentScroll, 1, _MAX(1, numLines - visLines + 1))
-
-    DIM li AS LONG
-    FOR li = 0 TO visLines - 1
-        DIM lineIdx AS LONG: lineIdx = commentScroll + li
-        IF lineIdx <= numLines THEN
-            COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-            _PRINTSTRING (6, 41 + li), cLines(lineIdx)
+        outNumLines = outNumLines + 1
+        IF outNumLines > cap THEN
+            cap = cap * 2
+            REDIM _PRESERVE outLines(1 TO cap) AS STRING
         END IF
-    NEXT li
+        outLines(outNumLines) = lStr
+        IF LEN(lStr) > outMaxLineLen THEN outMaxLineLen = LEN(lStr)
+    WEND
+END SUB
 
-    ' Standalone Vertical Scrollbar at column 141 (rows 41 to 84, height 44, client area columns 6 to 141)
-    commentScroll = TUI_ScrollBarVEx(141, 41, visLines, commentScroll, visLines, numLines, 6, 136)
+''' @brief Renders View 6: Song Metadata, Technical Specifications, and Lyrics / Comments.
+''' @param player The active MODPlayer instance.
+''' @param commentScroll In/Out: Scroll offset for song comment text lines.
+SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
+    IF NOT player.song.isPlaying THEN
+        EXIT SUB
+    END IF
+
+    CONST SI_PANEL_X& = 3&
+    CONST SI_PANEL_W& = 140& ' cols 3..142 (usable interior cols 5..140 = 136 chars)
+    CONST SI_SPEC_Y& = 10&
+    CONST SI_SPEC_H& = 19& ' rows 10..28
+    CONST SI_INNER_X& = 5&
+    CONST SI_INNER_W& = 136&
+    CONST SI_COL1_X& = 5&
+    CONST SI_DIV1_X& = 45&
+    CONST SI_COL2_X& = 47&
+    CONST SI_DIV2_X& = 87&
+    CONST SI_COL3A_X& = 89&
+    CONST SI_COL3B_X& = 117&
+    CONST SI_FLAG_VAL_OFF& = 21&
+
+    CONST SI_MSG_PANEL_Y& = 30&
+    CONST SI_MSG_PANEL_H& = 57& ' rows 30..86
+    CONST SI_MSG_X& = 5&
+    CONST SI_MSG_Y& = 32&
+    CONST SI_MSG_VIS_ROWS& = 52& ' rows 32..83
+    CONST SI_MSG_TEXT_W& = 135& ' cols 5..139 (v-scroll at col 140, blank margin at col 141)
+    CONST SI_MSG_VSCROLL_X& = 140&
+    CONST SI_MSG_HSCROLL_Y& = 84&
+
+    ' Top Panel: Technical Specifications (columns 3 to 142, rows 10 to 28)
+    TUI_Panel SI_PANEL_X, SI_SPEC_Y, SI_PANEL_W, SI_SPEC_H, "Technical Specifications & Tracker Features", _TRUE
+
+    ' Full-width Song Name row prevents long titles from colliding with adjacent columns
+    DIM songTitle AS STRING: songTitle = player.song.caption
+    IF LEN(songTitle) > 0 THEN
+        __UI_PrintSpecKV SI_INNER_X, 12, "Song Name: ", LEFT$(songTitle, SI_INNER_W - 11), TUI_COLOR_YELLOW
+    ELSE
+        __UI_PrintSpecKV SI_INNER_X, 12, "Song Name: ", "[Untitled Module]", TUI_COLOR_GRAY
+    END IF
+
+    ' Horizontal rule with T-junctions above the 3-column spec grid
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (SI_INNER_X, 13), STRING$(SI_INNER_W, __UI_GLYPH_HLINE)
+    _PRINTSTRING (SI_DIV1_X, 13), __UI_GLYPH_T_DOWN
+    _PRINTSTRING (SI_DIV2_X, 13), __UI_GLYPH_T_DOWN
+
+    DIM dY AS LONG
+    FOR dY = 14 TO 26
+        _PRINTSTRING (SI_DIV1_X, dY), __UI_GLYPH_VLINE
+        _PRINTSTRING (SI_DIV2_X, dY), __UI_GLYPH_VLINE
+    NEXT dY
+
+    ' Section headers
+    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+    _PRINTSTRING (SI_COL1_X, 14), "Module Details"
+    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+    _PRINTSTRING (SI_COL2_X, 14), "Playback & Audio"
+    COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+    _PRINTSTRING (SI_COL3A_X, 14), "Engine & Hardware Flags"
+
+    ' Column 1: Module metadata
+    DIM subStr AS STRING: subStr = RTRIM$(String_MakePrintable(player.song.subtype))
+    __UI_PrintSpecKV SI_COL1_X, 16, "Format:       ", UI_GetFormatName(player.song.format) + " (" + subStr + ")", TUI_COLOR_BRIGHT_WHITE
+    __UI_PrintSpecKV SI_COL1_X, 18, "Channels:     ", _TOSTR$(player.song.channels), TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL1_X, 20, "Orders:       ", _TOSTR$(player.song.orders), TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL1_X, 22, "Loop Order:   ", _TOSTR$(player.song.endJumpOrder), TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL1_X, 24, "Patterns:     ", _TOSTR$(player.song.patterns), TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL1_X, 26, "Instruments:  ", _TOSTR$(player.song.instruments), TUI_COLOR_WHITE
+
+    ' Column 2: Playback & mixer specs
+    __UI_PrintSpecKV SI_COL2_X, 16, "Default BPM:   ", _TOSTR$(player.song.defaultBPM), TUI_COLOR_LIGHT_CYAN
+    __UI_PrintSpecKV SI_COL2_X, 18, "Default Speed: ", _TOSTR$(player.song.defaultSpeed), TUI_COLOR_LIGHT_CYAN
+    __UI_PrintSpecKV SI_COL2_X, 20, "Global Volume: ", _TOSTR$(player.song.defaultGlobalVolume) + " / 64", TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL2_X, 22, "Stereo Mode:   ", _IIF(player.song.isStereo, "Stereo Panning", "Mono"), TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL2_X, 24, "Mixer Rate:    ", _TOSTR$(SoftSynth_GetSampleRate(player.synth)) + " Hz", TUI_COLOR_WHITE
+    __UI_PrintSpecKV SI_COL2_X, 26, "Mixer Voices:  ", _TOSTR$(SoftSynth_GetTotalVoices(player.synth)), TUI_COLOR_WHITE
+
+    ' Column 3: Engine & hardware flags (two balanced sub-columns)
+    __UI_PrintSpecFlag SI_COL3A_X, 16, "Amiga Filter (LPF):", player.song.useAmigaLPF, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3A_X, 18, "Amiga Vol Slides:", player.song.useAmigaSlides, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3A_X, 20, "Amiga Period Limits:", player.song.useAmigaLimits, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3A_X, 22, "ST2 Vibrato Mode:", player.song.useST2Vibrato, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3A_X, 24, "ST2 Tempo Mode:", player.song.useST2Tempo, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3A_X, 26, "MTM Tempo Mode:", player.song.useMTMTempoMode, SI_FLAG_VAL_OFF
+
+    __UI_PrintSpecFlag SI_COL3B_X, 16, "ST3.00 Vol Slides:", player.song.useST300VolumeSlides, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3B_X, 18, "ST3 Arp Portamento:", player.song.useST3PortamentoAfterArpeggio, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3B_X, 20, "AdLib FM Channels:", player.song.hasFMChannels, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3B_X, 22, "OPL3 Waveforms:", player.song.usesOPL3Waveforms, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3B_X, 24, "Volume Optimize:", player.song.useVolumeOptimization, SI_FLAG_VAL_OFF
+    __UI_PrintSpecFlag SI_COL3B_X, 26, "SB Filter / SFX:", player.song.useFilterSFX, SI_FLAG_VAL_OFF
+
+    ' Parse song message lines dynamically before drawing the bottom panel title
+    DIM commentText AS STRING: commentText = player.song.comment
+    REDIM cLines(1 TO 1) AS STRING
+    DIM numLines AS LONG
+    DIM maxLineLen AS LONG
+    UI_SplitCommentLines commentText, cLines(), numLines, maxLineLen
+
+    DIM msgTitle AS STRING
+    IF numLines = 1 THEN
+        msgTitle = "Song Message / Comments / Lyrics (1 Line)"
+    ELSEIF numLines > 1 THEN
+        msgTitle = "Song Message / Comments / Lyrics (" + _TOSTR$(numLines) + " Lines)"
+    ELSE
+        msgTitle = "Song Message / Comments / Lyrics"
+    END IF
+
+    ' Bottom Panel: Song Message / Comments / Lyrics (columns 3 to 142, rows 30 to 86)
+    TUI_Panel SI_PANEL_X, SI_MSG_PANEL_Y, SI_PANEL_W, SI_MSG_PANEL_H, msgTitle, _TRUE
+
+    STATIC msgHScroll AS LONG
+    STATIC lastSongCaption AS STRING
+    STATIC lastCommentLen AS LONG
+    IF lastSongCaption <> player.song.caption _ORELSE lastCommentLen <> LEN(commentText) THEN
+        msgHScroll = 1
+        lastSongCaption = player.song.caption
+        lastCommentLen = LEN(commentText)
+    END IF
+
+    DIM effMaxLineLen AS LONG: effMaxLineLen = _MAX(SI_MSG_TEXT_W, maxLineLen)
+    msgHScroll = _CLAMP(msgHScroll, 1, _MAX(1, effMaxLineLen - SI_MSG_TEXT_W + 1))
+    commentScroll = _CLAMP(commentScroll, 1, _MAX(1, numLines - SI_MSG_VIS_ROWS + 1))
+
+    IF numLines = 0 THEN
+        COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+        _PRINTSTRING (SI_MSG_X, SI_MSG_Y), "No author comments or message embedded in this module."
+    ELSE
+        DIM li AS LONG
+        FOR li = 0 TO SI_MSG_VIS_ROWS - 1
+            DIM lineIdx AS LONG: lineIdx = commentScroll + li
+            IF lineIdx <= numLines THEN
+                DIM rawLine AS STRING: rawLine = cLines(lineIdx)
+                DIM visLine AS STRING
+                IF msgHScroll > 1 THEN
+                    IF LEN(rawLine) >= msgHScroll THEN
+                        visLine = MID$(rawLine, msgHScroll, SI_MSG_TEXT_W)
+                    ELSE
+                        visLine = ""
+                    END IF
+                ELSE
+                    visLine = MID$(rawLine, 1, SI_MSG_TEXT_W)
+                END IF
+                IF LEN(visLine) < SI_MSG_TEXT_W THEN visLine = visLine + SPACE$(SI_MSG_TEXT_W - LEN(visLine))
+                COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+                _PRINTSTRING (SI_MSG_X, SI_MSG_Y + li), visLine
+            END IF
+        NEXT li
+    END IF
+
+    ' Standalone Vertical Scrollbar at column 140 (rows 32 to 83, height 52, client columns 5 to 140)
+    ' Inherits Up, Down, PageUp, PageDown, Home, End, and mouse wheel
+    commentScroll = TUI_ScrollBarVEx(SI_MSG_VSCROLL_X, SI_MSG_Y, SI_MSG_VIS_ROWS, commentScroll, SI_MSG_VIS_ROWS, numLines, SI_MSG_X, SI_MSG_TEXT_W + 1)
+
+    ' Standalone Horizontal Scrollbar spanning full message width at row 84 (columns 5 to 139, width 135)
+    ' Inherits Left and Right arrow keys only when a line exceeds 135 columns
+    msgHScroll = TUI_ScrollBarHEx(SI_MSG_X, SI_MSG_HSCROLL_Y, SI_MSG_TEXT_W, msgHScroll, SI_MSG_TEXT_W, effMaxLineLen, SI_MSG_Y, SI_MSG_VIS_ROWS + 1)
+
+    ' Corner junction cell at (140, 84)
+    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    _PRINTSTRING (SI_MSG_VSCROLL_X, SI_MSG_HSCROLL_Y), __TUI_GLYPH_CORNER_BR
 END SUB
 
 ''' @brief Renders one stereo channel section in the oscilloscope panel (header, metrics, scale, and waveform).

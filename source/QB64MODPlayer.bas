@@ -659,7 +659,7 @@ DO
             CASE UI_VIEW_MODE_INSTRUMENTS
                 InstrumentScrollOffset = _CLAMP(InstrumentScrollOffset - CLNG(mWheel * 3!), 1, _MAX(1, Player.song.instruments))
             CASE UI_VIEW_MODE_SONGINFO
-                CommentScrollOffset = _CLAMP(CommentScrollOffset - CLNG(mWheel * 3!), 1, 500)
+                CommentScrollOffset = _MAX(1, CommentScrollOffset - CLNG(mWheel * 3!))
         END SELECT
     END IF
 
@@ -752,7 +752,7 @@ DO
                         ELSEIF CurrentView = UI_VIEW_MODE_INSTRUMENTS THEN
                             InstrumentScrollOffset = _MIN(_MAX(1, Player.song.instruments), InstrumentScrollOffset + 10)
                         ELSEIF CurrentView = UI_VIEW_MODE_SONGINFO THEN
-                            CommentScrollOffset = _MIN(500, CommentScrollOffset + 10)
+                            CommentScrollOffset = _MAX(1, CommentScrollOffset + 10)
                         END IF
 
                 END SELECT

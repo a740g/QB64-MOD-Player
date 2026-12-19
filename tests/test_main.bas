@@ -5226,6 +5226,32 @@ SUB Test_UI_Views
     TEST_CHECK NOT activeMask(1), "Cleared SoftSynth voice deactivates instrument 1"
     TEST_CHECK NOT activeMask(3), "Released FM key deactivates instrument 3"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Song Comment Line Splitting"
+    REDIM parsedLines(1 TO 1) AS STRING
+    DIM parsedCount AS LONG, parsedMaxLen AS LONG
+
+    UI_SplitCommentLines "", parsedLines(), parsedCount, parsedMaxLen
+    TEST_CHECK parsedCount = 0, "Empty comment yields 0 lines"
+    TEST_CHECK parsedMaxLen = 0, "Empty comment yields max line length 0"
+
+    DIM sampleComment AS STRING
+    sampleComment = "Short" + _STR_CRLF + STRING$(150, "A") + _STR_LF + "Tail"
+    UI_SplitCommentLines sampleComment, parsedLines(), parsedCount, parsedMaxLen
+    TEST_CHECK parsedCount = 3, "Mixed CRLF/LF comment yields 3 lines"
+    TEST_CHECK parsedLines(1) = "Short", "CRLF stripped from line 1"
+    TEST_CHECK parsedMaxLen = 150, "Tracks longest line exceeding viewport width"
+    TEST_CHECK parsedLines(3) = "Tail", "Final line without trailing newline preserved"
+
+    DIM manyComment AS STRING
+    DIM mcI AS LONG
+    FOR mcI = 1 TO 520
+        manyComment = manyComment + "L" + _TOSTR$(mcI) + _STR_LF
+    NEXT mcI
+    UI_SplitCommentLines manyComment, parsedLines(), parsedCount, parsedMaxLen
+    TEST_CHECK parsedCount = 520, "Dynamic growth handles more than 500 comment lines"
+    TEST_CHECK parsedLines(520) = "L520", "Line 520 preserved without truncation"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."
