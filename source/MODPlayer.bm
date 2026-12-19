@@ -1211,6 +1211,16 @@ SUB __MODPlayer_PlayPCMChannelVoice (player AS MODPlayer, nChannel AS _UNSIGNED 
     DIM inst AS LONG: inst = player.channel(nChannel).instrument
     IF inst < 0 _ORELSE inst >= player.song.instruments THEN EXIT SUB
 
+    IF player.instrument(inst).length = 0 THEN
+        IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
+            player.channel(nChannel).amLevel = 0
+            player.channel(nChannel).amStage = __MODPLAYER_AM_STAGE_IDLE
+            player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_PCM
+        END IF
+        SoftSynth_StopVoice player.synth, nChannel
+        EXIT SUB
+    END IF
+
     DIM effectiveMode AS LONG: effectiveMode = player.instrument(inst).playMode
     IF player.channel(nChannel).playModeOverride >= 0 THEN
         effectiveMode = player.channel(nChannel).playModeOverride

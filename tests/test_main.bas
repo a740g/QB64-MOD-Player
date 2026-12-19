@@ -764,6 +764,72 @@ SUB Test_MODLoader
     TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/M31.far"), "MODLoader rejects FAR"
     MODPlayer_Finalize player
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "MODLoader: Clamp invalid loops and avoid leaking truncated sample data"
+    DIM synMod AS STRING
+    synMod = "LoopClampTest       " ' 20-byte title
+    DIM shIdx AS LONG
+    FOR shIdx = 0 TO 30
+        DIM sh AS STRING * 30
+        sh = STRING$(30, 0)
+        IF shIdx = 0 THEN
+            ' Sample 1: len=16, loopStart=16, loopLen=16 (out-of-bounds loopStart >= length)
+            ASC(sh, 23) = 0: ASC(sh, 24) = 8
+            ASC(sh, 26) = 64
+            ASC(sh, 27) = 0: ASC(sh, 28) = 8
+            ASC(sh, 29) = 0: ASC(sh, 30) = 8
+        ELSEIF shIdx = 1 THEN
+            ' Sample 2: len=16, loopStart=4, loopLen=20 (loopEnd overshoots length)
+            ASC(sh, 23) = 0: ASC(sh, 24) = 8
+            ASC(sh, 26) = 64
+            ASC(sh, 27) = 0: ASC(sh, 28) = 2
+            ASC(sh, 29) = 0: ASC(sh, 30) = 10
+        ELSEIF shIdx = 2 THEN
+            ' Sample 3: len=16, loopStart=2, loopLen=14, truncated to 6 bytes at EOF
+            ASC(sh, 23) = 0: ASC(sh, 24) = 8
+            ASC(sh, 26) = 64
+            ASC(sh, 27) = 0: ASC(sh, 28) = 1
+            ASC(sh, 29) = 0: ASC(sh, 30) = 7
+        ELSEIF shIdx = 3 THEN
+            ' Sample 4: len=16, loopStart=0, loopLen=0, completely past EOF
+            ASC(sh, 23) = 0: ASC(sh, 24) = 8
+            ASC(sh, 26) = 64
+        END IF
+        synMod = synMod + sh
+    NEXT shIdx
+    synMod = synMod + CHR$(1) + CHR$(0) + STRING$(128, 0) + "M.K." + STRING$(1024, 0)
+    synMod = synMod + STRING$(16, 10) + STRING$(16, 20) + STRING$(6, 30)
+
+    DIM pClamp AS MODPlayer
+    TEST_REQUIRE MODLoader_LoadFromMemory(pClamp, synMod), "Load synthetic MOD with invalid loops and truncated samples"
+    TEST_CHECK pClamp.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Out-of-bounds loopStart disables looping"
+    TEST_CHECK pClamp.instrument(0).loopStart = 0 AND pClamp.instrument(0).loopEnd = 16, "Out-of-bounds loop resets to full one-shot range"
+    TEST_CHECK pClamp.instrument(1).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "Overshooting loopEnd preserves valid loop"
+    TEST_CHECK pClamp.instrument(1).loopStart = 4 AND pClamp.instrument(1).loopEnd = 16, "Overshooting loopEnd clamped to sample length"
+    TEST_CHECK pClamp.instrument(2).length = 6, "Truncated sample length clamped to bytes read"
+    TEST_CHECK pClamp.instrument(2).loopEnd = 6, "Truncated sample loopEnd clamped to bytes read"
+    TEST_CHECK pClamp.instrument(2).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "Truncated sample with valid remaining loop stays looped"
+    TEST_CHECK pClamp.instrument(3).length = 0, "Past-EOF sample length is zero"
+    TEST_CHECK (3 >= pClamp.synth.totalSounds _ORELSE pClamp.synth.sounds(3).length = 0), "Past-EOF sample does not inherit previous sample buffer"
+    MODPlayer_Finalize pClamp
+
+    DIM pSD AS MODPlayer
+    TEST_REQUIRE MODLoader_LoadFromDisk(pSD, "mods/tests/Dj SM - SunDeep.mod"), "Load Dj SM - SunDeep.mod"
+    TEST_CHECK pSD.instrument(3).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "SunDeep s4 space-filled header does not loop on DC tail"
+    TEST_CHECK pSD.instrument(3).loopStart = 0 AND pSD.instrument(3).loopEnd = 16448, "SunDeep s4 plays one-shot 0..16448"
+    TEST_CHECK pSD.instrument(6).length = 3946, "SunDeep s7 length clamped to 3946 bytes at EOF"
+    TEST_CHECK pSD.instrument(6).loopEnd = 3946, "SunDeep s7 loopEnd clamped to 3946"
+    TEST_CHECK pSD.instrument(7).length = 0, "SunDeep s8 past EOF has length 0"
+    TEST_CHECK pSD.instrument(11).length = 0, "SunDeep s12 past EOF has length 0"
+    ' Triggering an empty trailing sample (past totalSounds) must stop the previous voice on that channel
+    pSD.channel(3).instrument = 0
+    __MODPlayer_PlayPCMChannelVoice pSD, 3
+    TEST_CHECK pSD.synth.voices(3).sound = 0, "Voice 3 starts playing valid sample 1"
+    pSD.channel(3).instrument = 11
+    __MODPlayer_PlayPCMChannelVoice pSD, 3
+    TEST_CHECK pSD.synth.voices(3).sound = SOFTSYNTH_VOICE_NO_SOUND, "Triggering empty trailing sample 12 stops voice 3"
+    MODPlayer_Finalize pSD
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for dedicated S3MLoader.

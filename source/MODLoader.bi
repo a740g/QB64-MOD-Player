@@ -259,10 +259,9 @@ FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
 
         IF player.instrument(i).length > 0 THEN
             player.instrument(i).loopEnd = player.instrument(i).loopStart + loopLength
+            IF player.instrument(i).loopEnd > player.instrument(i).length THEN player.instrument(i).loopEnd = player.instrument(i).length
 
-            IF player.instrument(i).loopStart >= player.instrument(i).length THEN player.instrument(i).loopStart = player.instrument(i).length - 1
-
-            IF player.instrument(i).loopStart > player.instrument(i).loopEnd _ORELSE player.instrument(i).loopEnd < 4 _ORELSE player.instrument(i).loopEnd - player.instrument(i).loopStart < 4 THEN
+            IF player.instrument(i).loopStart >= player.instrument(i).length _ORELSE player.instrument(i).loopEnd < 4 _ORELSE player.instrument(i).loopEnd - player.instrument(i).loopStart < 4 THEN
                 player.instrument(i).loopStart = 0
                 player.instrument(i).loopEnd = 0
             END IF
@@ -365,10 +364,27 @@ FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
     NEXT
 
     ' Load the instruments
+    DIM sampBuf AS STRING
     FOR i = 0 TO player.song.instruments - 1
-        DIM sampBuf AS STRING
+        sampBuf = _STR_EMPTY
         IF StringFile_GetPosition(memFile) < StringFile_GetSize(memFile) THEN
             sampBuf = StringFile_ReadString(memFile, player.instrument(i).length)
+        END IF
+
+        DIM actualLen AS _UNSIGNED LONG: actualLen = LEN(sampBuf)
+        IF actualLen < player.instrument(i).length THEN
+            player.instrument(i).length = actualLen
+            IF player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
+                IF player.instrument(i).loopEnd > actualLen THEN player.instrument(i).loopEnd = actualLen
+                IF player.instrument(i).loopStart >= actualLen _ORELSE player.instrument(i).loopEnd - player.instrument(i).loopStart < 4 THEN
+                    player.instrument(i).loopStart = 0
+                    player.instrument(i).loopEnd = actualLen
+                    player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+                END IF
+            ELSE
+                player.instrument(i).loopStart = 0
+                player.instrument(i).loopEnd = actualLen
+            END IF
         END IF
 
         ' Load sample size bytes of data and send it to our softsynth sample manager
