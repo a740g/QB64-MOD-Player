@@ -977,6 +977,42 @@ SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
     NEXT vc
 END SUB
 
+''' @brief Populates 0-based active flags for instruments currently sounding on any unmuted channel.
+''' @param player The active MODPlayer instance.
+''' @param outActive() Pre-allocated byte array indexed at least 0 TO player.song.instruments - 1.
+SUB UI_BuildActiveInstrumentMask (player AS MODPlayer, outActive() AS _BYTE)
+    DIM totalInsts AS LONG: totalInsts = player.song.instruments
+    IF totalInsts < 1 THEN EXIT SUB
+
+    DIM i AS LONG
+    FOR i = 0 TO totalInsts - 1
+        outActive(i) = _FALSE
+    NEXT i
+
+    IF NOT player.song.isPlaying THEN EXIT SUB
+
+    DIM c AS LONG
+    FOR c = 0 TO player.song.channels - 1
+        IF MODPlayer_IsChannelMuted(player, c) THEN _CONTINUE
+
+        DIM instIdx0 AS LONG: instIdx0 = -1
+        DIM chSub AS _UNSIGNED _BYTE: chSub = player.channel(c).subtype
+        IF chSub >= __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO chSub <= __MODPLAYER_INSTRUMENT_FM_HIHAT THEN
+            IF player.channel(c).oplKeyOn _ANDALSO player.channel(c).volume > 0 THEN
+                instIdx0 = player.channel(c).instrument
+            END IF
+        ELSEIF player.synth.initialized _ANDALSO c < player.synth.totalVoices THEN
+            IF player.synth.voices(c).sound <> SOFTSYNTH_VOICE_NO_SOUND _ANDALSO player.synth.voices(c).volume > 0! THEN
+                instIdx0 = player.synth.voices(c).sound
+            END IF
+        END IF
+
+        IF instIdx0 >= 0 _ANDALSO instIdx0 < totalInsts THEN
+            outActive(instIdx0) = _TRUE
+        END IF
+    NEXT c
+END SUB
+
 ''' @brief Renders View 4: Instrument & Sample Bank with detailed synth inspector.
 ''' @param player The active MODPlayer instance.
 ''' @param selectedInst In/Out: 1-based index of selected instrument.
@@ -987,14 +1023,31 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
         EXIT SUB
     END IF
 
+    CONST INST_PANEL_X& = 3&
+    CONST INST_PANEL_W& = 92& ' cols 3..94 (text cols 5..91 = 87 chars, scrollbar col 92)
+    CONST INST_TEXT_X& = 5&
+    CONST INST_TEXT_W& = 87&
+    CONST INST_NAME_W& = 54&
+    CONST INST_SCROLL_X& = 92&
+    CONST INSP_PANEL_X& = 97&
+    CONST INSP_PANEL_W& = 46& ' cols 97..142 (text cols 99..140 = 42 chars)
+    CONST INSP_TEXT_X& = 99&
+    CONST INSP_TEXT_W& = 42&
+
     DIM totalInsts AS LONG: totalInsts = player.song.instruments
     selectedInst = _CLAMP(selectedInst, 1, _MAX(1, totalInsts))
 
-    ' Left Panel: Instrument Table (columns 3 to 82, rows 10 to 86)
-    TUI_Panel 3, 10, 80, 77, "Sample & Instrument Bank (" + _TOSTR$(totalInsts) + ")", _TRUE
+    REDIM isInstActive(0 TO _MAX(0, totalInsts - 1)) AS _BYTE
+    UI_BuildActiveInstrumentMask player, isInstActive()
 
+    ' Left Panel: Instrument Table (columns 3 to 94, rows 10 to 86)
+    TUI_Panel INST_PANEL_X, 10, INST_PANEL_W, 77, "Sample & Instrument Bank (" + _TOSTR$(totalInsts) + ")", _TRUE
+
+    ' Exact 87-char column header matching row layout: 3 + 1 + 54 + 1 + 3 + 1 + 6 + 1 + 7 + 1 + 4 + 1 + 3 + 1
+    DIM instHdr AS STRING
+    instHdr = " #  " + "NAME" + SPACE$(INST_NAME_W - 4) + " VOL  C2SPD     LEN LOOP TYP "
     COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
-    _PRINTSTRING (5, 12), " #  NAME                     VOL C2SPD   LEN    LOOP TYPE "
+    _PRINTSTRING (INST_TEXT_X, 12), instHdr
 
     DIM maxRows AS LONG: maxRows = 73
     scrollOffset = _CLAMP(scrollOffset, 1, _MAX(1, totalInsts - maxRows + 1))
@@ -1006,7 +1059,11 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
 
         IF instIdx <= totalInsts THEN
             DIM iName AS STRING: iName = player.instrument(instIdx - 1).caption
-            IF LEN(iName) > 23 THEN iName = LEFT$(iName, 23) ELSE iName = iName + SPACE$(23 - LEN(iName))
+            IF LEN(iName) > INST_NAME_W THEN
+                iName = LEFT$(iName, INST_NAME_W)
+            ELSE
+                iName = iName + SPACE$(INST_NAME_W - LEN(iName))
+            END IF
 
             DIM iVol AS STRING: iVol = _TOSTR$(player.instrument(instIdx - 1).volume)
             IF LEN(iVol) < 3 THEN iVol = SPACE$(3 - LEN(iVol)) + iVol
@@ -1015,7 +1072,7 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
             IF LEN(iSpd) < 6 THEN iSpd = SPACE$(6 - LEN(iSpd)) + iSpd
 
             DIM iLen AS STRING: iLen = _TOSTR$(player.instrument(instIdx - 1).length)
-            IF LEN(iLen) < 6 THEN iLen = SPACE$(6 - LEN(iLen)) + iLen
+            IF LEN(iLen) < 7 THEN iLen = SPACE$(7 - LEN(iLen)) + iLen
 
             DIM iLoop AS STRING
             IF player.instrument(instIdx - 1).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
@@ -1039,22 +1096,27 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
             END SELECT
 
             DIM isSel AS _BYTE: isSel = (instIdx = selectedInst)
+            DIM isActive AS _BYTE: isActive = isInstActive(instIdx - 1)
             IF isSel THEN
-                COLOR TUI_COLOR_BLACK, TUI_COLOR_BRIGHT_WHITE
+                IF isActive THEN
+                    COLOR TUI_COLOR_GREEN, TUI_COLOR_BRIGHT_WHITE
+                ELSE
+                    COLOR TUI_COLOR_BLACK, TUI_COLOR_BRIGHT_WHITE
+                END IF
+            ELSEIF isActive THEN
+                COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
             ELSE
                 COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
             END IF
 
+            DIM numStr AS STRING: numStr = RIGHT$("00" + _TOSTR$(instIdx), 3)
             DIM rowStr AS STRING
-            DIM numStr AS STRING: numStr = _TOSTR$(instIdx)
-            IF LEN(numStr) < 2 THEN numStr = "0" + numStr
-            rowStr = numStr + " " + iName + " " + iVol + " " + iSpd + " " + iLen + " " + iLoop + " " + iType
-
-            _PRINTSTRING (5, drawY), rowStr
+            rowStr = numStr + " " + iName + " " + iVol + " " + iSpd + " " + iLen + " " + iLoop + " " + iType + " "
+            _PRINTSTRING (INST_TEXT_X, drawY), LEFT$(rowStr, INST_TEXT_W)
 
             ' Mouse click row selection
             DIM rowB AS Bounds2f
-            Bounds2f_Set 5, drawY, 80, drawY + 0.999!, rowB
+            Bounds2f_Set INST_TEXT_X, drawY, INST_SCROLL_X - 0.001!, drawY + 0.999!, rowB
             IF __TUI.activeId = 0 _ANDALSO TUI_IsMouseClickedInBounds(rowB) THEN
                 selectedInst = instIdx
                 TUI_ConsumeClick
@@ -1062,15 +1124,16 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
         END IF
     NEXT r
 
-    ' Standalone Vertical Scrollbar at column 81 (rows 13 to 85, height 73, client area columns 5 to 81)
-    scrollOffset = TUI_ScrollBarVEx(81, 13, maxRows, scrollOffset, maxRows, totalInsts, 5, 77)
+    ' Standalone Vertical Scrollbar at column 92 (rows 13 to 85, height 73, client area columns 5 to 92)
+    scrollOffset = TUI_ScrollBarVEx(INST_SCROLL_X, 13, maxRows, scrollOffset, maxRows, totalInsts, INST_TEXT_X, INST_TEXT_W + 1)
 
-    ' Right Panel: Detailed Synth Inspector (columns 85 to 142, rows 10 to 86)
-    TUI_Panel 85, 10, 58, 77, "Instrument Inspector", _TRUE
+    ' Right Panel: Lean Detailed Synth Inspector (columns 97 to 142, rows 10 to 86)
+    TUI_Panel INSP_PANEL_X, 10, INSP_PANEL_W, 77, "Instrument Inspector", _TRUE
 
     DIM selIdx0 AS LONG: selIdx0 = selectedInst - 1
+    DIM slotStr AS STRING: slotStr = "Slot: #" + _TOSTR$(selectedInst) + " - " + player.instrument(selIdx0).caption
     COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (88, 12), "Slot: #" + _TOSTR$(selectedInst) + " - " + player.instrument(selIdx0).caption
+    _PRINTSTRING (INSP_TEXT_X, 12), LEFT$(slotStr, INSP_TEXT_W)
 
     COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
     DIM subName AS STRING
@@ -1080,19 +1143,19 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
         CASE __MODPLAYER_INSTRUMENT_FM_BASSDRUM TO __MODPLAYER_INSTRUMENT_FM_HIHAT: subName = "AdLib OPL2 FM Percussion Voice"
         CASE ELSE: subName = "Digital PCM Sample"
     END SELECT
-    _PRINTSTRING (88, 14), "Type: " + subName
+    _PRINTSTRING (INSP_TEXT_X, 14), LEFT$("Type: " + subName, INSP_TEXT_W)
 
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (88, 17), "Volume:       " + _TOSTR$(player.instrument(selIdx0).volume) + " / 64"
-    _PRINTSTRING (88, 19), "Sample Rate:  " + _TOSTR$(player.instrument(selIdx0).c2Spd) + " Hz (C-2 Spd)"
-    _PRINTSTRING (88, 21), "Length:       " + _TOSTR$(player.instrument(selIdx0).length) + " bytes"
-    _PRINTSTRING (88, 23), "Loop Start:   " + _TOSTR$(player.instrument(selIdx0).loopStart)
-    _PRINTSTRING (88, 25), "Loop End:     " + _TOSTR$(player.instrument(selIdx0).loopEnd)
+    _PRINTSTRING (INSP_TEXT_X, 17), "Volume:       " + _TOSTR$(player.instrument(selIdx0).volume) + " / 64"
+    _PRINTSTRING (INSP_TEXT_X, 19), "Sample Rate:  " + _TOSTR$(player.instrument(selIdx0).c2Spd) + " Hz (C-2 Spd)"
+    _PRINTSTRING (INSP_TEXT_X, 21), "Length:       " + _TOSTR$(player.instrument(selIdx0).length) + " bytes"
+    _PRINTSTRING (INSP_TEXT_X, 23), "Loop Start:   " + _TOSTR$(player.instrument(selIdx0).loopStart)
+    _PRINTSTRING (INSP_TEXT_X, 25), "Loop End:     " + _TOSTR$(player.instrument(selIdx0).loopEnd)
 
     IF player.instrument(selIdx0).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
         ' StarTrekker AM Synth Card
         COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-        _PRINTSTRING (88, 29), "-- StarTrekker AM Synth Parameters --"
+        _PRINTSTRING (INSP_TEXT_X, 29), "-- StarTrekker AM Synth --"
         COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
         DIM waveName AS STRING
         SELECT CASE player.instrument(selIdx0).am.waveform
@@ -1102,49 +1165,45 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
             CASE 3: waveName = "Noise"
             CASE ELSE: waveName = "Unknown"
         END SELECT
-        _PRINTSTRING (88, 32), "Waveform:     " + waveName
-        _PRINTSTRING (88, 34), "Attack 1 Spd: " + _TOSTR$(player.instrument(selIdx0).am.attack1Speed)
-        _PRINTSTRING (88, 36), "Attack 1 Lvl: " + _TOSTR$(player.instrument(selIdx0).am.attack1Level)
-        _PRINTSTRING (88, 38), "Attack 2 Spd: " + _TOSTR$(player.instrument(selIdx0).am.attack2Speed)
-        _PRINTSTRING (88, 40), "Attack 2 Lvl: " + _TOSTR$(player.instrument(selIdx0).am.attack2Level)
-        _PRINTSTRING (88, 42), "Decay Speed:  " + _TOSTR$(player.instrument(selIdx0).am.decaySpeed)
-        _PRINTSTRING (88, 44), "Sustain Time: " + _TOSTR$(player.instrument(selIdx0).am.sustainTime)
-        _PRINTSTRING (88, 46), "Release Spd:  " + _TOSTR$(player.instrument(selIdx0).am.releaseSpeed)
-        _PRINTSTRING (88, 48), "Vibrato Spd:  " + _TOSTR$(player.instrument(selIdx0).am.vibSpeed)
-        _PRINTSTRING (88, 50), "Vibrato Amp:  " + _TOSTR$(player.instrument(selIdx0).am.vibAmp)
-        _PRINTSTRING (88, 52), "Octave Trans: " + _TOSTR$(player.instrument(selIdx0).am.octave)
+        _PRINTSTRING (INSP_TEXT_X, 32), "Waveform:     " + waveName
+        _PRINTSTRING (INSP_TEXT_X, 34), "Attack 1 Spd: " + _TOSTR$(player.instrument(selIdx0).am.attack1Speed)
+        _PRINTSTRING (INSP_TEXT_X, 36), "Attack 1 Lvl: " + _TOSTR$(player.instrument(selIdx0).am.attack1Level)
+        _PRINTSTRING (INSP_TEXT_X, 38), "Attack 2 Spd: " + _TOSTR$(player.instrument(selIdx0).am.attack2Speed)
+        _PRINTSTRING (INSP_TEXT_X, 40), "Attack 2 Lvl: " + _TOSTR$(player.instrument(selIdx0).am.attack2Level)
+        _PRINTSTRING (INSP_TEXT_X, 42), "Decay Speed:  " + _TOSTR$(player.instrument(selIdx0).am.decaySpeed)
+        _PRINTSTRING (INSP_TEXT_X, 44), "Sustain Time: " + _TOSTR$(player.instrument(selIdx0).am.sustainTime)
+        _PRINTSTRING (INSP_TEXT_X, 46), "Release Spd:  " + _TOSTR$(player.instrument(selIdx0).am.releaseSpeed)
+        _PRINTSTRING (INSP_TEXT_X, 48), "Vibrato Spd:  " + _TOSTR$(player.instrument(selIdx0).am.vibSpeed)
+        _PRINTSTRING (INSP_TEXT_X, 50), "Vibrato Amp:  " + _TOSTR$(player.instrument(selIdx0).am.vibAmp)
+        _PRINTSTRING (INSP_TEXT_X, 52), "Octave Trans: " + _TOSTR$(player.instrument(selIdx0).am.octave)
     ELSEIF player.instrument(selIdx0).subtype >= __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.instrument(selIdx0).subtype <= __MODPLAYER_INSTRUMENT_FM_HIHAT THEN
         ' OPL2 FM Synth Card
         COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-        _PRINTSTRING (88, 29), "-- AdLib OPL2 FM Synthesis Register Card --"
+        _PRINTSTRING (INSP_TEXT_X, 29), "-- AdLib OPL2 FM Registers --"
         COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-        _PRINTSTRING (88, 32), "Modulator Parameters (D00-D05):"
-        _PRINTSTRING (90, 34), "Mult/KSR/EGT/VIB/AM: &H" + HEX$(player.instrument(selIdx0).adlib(0))
-        _PRINTSTRING (90, 36), "KSL / Total Level:   &H" + HEX$(player.instrument(selIdx0).adlib(2))
-        _PRINTSTRING (90, 38), "Attack / Decay Rate: &H" + HEX$(player.instrument(selIdx0).adlib(4))
-        _PRINTSTRING (90, 40), "Sustain / Release:   &H" + HEX$(player.instrument(selIdx0).adlib(6))
-        _PRINTSTRING (90, 42), "Waveform Select:     &H" + HEX$(player.instrument(selIdx0).adlib(8))
+        _PRINTSTRING (INSP_TEXT_X, 32), "Modulator Parameters (D00-D05):"
+        _PRINTSTRING (INSP_TEXT_X + 2, 34), "Mult/KSR/EGT/VIB/AM: &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(0)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 36), "KSL / Total Level:   &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(2)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 38), "Attack / Decay Rate: &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(4)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 40), "Sustain / Release:   &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(6)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 42), "Waveform Select:     &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(8)), 2)
 
-        _PRINTSTRING (88, 45), "Carrier Parameters (D06-D0B):"
-        _PRINTSTRING (90, 47), "Mult/KSR/EGT/VIB/AM: &H" + HEX$(player.instrument(selIdx0).adlib(1))
-        _PRINTSTRING (90, 49), "KSL / Total Level:   &H" + HEX$(player.instrument(selIdx0).adlib(3))
-        _PRINTSTRING (90, 51), "Attack / Decay Rate: &H" + HEX$(player.instrument(selIdx0).adlib(5))
-        _PRINTSTRING (90, 53), "Sustain / Release:   &H" + HEX$(player.instrument(selIdx0).adlib(7))
-        _PRINTSTRING (90, 55), "Waveform Select:     &H" + HEX$(player.instrument(selIdx0).adlib(9))
+        _PRINTSTRING (INSP_TEXT_X, 45), "Carrier Parameters (D06-D0B):"
+        _PRINTSTRING (INSP_TEXT_X + 2, 47), "Mult/KSR/EGT/VIB/AM: &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(1)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 49), "KSL / Total Level:   &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(3)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 51), "Attack / Decay Rate: &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(5)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 53), "Sustain / Release:   &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(7)), 2)
+        _PRINTSTRING (INSP_TEXT_X + 2, 55), "Waveform Select:     &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(9)), 2)
 
-        _PRINTSTRING (88, 58), "Feedback / Connect:  &H" + HEX$(player.instrument(selIdx0).adlib(10))
+        _PRINTSTRING (INSP_TEXT_X, 58), "Feedback / Connect:  &H" + RIGHT$("0" + HEX$(player.instrument(selIdx0).adlib(10)), 2)
     ELSE
-        ' Digital PCM Waveform Box
+        ' Digital PCM Sample Info
         COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-        _PRINTSTRING (88, 29), "-- PCM Sample Waveform Preview --"
-        DIM waveY AS LONG: waveY = 34
+        _PRINTSTRING (INSP_TEXT_X, 29), "-- PCM Sample Info --"
         COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-        DIM colW AS LONG
-        FOR colW = 0 TO 51
-            _PRINTSTRING (88 + colW, waveY), __UI_GLYPH_HLINE
-        NEXT colW
+        _PRINTSTRING (INSP_TEXT_X, 34), STRING$(INSP_TEXT_W, __UI_GLYPH_HLINE)
         COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-        _PRINTSTRING (88, 38), "Direct digital PCM sample playback buffer"
+        _PRINTSTRING (INSP_TEXT_X, 38), "Direct digital PCM playback buffer"
     END IF
 END SUB
 

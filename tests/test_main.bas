@@ -5188,6 +5188,44 @@ SUB Test_UI_Views
     UI_GetMixerLayout 32, mStartX, mWidth
     TEST_CHECK mWidth = 129, "32 channels clamped to 16 visible strips"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Active Instrument Highlight Mask"
+    DIM mp AS MODPlayer
+    mp.song.instruments = 4
+    mp.song.channels = 3
+    mp.song.isPlaying = _TRUE
+    REDIM mp.channel(0 TO 2) AS __MODPlayerChannel
+    mp.synth.initialized = _TRUE
+    mp.synth.totalVoices = 3
+    REDIM mp.synth.voices(0 TO 2) AS __SoftSynthVoice
+    ' Channel 0: unmuted PCM playing instrument 1 (0-based)
+    mp.channel(0).subtype = __MODPLAYER_INSTRUMENT_PCM
+    mp.synth.voices(0).sound = 1
+    mp.synth.voices(0).volume = 0.8!
+    ' Channel 1: muted PCM playing instrument 2 -> must NOT highlight
+    mp.channel(1).subtype = __MODPLAYER_INSTRUMENT_PCM
+    mp.channel(1).isMuted = _TRUE
+    mp.synth.voices(1).sound = 2
+    mp.synth.voices(1).volume = 1.0!
+    ' Channel 2: unmuted FM playing instrument 3 with oplKeyOn
+    mp.channel(2).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY
+    mp.channel(2).instrument = 3
+    mp.channel(2).volume = 48
+    mp.channel(2).oplKeyOn = _TRUE
+
+    REDIM activeMask(0 TO 3) AS _BYTE
+    UI_BuildActiveInstrumentMask mp, activeMask()
+    TEST_CHECK NOT activeMask(0), "Unused instrument 0 is inactive"
+    TEST_CHECK activeMask(1), "Unmuted sounding PCM instrument 1 is active"
+    TEST_CHECK NOT activeMask(2), "Muted channel instrument 2 is inactive"
+    TEST_CHECK activeMask(3), "Keyed-on unmuted FM instrument 3 is active"
+
+    mp.channel(2).oplKeyOn = _FALSE
+    mp.synth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND
+    UI_BuildActiveInstrumentMask mp, activeMask()
+    TEST_CHECK NOT activeMask(1), "Cleared SoftSynth voice deactivates instrument 1"
+    TEST_CHECK NOT activeMask(3), "Released FM key deactivates instrument 3"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."
