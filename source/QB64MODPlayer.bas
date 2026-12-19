@@ -47,7 +47,6 @@ $COLOR:0
 
 CONST APP_NAME = "QB64 MOD Player"
 CONST APP_FRAME_RATE& = 60&
-CONST APP_VOLUME_STEP! = 0.02!
 CONST APP_TRACKER_FILE_PATTERNS = "*.mod|*.MOD|*.Mod|*.mtm|*.MTM|*.Mtm|*.s3m|*.S3M|*.S3m|*.far|*.FAR|*.Far|*.stm|*.STM|*.Stm|*.669|*.rad|*.RAD|*.Rad|*.ult|*.ULT|*.Ult|*.mdl|*.MDL|*.Mdl|*.amf|*.AMF|*.Amf|*.stk|*.STK|*.Stk|*.m15|*.M15"
 
 ' Global state variables
@@ -456,23 +455,6 @@ SUB App_ProcessDroppedFiles
     END IF
 END SUB
 
-''' @brief Steps a 0-based channel page offset forward or backward clamped to module channels.
-''' @param offset In/Out: 0-based channel viewport offset.
-''' @param pageSize Visible channel count per page.
-''' @param stepDir Negative to scroll left/earlier, positive to scroll right/later.
-SUB App_ScrollChannelPage (offset AS LONG, pageSize AS LONG, stepDir AS LONG)
-    SHARED Player AS MODPlayer
-    IF Player.song.channels <= pageSize THEN
-        offset = 0
-        EXIT SUB
-    END IF
-    IF stepDir < 0 THEN
-        offset = _MAX(0, offset - pageSize)
-    ELSEIF stepDir > 0 THEN
-        offset = _MIN(((Player.song.channels - 1) \ pageSize) * pageSize, offset + pageSize)
-    END IF
-END SUB
-
 ''' @brief Processes initial command-line arguments.
 SUB App_ProcessCommandLine
     SHARED GlobalPlaylist AS Playlist
@@ -699,116 +681,17 @@ DO
         END SELECT
     END IF
 
-    ' Mouse wheel handling based on active view
-    DIM mWheel AS SINGLE: mWheel = Input_GetMouseScrollWheelValue
-    IF mWheel <> 0! _ANDALSO NOT ShowHelpModal THEN
-        SELECT CASE CurrentView
-            CASE UI_VIEW_MODE_TRACKER
-                App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, _IIF(mWheel > 0!, -1, 1)
-            CASE UI_VIEW_MODE_MIXER
-                App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, _IIF(mWheel > 0!, -1, 1)
-            CASE UI_VIEW_MODE_INSTRUMENTS
-                InstrumentScrollOffset = _CLAMP(InstrumentScrollOffset - CLNG(mWheel * 3!), 1, _MAX(1, Player.song.instruments))
-            CASE UI_VIEW_MODE_SONGINFO
-                CommentScrollOffset = _MAX(1, CommentScrollOffset - CLNG(mWheel * 3!))
-        END SELECT
-    END IF
-
-    ' Gamepad navigation
-    IF NOT ShowHelpModal THEN
-        IF Input_GetGamepadButtonPressed(GAMEPAD_BUTTON_X, 1) THEN
-            IF Player.song.isPlaying THEN Player.song.isPaused = NOT Player.song.isPaused
-        END IF
-
-        IF Input_IsGamepadButtonDown(GAMEPAD_BUTTON_RT, 1) THEN
-            SoftSynth_SetMasterVolume Player.synth, _CLAMP(SoftSynth_GetMasterVolume(Player.synth) + APP_VOLUME_STEP, 0!, SOFTSYNTH_MASTER_VOLUME_MAX)
-        END IF
-
-        IF Input_IsGamepadButtonDown(GAMEPAD_BUTTON_LT, 1) THEN
-            SoftSynth_SetMasterVolume Player.synth, _CLAMP(SoftSynth_GetMasterVolume(Player.synth) - APP_VOLUME_STEP, 0!, SOFTSYNTH_MASTER_VOLUME_MAX)
+    ' Global Escape handling (close Help modal, stop playback, or exit)
+    IF Input_PeekKeyboardKey = _KEY_ESC THEN
+        Input_ConsumeKeyboardKey
+        IF ShowHelpModal THEN
+            ShowHelpModal = _FALSE
+        ELSEIF Player.song.isPlaying THEN
+            App_StopPlayback
+        ELSE
+            EXIT DO
         END IF
     END IF
-
-    ' Keyboard navigation & shortcuts
-    DIM k AS LONG: k = Input_PeekKeyboardKey
-    SELECT CASE k
-        CASE _KEY_ESC
-            Input_ConsumeKeyboardKey
-            IF ShowHelpModal THEN
-                ShowHelpModal = _FALSE
-            ELSEIF Player.song.isPlaying THEN
-                App_StopPlayback
-            ELSE
-                EXIT DO
-            END IF
-
-        CASE ELSE
-            IF NOT ShowHelpModal THEN
-                SELECT CASE k
-                    CASE _KEY_LEFT
-                        Input_ConsumeKeyboardKey
-                        IF Player.song.isPlaying THEN
-                            MODPlayer_GoToPreviousPosition Player
-                        END IF
-
-                    CASE _KEY_RIGHT
-                        Input_ConsumeKeyboardKey
-                        IF Player.song.isPlaying THEN
-                            MODPlayer_GoToNextPosition Player
-                        END IF
-
-                    CASE KEY_SPACE
-                        Input_ConsumeKeyboardKey
-                        IF Player.song.isPlaying THEN
-                            Player.song.isPaused = NOT Player.song.isPaused
-                        END IF
-
-                    CASE KEY_PLUS, KEY_EQUAL
-                        Input_ConsumeKeyboardKey
-                        SoftSynth_SetMasterVolume Player.synth, _CLAMP(SoftSynth_GetMasterVolume(Player.synth) + APP_VOLUME_STEP, 0!, SOFTSYNTH_MASTER_VOLUME_MAX)
-
-                    CASE KEY_MINUS, KEY_UNDERSCORE
-                        Input_ConsumeKeyboardKey
-                        SoftSynth_SetMasterVolume Player.synth, _CLAMP(SoftSynth_GetMasterVolume(Player.synth) - APP_VOLUME_STEP, 0!, SOFTSYNTH_MASTER_VOLUME_MAX)
-
-                    CASE KEY_UPPER_L, KEY_LOWER_L
-                        Input_ConsumeKeyboardKey
-                        App_CycleRepeatMode
-
-                    CASE KEY_UPPER_B, KEY_LOWER_B
-                        Input_ConsumeKeyboardKey
-                        IF NOT Player.song.isPlaying THEN
-                            Background_CycleMode Bg
-                            CurrentView = UI_VIEW_MODE_VISUALIZER
-                        END IF
-
-                    CASE _KEY_PAGEUP
-                        Input_ConsumeKeyboardKey
-                        IF CurrentView = UI_VIEW_MODE_TRACKER THEN
-                            App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, -1
-                        ELSEIF CurrentView = UI_VIEW_MODE_MIXER THEN
-                            App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, -1
-                        ELSEIF CurrentView = UI_VIEW_MODE_INSTRUMENTS THEN
-                            InstrumentScrollOffset = _MAX(1, InstrumentScrollOffset - 10)
-                        ELSEIF CurrentView = UI_VIEW_MODE_SONGINFO THEN
-                            CommentScrollOffset = _MAX(1, CommentScrollOffset - 10)
-                        END IF
-
-                    CASE _KEY_PAGEDOWN
-                        Input_ConsumeKeyboardKey
-                        IF CurrentView = UI_VIEW_MODE_TRACKER THEN
-                            App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, 1
-                        ELSEIF CurrentView = UI_VIEW_MODE_MIXER THEN
-                            App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, 1
-                        ELSEIF CurrentView = UI_VIEW_MODE_INSTRUMENTS THEN
-                            InstrumentScrollOffset = _MIN(_MAX(1, Player.song.instruments), InstrumentScrollOffset + 10)
-                        ELSEIF CurrentView = UI_VIEW_MODE_SONGINFO THEN
-                            CommentScrollOffset = _MAX(1, CommentScrollOffset + 10)
-                        END IF
-
-                END SELECT
-            END IF
-    END SELECT
 
     COLOR White, Black ' This is needed so that the softkey labels are drawn in white on black and do not inherit the last color set by the view renderers
     _DISPLAY

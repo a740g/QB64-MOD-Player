@@ -594,8 +594,10 @@ END FUNCTION
 ''' @param totalChans Total channels in the active module.
 ''' @param visibleChans Maximum number of channels visible simultaneously.
 ''' @param chanOffset In/Out: 0-based first visible channel offset.
+''' @param clientY Top row of view content area accepting wheel/keyboard scroll.
+''' @param clientH Height in rows of view content area accepting wheel/keyboard scroll.
 ''' @return Number of visible channels on the current page.
-FUNCTION __UI_DrawChannelScrollHeader& (totalChans AS LONG, visibleChans AS LONG, chanOffset AS LONG)
+FUNCTION __UI_DrawChannelScrollHeader& (totalChans AS LONG, visibleChans AS LONG, chanOffset AS LONG, clientY AS LONG, clientH AS LONG)
     DIM maxOffset AS LONG: maxOffset = _MAX(0, totalChans - visibleChans)
     chanOffset = _CLAMP(chanOffset, 0, maxOffset)
 
@@ -607,7 +609,7 @@ FUNCTION __UI_DrawChannelScrollHeader& (totalChans AS LONG, visibleChans AS LONG
     _PRINTSTRING (infoX, 9), pageInfo
 
     DIM newChOffset1 AS LONG
-    newChOffset1 = TUI_ScrollBarH(UI_TRACKER_GRID_X, 10, UI_TRACKER_GRID_W, chanOffset + 1, visibleChans, totalChans)
+    newChOffset1 = TUI_ScrollBarHEx(UI_TRACKER_GRID_X, 10, UI_TRACKER_GRID_W, chanOffset + 1, visibleChans, totalChans, clientY, clientH)
     chanOffset = newChOffset1 - 1
 
     __UI_DrawChannelScrollHeader = _MIN(visibleChans, totalChans - chanOffset)
@@ -636,7 +638,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     IF curPat < 0 _ORELSE curPat >= player.song.patterns THEN EXIT SUB
 
     DIM visCount AS LONG
-    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_TRACKER_VISIBLE_CHANNELS, chanOffset)
+    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_TRACKER_VISIBLE_CHANNELS, chanOffset, 10, 78)
     DIM matrixX AS LONG, matrixW AS LONG
     UI_GetTrackerLayout visCount, matrixX, matrixW
     DIM div0X AS LONG: div0X = matrixX + UI_TRACKER_PATCOL_W
@@ -897,7 +899,7 @@ SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
     IF totalChans < 1 THEN EXIT SUB
 
     DIM visCount AS LONG
-    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_MIXER_VISIBLE_CHANNELS, chanOffset)
+    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_MIXER_VISIBLE_CHANNELS, chanOffset, 10, 76)
 
     DIM matrixX AS LONG, matrixW AS LONG
     UI_GetMixerLayout visCount, matrixX, matrixW
@@ -1051,96 +1053,61 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
     _PRINTSTRING (INST_TEXT_X, 12), instHdr
 
     DIM maxRows AS LONG: maxRows = 73
-    scrollOffset = _CLAMP(scrollOffset, 1, _MAX(1, totalInsts - maxRows + 1))
+    REDIM instRows(1 TO _MAX(1, totalInsts)) AS STRING
+    REDIM instActive1(1 TO _MAX(1, totalInsts)) AS _BYTE
 
-    DIM r AS LONG
-    FOR r = 0 TO maxRows - 1
-        DIM instIdx AS LONG: instIdx = scrollOffset + r
-        DIM drawY AS LONG: drawY = 13 + r
-
-        IF instIdx <= totalInsts THEN
-            DIM iName AS STRING: iName = player.instrument(instIdx - 1).caption
-            IF LEN(iName) > INST_NAME_W THEN
-                iName = LEFT$(iName, INST_NAME_W)
-            ELSE
-                iName = iName + SPACE$(INST_NAME_W - LEN(iName))
-            END IF
-
-            DIM iVol AS STRING: iVol = _TOSTR$(player.instrument(instIdx - 1).volume)
-            IF LEN(iVol) < 3 THEN iVol = SPACE$(3 - LEN(iVol)) + iVol
-
-            DIM iSpd AS STRING: iSpd = _TOSTR$(player.instrument(instIdx - 1).c2Spd)
-            IF LEN(iSpd) < 6 THEN iSpd = SPACE$(6 - LEN(iSpd)) + iSpd
-
-            DIM iLen AS STRING: iLen = _TOSTR$(player.instrument(instIdx - 1).length)
-            IF LEN(iLen) < 7 THEN iLen = SPACE$(7 - LEN(iLen)) + iLen
-
-            DIM iLoop AS STRING
-            IF player.instrument(instIdx - 1).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
-                iLoop = "Yes "
-            ELSEIF player.instrument(instIdx - 1).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP THEN
-                iLoop = "Bidi"
-            ELSE
-                iLoop = "No  "
-            END IF
-
-            DIM iType AS STRING
-            SELECT CASE player.instrument(instIdx - 1).subtype
-                CASE __MODPLAYER_INSTRUMENT_AM_SYNTH: iType = "AM "
-                CASE __MODPLAYER_INSTRUMENT_FM_MELODY: iType = "OPL"
-                CASE __MODPLAYER_INSTRUMENT_FM_BASSDRUM: iType = "BD "
-                CASE __MODPLAYER_INSTRUMENT_FM_SNAREDRUM: iType = "SD "
-                CASE __MODPLAYER_INSTRUMENT_FM_TOMTOM: iType = "TT "
-                CASE __MODPLAYER_INSTRUMENT_FM_CYMBAL: iType = "CY "
-                CASE __MODPLAYER_INSTRUMENT_FM_HIHAT: iType = "HH "
-                CASE ELSE: iType = "PCM"
-            END SELECT
-
-            DIM rowB AS Bounds2f
-            Bounds2f_Set INST_TEXT_X, drawY, INST_SCROLL_X - 0.001!, drawY + 0.999!, rowB
-            DIM isRowHovered AS _BYTE
-            IF NOT __TUI_IsInputBlockedByModal THEN
-                isRowHovered = Bounds2f_ContainsPoint(rowB, __TUI.mousePos) _ANDALSO __TUI.activeId = 0
-            END IF
-
-            DIM isSel AS _BYTE: isSel = (instIdx = selectedInst)
-            DIM isActive AS _BYTE: isActive = isInstActive(instIdx - 1)
-            IF isRowHovered THEN
-                IF isActive THEN
-                    COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ON_HOVER_BG
-                ELSE
-                    COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
-                END IF
-            ELSEIF isSel THEN
-                IF isActive THEN
-                    COLOR TUI_COLOR_GREEN, TUI_THEME_SEL_BG
-                ELSE
-                    COLOR TUI_THEME_SEL_FG, TUI_THEME_SEL_BG
-                END IF
-            ELSEIF isActive THEN
-                COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
-            ELSE
-                COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
-            END IF
-
-            DIM numStr AS STRING: numStr = RIGHT$("00" + _TOSTR$(instIdx), 3)
-            DIM rowStr AS STRING
-            rowStr = numStr + " " + iName + " " + iVol + " " + iSpd + " " + iLen + " " + iLoop + " " + iType + " "
-            _PRINTSTRING (INST_TEXT_X, drawY), LEFT$(rowStr, INST_TEXT_W)
-
-            ' Mouse click row selection
-            IF isRowHovered _ANDALSO TUI_IsMouseClickedInBounds(rowB) THEN
-                selectedInst = instIdx
-                TUI_ConsumeClick
-            END IF
+    DIM instIdx AS LONG
+    FOR instIdx = 1 TO totalInsts
+        DIM iName AS STRING: iName = player.instrument(instIdx - 1).caption
+        IF LEN(iName) > INST_NAME_W THEN
+            iName = LEFT$(iName, INST_NAME_W)
+        ELSE
+            iName = iName + SPACE$(INST_NAME_W - LEN(iName))
         END IF
-    NEXT r
 
-    ' Reset surface colors after table rows so selection/hover backgrounds never bleed into the scrollbar
+        DIM iVol AS STRING: iVol = _TOSTR$(player.instrument(instIdx - 1).volume)
+        IF LEN(iVol) < 3 THEN iVol = SPACE$(3 - LEN(iVol)) + iVol
+
+        DIM iSpd AS STRING: iSpd = _TOSTR$(player.instrument(instIdx - 1).c2Spd)
+        IF LEN(iSpd) < 6 THEN iSpd = SPACE$(6 - LEN(iSpd)) + iSpd
+
+        DIM iLen AS STRING: iLen = _TOSTR$(player.instrument(instIdx - 1).length)
+        IF LEN(iLen) < 7 THEN iLen = SPACE$(7 - LEN(iLen)) + iLen
+
+        DIM iLoop AS STRING
+        IF player.instrument(instIdx - 1).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
+            iLoop = "Yes "
+        ELSEIF player.instrument(instIdx - 1).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP THEN
+            iLoop = "Bidi"
+        ELSE
+            iLoop = "No  "
+        END IF
+
+        DIM iType AS STRING
+        SELECT CASE player.instrument(instIdx - 1).subtype
+            CASE __MODPLAYER_INSTRUMENT_AM_SYNTH: iType = "AM "
+            CASE __MODPLAYER_INSTRUMENT_FM_MELODY: iType = "OPL"
+            CASE __MODPLAYER_INSTRUMENT_FM_BASSDRUM: iType = "BD "
+            CASE __MODPLAYER_INSTRUMENT_FM_SNAREDRUM: iType = "SD "
+            CASE __MODPLAYER_INSTRUMENT_FM_TOMTOM: iType = "TT "
+            CASE __MODPLAYER_INSTRUMENT_FM_CYMBAL: iType = "CY "
+            CASE __MODPLAYER_INSTRUMENT_FM_HIHAT: iType = "HH "
+            CASE ELSE: iType = "PCM"
+        END SELECT
+
+        DIM numStr AS STRING: numStr = RIGHT$("00" + _TOSTR$(instIdx), 3)
+        instRows(instIdx) = LEFT$(numStr + " " + iName + " " + iVol + " " + iSpd + " " + iLen + " " + iLoop + " " + iType + " ", INST_TEXT_W)
+        instActive1(instIdx) = isInstActive(instIdx - 1)
+    NEXT instIdx
+
+    DIM instListOpts AS TUI_ListOptions
+    instListOpts.hoverSelect = _FALSE
+    instListOpts.hasActiveMask = _TRUE
+    instListOpts.gapWidth = 0
+    DIM dummyInstHScroll AS LONG: dummyInstHScroll = 1
     COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
-
-    ' Standalone Vertical Scrollbar at column 92 (rows 13 to 85, height 73, client area columns 5 to 92)
-    scrollOffset = TUI_ScrollBarVEx(INST_SCROLL_X, 13, maxRows, scrollOffset, maxRows, totalInsts, INST_TEXT_X, INST_TEXT_W + 1)
+    DIM ignoredInstAct AS LONG
+    ignoredInstAct = TUI_ListViewEx(INST_TEXT_X, 13, INST_TEXT_W + 1, maxRows, instRows(), totalInsts, selectedInst, scrollOffset, dummyInstHScroll, instActive1(), instListOpts)
 
     ' Right Panel: Lean Detailed Synth Inspector (columns 97 to 142, rows 10 to 86)
     TUI_Panel INSP_PANEL_X, 10, INSP_PANEL_W, 77, "Instrument Inspector", _TRUE
@@ -1250,115 +1217,30 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     TUI_Panel PL_PANEL_X, 10, PL_PANEL_W, 77, "Playback Queue (" + _TOSTR$(pl.count) + " Tracks)", _TRUE
 
     DIM maxNameLen AS LONG: maxNameLen = PL_NAME_W
+    REDIM plNames(1 TO _MAX(1, pl.count)) AS STRING
     DIM i AS LONG
     FOR i = 1 TO pl.count
-        IF LEN(pl.entries(i).fileName) > maxNameLen THEN maxNameLen = LEN(pl.entries(i).fileName)
+        plNames(i) = pl.entries(i).fileName
+        IF LEN(plNames(i)) > maxNameLen THEN maxNameLen = LEN(plNames(i))
     NEXT i
 
     STATIC plHScroll AS LONG
-    plHScroll = _CLAMP(plHScroll, 1, _MAX(1, maxNameLen - PL_NAME_W + 1))
-    DIM maxScroll AS LONG: maxScroll = _MAX(1, pl.count - PL_VIS_ROWS + 1)
-    scrollOffset = _CLAMP(scrollOffset, 1, maxScroll)
+    IF plHScroll < 1 THEN plHScroll = 1
 
-    DIM activated AS LONG
-    DIM r AS LONG
-    FOR r = 0 TO PL_VIS_ROWS - 1
-        DIM itemIdx AS LONG: itemIdx = scrollOffset + r
-        DIM drawY AS LONG: drawY = PL_LIST_Y + r
+    DIM plOpts AS TUI_ListOptions
+    plOpts.activeIdx = pl.currentIndex
+    plOpts.activeMarker = __UI_GLYPH_RIGHT_ARROW + " "
+    plOpts.showRowNumbers = _TRUE
+    plOpts.hoverSelect = _TRUE
+    plOpts.showHScroll = _TRUE
+    plOpts.hPageLen = PL_NAME_W
+    plOpts.hContentLen = maxNameLen
+    plOpts.gapWidth = 0
+    DIM dummyPlMask(1 TO 1) AS _BYTE
 
-        IF itemIdx <= pl.count THEN
-            DIM mark AS STRING: mark = _IIF(itemIdx = pl.currentIndex, __UI_GLYPH_RIGHT_ARROW + " ", "  ")
-            DIM pfx AS STRING: pfx = mark + RIGHT$("00" + _TOSTR$(itemIdx), 3) + ". "
-
-            DIM rawName AS STRING: rawName = pl.entries(itemIdx).fileName
-            DIM visName AS STRING
-            IF plHScroll > 1 THEN
-                IF LEN(rawName) >= plHScroll THEN
-                    visName = MID$(rawName, plHScroll, PL_NAME_W)
-                ELSE
-                    visName = ""
-                END IF
-            ELSE
-                visName = MID$(rawName, 1, PL_NAME_W)
-            END IF
-            IF LEN(visName) < PL_NAME_W THEN visName = visName + SPACE$(PL_NAME_W - LEN(visName))
-
-            DIM isSelected AS _BYTE: isSelected = (itemIdx = selectedItem)
-            DIM rowBounds AS Bounds2f
-            Bounds2f_Set PL_LIST_X, drawY, PL_VSCROLL_X - 0.001!, drawY + 0.999!, rowBounds
-            DIM isRowHovered AS _BYTE
-            IF NOT __TUI_IsInputBlockedByModal THEN
-                isRowHovered = Bounds2f_ContainsPoint(rowBounds, __TUI.mousePos) _ANDALSO __TUI.activeId = 0
-            END IF
-
-            IF isRowHovered THEN
-                selectedItem = itemIdx
-            END IF
-
-            IF isRowHovered _ANDALSO __TUI.activeId = 0 _ANDALSO TUI_IsMouseClickedInBounds(rowBounds) THEN
-                selectedItem = itemIdx
-                activated = itemIdx
-                TUI_ConsumeClick
-            END IF
-
-            IF isRowHovered THEN
-                COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
-                _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
-            ELSEIF isSelected THEN
-                COLOR TUI_THEME_SEL_FG, TUI_THEME_SEL_BG
-                _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
-            ELSE
-                IF itemIdx = pl.currentIndex THEN
-                    COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
-                    _PRINTSTRING (PL_LIST_X, drawY), mark
-                    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
-                    _PRINTSTRING (PL_LIST_X + LEN(mark), drawY), RIGHT$(pfx, LEN(pfx) - LEN(mark)) + visName
-                ELSE
-                    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
-                    _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
-                END IF
-            END IF
-        ELSE
-            COLOR TUI_THEME_SURFACE_BG, TUI_THEME_SURFACE_BG
-            _PRINTSTRING (PL_LIST_X, drawY), SPACE$(PL_TEXT_W)
-        END IF
-    NEXT r
-
-    ' Reset surface colors after list rows so selection/hover backgrounds never bleed into the scrollbars
     COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
-
-    ' Standalone Vertical Scrollbar at column 112 (rows 12 to 83, height 72, client columns 5 to 112)
-    ' Inherits Up, Down, PageUp, PageDown, Home, End, and mouse wheel
-    scrollOffset = TUI_ScrollBarVEx(PL_VSCROLL_X, PL_LIST_Y, PL_VIS_ROWS, scrollOffset, PL_VIS_ROWS, pl.count, PL_LIST_X, PL_TEXT_W + 1)
-
-    ' Standalone Horizontal Scrollbar spanning full list width at row 84 (columns 5 to 111, width 107)
-    ' Inherits Left and Right arrow keys
-    plHScroll = TUI_ScrollBarHEx(PL_LIST_X, PL_HSCROLL_Y, PL_TEXT_W, plHScroll, PL_NAME_W, maxNameLen, PL_LIST_Y, PL_VIS_ROWS + 1)
-
-    ' Enter key confirms selected item in playlist table
-    DIM tableBounds AS Bounds2f
-    Bounds2f_Set PL_LIST_X, PL_LIST_Y, PL_VSCROLL_X - 0.001!, PL_LIST_Y + PL_VIS_ROWS - 0.001!, tableBounds
-    IF NOT __TUI_IsInputBlockedByModal THEN
-        IF Bounds2f_ContainsPoint(tableBounds, __TUI.mousePos) THEN
-            IF Input_PeekKeyboardKey = KEY_ENTER THEN
-                Input_ConsumeKeyboardKey
-                IF selectedItem >= 1 _ANDALSO selectedItem <= pl.count THEN
-                    activated = selectedItem
-                END IF
-            END IF
-        END IF
-    END IF
-
-    ' Keep selection within visible bounds when scrollOffset was moved by vertical scrollbar
-    IF selectedItem < scrollOffset THEN
-        selectedItem = scrollOffset
-    ELSEIF pl.count > 0 _ANDALSO selectedItem >= scrollOffset + PL_VIS_ROWS THEN
-        selectedItem = scrollOffset + PL_VIS_ROWS - 1
-    END IF
-
-    ' Corner junction cell at (112, 84)
-    COLOR TUI_THEME_TRACK_FG, TUI_THEME_SURFACE_BG
-    _PRINTSTRING (PL_VSCROLL_X, PL_HSCROLL_Y), __TUI_GLYPH_CORNER_BR
+    DIM activated AS LONG
+    activated = TUI_ListViewEx(PL_LIST_X, PL_LIST_Y, PL_TEXT_W + 1, PL_VIS_ROWS, plNames(), pl.count, selectedItem, scrollOffset, plHScroll, dummyPlMask(), plOpts)
 
     IF activated > 0 THEN
         pl.currentIndex = activated
@@ -1820,18 +1702,18 @@ SUB UI_RenderHelpModal (showHelpModal AS _BYTE)
     COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
     _PRINTSTRING (18, 37), "Playback & Transport Controls:"
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (20, 38), "F8 / Space / Pad X    Play / Pause playback"
-    _PRINTSTRING (74, 38), "Left / Right / DPad   Jump previous / next order"
+    _PRINTSTRING (20, 38), "F8                    Play / Pause playback"
+    _PRINTSTRING (74, 38), "F11                   Cycle loop mode"
     _PRINTSTRING (20, 39), "F9                    Previous track in playlist"
-    _PRINTSTRING (74, 39), "+ / - / Pad Triggers  Master volume up / down"
+    _PRINTSTRING (74, 39), "F12                   Quit MOD Player"
     _PRINTSTRING (20, 40), "F10                   Next track in playlist"
-    _PRINTSTRING (74, 40), "S / M                 Solo / Mute channel"
-    _PRINTSTRING (20, 41), "F11 / L               Toggle song loop mode"
-    _PRINTSTRING (74, 41), "Home / End            Top / bottom of active list"
-    _PRINTSTRING (20, 42), "F12                   Quit MOD Player"
-    _PRINTSTRING (74, 42), "PageUp / PageDown     Fast scroll pattern / lists"
-    _PRINTSTRING (20, 43), "Esc                   Close Help / Stop / Quit"
-    _PRINTSTRING (74, 43), "B                     Cycle background effect"
+    _PRINTSTRING (74, 40), "Esc                   Close Help / Stop / Quit"
+    _PRINTSTRING (20, 41), "POS: Bar (Focus/Hov)  Arrows / PgUp / PgDn / Home / End"
+    _PRINTSTRING (74, 41), "VOL Slider (Foc/Hov)  Arrows / + - / Wheel"
+    _PRINTSTRING (20, 42), "Tabs (Tab-Focused)    Left / Right / Home / End"
+    _PRINTSTRING (74, 42), "Channel Badges        Click Mute / R-Click Solo"
+    _PRINTSTRING (20, 43), "Home / End            Top / bottom of list or view"
+    _PRINTSTRING (74, 43), "PageUp / PageDown     Fast scroll active view"
 
     COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
     _PRINTSTRING (18, 45), "Loading Files & Command Line:"
@@ -1843,23 +1725,17 @@ SUB UI_RenderHelpModal (showHelpModal AS _BYTE)
     COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
     _PRINTSTRING (18, 50), "Mouse, Keyboard & Controller Navigation:"
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (20, 51), "Tab / Shift+Tab       Cycle focus between buttons and tabs (double border shows focus)"
-    _PRINTSTRING (20, 52), "Enter / Space / Pad A Activate focused button, tab stop, or select list item"
+    _PRINTSTRING (20, 51), "Tab / Shift+Tab       Cycle focus between widgets (double border shows focus)"
+    _PRINTSTRING (20, 52), "Enter / Space / Pad A Activate focused button, tab stop, or list item"
     _PRINTSTRING (20, 53), "Left Click / Drag     Click buttons/tabs, drag volume slider, seek bar, scrollbars"
-    _PRINTSTRING (20, 54), "Right Click           Quick-solo channel in Tracker and Mixer views"
-    _PRINTSTRING (20, 55), "Mouse Wheel           Scroll pattern rows, channels, playlist, or instruments"
+    _PRINTSTRING (20, 54), "Right Click           Quick-solo channel in Tracker view"
+    _PRINTSTRING (20, 55), "Mouse Wheel           Scroll hovered widget (Shift+Wheel scrolls horizontally)"
 
     COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
     _PRINTSTRING (25, 57), "Background Effects (8 Modes): Stars, Snakes, Fireworks, Fire, Plasma, Balls, Matrix, Fish Tank"
 
     IF TUI_Button(59, 60, 28, "Close Help (F1 / Esc)") THEN
         showHelpModal = _FALSE
-    END IF
-
-    ' Absorb any unhandled mouse click while modal dialog is active
-    SHARED __TUI AS __TUI_Context
-    IF __TUI.mouseClickedL THEN
-        TUI_ConsumeClick
     END IF
 
     TUI_ModalEnd

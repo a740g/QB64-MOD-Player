@@ -5147,26 +5147,46 @@ SUB Test_TUI
     TEST_CHECK __TUI.widgetCount = 2, "TUI_ScrollList registered with composite widgets"
     TUI_End
 
-    ' Test 2: Scrollbar Down Arrow click increments scrollOffset
+    ' Test 2: Scrollbar Down Arrow press advances once and release does NOT double-step
     TUI_Begin
     ' List at (10, 5), w=25, h=5. xScroll = 10 + 25 - 1 = 34. Down arrow is at row 5 + 5 - 1 = 9
     Vector2f_Set 34!, 9!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM downItem AS LONG
     downItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
-    TEST_CHECK listScroll = 2, "Scrollbar down arrow click advances scrollOffset to 2"
-    TEST_CHECK downItem = 0, "Down arrow click does not activate any list item"
+    TEST_CHECK listScroll = 2, "Scrollbar down arrow press advances scrollOffset to 2"
+    TEST_CHECK downItem = 0, "Down arrow press does not activate any list item"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 34!, 9!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    downItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    TEST_CHECK listScroll = 2, "Scrollbar down arrow release does not double-step"
     TUI_End
 
-    ' Test 3: Scrollbar Up Arrow click decrements scrollOffset
+    ' Test 3: Scrollbar Up Arrow press decrements once and release does NOT double-step
     TUI_Begin
     ' Up arrow is at row 5, col 34
     Vector2f_Set 34!, 5!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM upItem AS LONG
     upItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
-    TEST_CHECK listScroll = 1, "Scrollbar up arrow click decrements scrollOffset back to 1"
-    TEST_CHECK upItem = 0, "Up arrow click does not activate any list item"
+    TEST_CHECK listScroll = 1, "Scrollbar up arrow press decrements scrollOffset back to 1"
+    TEST_CHECK upItem = 0, "Up arrow press does not activate any list item"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 34!, 5!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    upItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    TEST_CHECK listScroll = 1, "Scrollbar up arrow release does not double-step"
     TUI_End
 
     ' Test 4: Forgiving scrollbar thumb drag drifting horizontally outside list hitbox
@@ -5193,16 +5213,25 @@ SUB Test_TUI
     TEST_CHECK hovItem = 0, "Hover alone does not activate item"
     TUI_End
 
-    ' Test 6: Keyboard navigation inherited via vertical scrollbar in ScrollList
+    ' Test 6: Keyboard navigation moves selection within viewport first, then scrolls
     TUI_Begin
     Vector2f_Set 15!, 5!, __TUI.mousePos ' Mouse inside list bounds
     listSel = 1
     listScroll = 1
     __Input.kbdKeyCode = _KEY_DOWN
     DIM kdItem AS LONG: kdItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
-    TEST_CHECK listScroll = 2, "Down arrow scrolls listOffset to 2 via vertical scrollbar"
-    TEST_CHECK listSel = 2, "Selected index clamped within visible rows to 2"
+    TEST_CHECK listSel = 2, "Down arrow moves selection within viewport to 2"
+    TEST_CHECK listScroll = 1, "Viewport does not scroll while selection remains visible"
     TEST_CHECK kdItem = 0, "Down arrow does not activate item"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 15!, 5!, __TUI.mousePos
+    listSel = 5
+    listScroll = 1
+    __Input.kbdKeyCode = _KEY_DOWN
+    kdItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    TEST_CHECK listSel = 6, "Down arrow advances selection past bottom visible row to 6"
+    TEST_CHECK listScroll = 2, "Viewport scrolls down to 2 when selection exits bottom"
     TUI_End
 
     ' Test 7: Enter key activates selected item
@@ -5258,29 +5287,56 @@ SUB Test_TUI
     TEST_CHECK sbvDis = 1, "TUI_ScrollBarV ignores clicks when disabled (totalSize <= pageSize)"
     TUI_End
 
-    ' 3. Down arrow single click (row 24)
+    ' 3. Down arrow single press/release (row 24) - no double-step
     TUI_Begin
     Vector2f_Set 10!, 24!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbvDown AS LONG: sbvDown = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
-    TEST_CHECK sbvDown = 2, "TUI_ScrollBarV Down Arrow increments offset"
+    TEST_CHECK sbvDown = 2, "TUI_ScrollBarV Down Arrow press increments offset"
+    TEST_CHECK __TUI.focusedId = 1, "TUI_ScrollBarV updates focusedId on press"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 10!, 24!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    sbvDown = TUI_ScrollBarV(10, 5, 20, sbvDown, 5, 20)
+    TEST_CHECK sbvDown = 2, "TUI_ScrollBarV Down Arrow release does not double-step"
     TUI_End
 
-    ' 4. Up arrow single click (row 5)
+    ' 4. Up arrow single press/release (row 5) - no double-step
     TUI_Begin
     Vector2f_Set 10!, 5!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbvUp AS LONG: sbvUp = TUI_ScrollBarV(10, 5, 20, 2, 5, 20)
-    TEST_CHECK sbvUp = 1, "TUI_ScrollBarV Up Arrow decrements offset"
+    TEST_CHECK sbvUp = 1, "TUI_ScrollBarV Up Arrow press decrements offset"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 10!, 5!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    sbvUp = TUI_ScrollBarV(10, 5, 20, sbvUp, 5, 20)
+    TEST_CHECK sbvUp = 1, "TUI_ScrollBarV Up Arrow release does not double-step"
     TUI_End
 
-    ' 5. Page Down track click below thumb (row 18)
+    ' 5. Page Down track press below thumb (row 18)
     TUI_Begin
     Vector2f_Set 10!, 18!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbvPageDn AS LONG: sbvPageDn = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
-    TEST_CHECK sbvPageDn > 1, "TUI_ScrollBarV Page Down advances by page step"
+    TEST_CHECK sbvPageDn = 5, "TUI_ScrollBarV Page Down advances by pageSize - 1 (4)"
     TUI_End
+    __TUI.activeId = 0
+    __TUI.activePart = 0
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
 
     ' 6. Forgiving thumb drag with horizontal pointer drift (x=80 vs x=10)
     TUI_Begin
@@ -5326,29 +5382,56 @@ SUB Test_TUI
     TEST_CHECK sbhDis = 1, "TUI_ScrollBarH ignores clicks when disabled"
     TUI_End
 
-    ' 3. Right arrow single click (col 49)
+    ' 3. Right arrow single press/release (col 49) - no double-step
     TUI_Begin
     Vector2f_Set 49!, 5!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbhRight AS LONG: sbhRight = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
-    TEST_CHECK sbhRight = 2, "TUI_ScrollBarH Right Arrow increments offset"
+    TEST_CHECK sbhRight = 2, "TUI_ScrollBarH Right Arrow press increments offset"
+    TEST_CHECK __TUI.focusedId = 1, "TUI_ScrollBarH updates focusedId on press"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 49!, 5!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    sbhRight = TUI_ScrollBarH(10, 5, 40, sbhRight, 8, 32)
+    TEST_CHECK sbhRight = 2, "TUI_ScrollBarH Right Arrow release does not double-step"
     TUI_End
 
-    ' 4. Left arrow single click (col 10)
+    ' 4. Left arrow single press/release (col 10) - no double-step
     TUI_Begin
     Vector2f_Set 10!, 5!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbhLeft AS LONG: sbhLeft = TUI_ScrollBarH(10, 5, 40, 2, 8, 32)
-    TEST_CHECK sbhLeft = 1, "TUI_ScrollBarH Left Arrow decrements offset"
+    TEST_CHECK sbhLeft = 1, "TUI_ScrollBarH Left Arrow press decrements offset"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 10!, 5!, __TUI.mousePos
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+    __TUI.mouseClickedL = _TRUE
+    sbhLeft = TUI_ScrollBarH(10, 5, 40, sbhLeft, 8, 32)
+    TEST_CHECK sbhLeft = 1, "TUI_ScrollBarH Left Arrow release does not double-step"
     TUI_End
 
-    ' 5. Page Right track click (col 35)
+    ' 5. Page Right track press (col 35)
     TUI_Begin
     Vector2f_Set 35!, 5!, __TUI.mousePos
-    __TUI.mouseClickedL = _TRUE
+    __TUI.mousePressedL = _TRUE
+    __TUI.mouseDownL = _TRUE
+    __TUI.mouseClickedL = _FALSE
     DIM sbhPageR AS LONG: sbhPageR = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
-    TEST_CHECK sbhPageR > 1, "TUI_ScrollBarH Page Right advances by page step"
+    TEST_CHECK sbhPageR = 8, "TUI_ScrollBarH Page Right advances by pageSize - 1 (7)"
     TUI_End
+    __TUI.activeId = 0
+    __TUI.activePart = 0
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
 
     ' 6. Forgiving thumb drag with vertical pointer drift (y=40 vs y=5)
     TUI_Begin
@@ -5565,6 +5648,157 @@ SUB Test_TUI
     DIM normalBtnClicked AS _BYTE: normalBtnClicked = TUI_Button(10, 10, 10, "Normal")
     TEST_CHECK normalBtnClicked, "Normal button works after modal is dismissed"
     TUI_End
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "TUI: Widget-Driven Scroll, Focus, Tab, List, and Modal Contracts"
+    ' 1. Input wheel consumption and Home/End nav helpers
+    __Input.mse.scrollWheelValue = -2!
+    Input_ConsumeMouseScrollWheel
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Input_ConsumeMouseScrollWheel clears wheel delta"
+    __Input.kbdKeyCode = 100207&
+    TEST_CHECK Input_NavHome, "Input_NavHome detects keypad Home"
+    __Input.kbdKeyCode = 100201&
+    TEST_CHECK Input_NavEnd, "Input_NavEnd detects keypad End"
+    Input_ConsumeKeyboardKey
+
+    ' 2. Sticky focus regression: focusedId without hasNavFocus must NOT hijack keys or wheel
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _FALSE
+    __Input.kbdKeyCode = _KEY_DOWN
+    __Input.mse.scrollWheelValue = -1!
+    DIM stickyV AS LONG: stickyV = TUI_ScrollBarVEx(10, 5, 10, 1, 5, 20, 10, 20)
+    TEST_CHECK stickyV = 1, "TUI_ScrollBarVEx ignores keys/wheel when focusedId lacks hasNavFocus"
+    TEST_CHECK Input_PeekKeyboardKey = _KEY_DOWN, "Unfocused scrollbar leaves keyboard key intact"
+    TEST_CHECK Input_GetMouseScrollWheelValue = -1!, "Unfocused scrollbar leaves wheel delta intact"
+    Input_ConsumeKeyboardKey
+    Input_ConsumeMouseScrollWheel
+    TUI_End
+
+    ' 3. hotId is set only on barB, not clientB
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    DIM hotCheckV AS LONG: hotCheckV = TUI_ScrollBarVEx(10, 5, 10, 1, 5, 20, 10, 20)
+    TEST_CHECK __TUI.hotId = 0, "TUI_ScrollBarVEx does not claim hotId when only client area is hovered"
+    TUI_End
+
+    ' 4. Full key set on TUI_ScrollBarHEx (PageUp, PageDown, Home, End, Up, Down)
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_PAGEDOWN
+    DIM hKeyRes AS LONG: hKeyRes = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 8, "TUI_ScrollBarHEx PageDown advances by pageSize - 1"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_END
+    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, hKeyRes, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 25, "TUI_ScrollBarHEx End jumps to maxOffset"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_HOME
+    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, hKeyRes, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 1, "TUI_ScrollBarHEx Home jumps to 1"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_DOWN
+    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 2, "TUI_ScrollBarHEx Down increments offset on H-only pane"
+    TUI_End
+
+    ' 5. Dual-scrollbar wheel consumption: plain wheel goes to V only
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = -1!
+    DIM dV AS LONG: dV = TUI_ScrollBarVEx(30, 5, 10, 1, 5, 20, 10, 21)
+    DIM dH AS LONG: dH = TUI_ScrollBarHEx(10, 15, 20, 1, 8, 32, 5, 11)
+    TEST_CHECK dV = 4, "V-scrollbar consumes plain mouse wheel (3 lines)"
+    TEST_CHECK dH = 1, "Paired H-scrollbar does not double-consume plain wheel"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Wheel delta consumed after V-scrollbar handles it"
+    TUI_End
+
+    ' 6. TUI_ListViewEx navigates even when totalItems <= h and respects hoverSelect = FALSE
+    DIM shortItems(1 TO 3) AS STRING
+    shortItems(1) = "Alpha": shortItems(2) = "Beta": shortItems(3) = "Gamma"
+    DIM shortMask(1 TO 3) AS _BYTE
+    DIM lvOpts AS TUI_ListOptions
+    lvOpts.hoverSelect = _FALSE
+    lvOpts.gapWidth = 0
+    DIM lvSel AS LONG: lvSel = 1
+    DIM lvScr AS LONG: lvScr = 1
+    DIM lvHScr AS LONG: lvHScr = 1
+    TUI_Begin
+    Vector2f_Set 12!, 7!, __TUI.mousePos ' Hover row 3 (Gamma)
+    __Input.kbdKeyCode = _KEY_DOWN
+    DIM lvAct AS LONG: lvAct = TUI_ListViewEx(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
+    TEST_CHECK lvSel = 2, "ListViewEx Down moves selection even when totalItems <= h and ignores hover when hoverSelect=FALSE"
+    TEST_CHECK lvAct = 0, "Down arrow does not activate list item"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 12!, 7!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_END
+    lvAct = TUI_ListViewEx(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
+    TEST_CHECK lvSel = 3, "ListViewEx End jumps to last item when totalItems <= h"
+    TUI_End
+
+    ' 7. TUI_ProgressBar and TUI_Slider wheel and Home/End
+    TUI_Begin
+    Vector2f_Set 55!, 10!, __TUI.mousePos
+    __Input.kbdKeyCode = _KEY_END
+    DIM pbEnd AS LONG: pbEnd = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    TEST_CHECK pbEnd = 15, "TUI_ProgressBar End jumps to maxVal"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 86!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = 1!
+    DIM slWheel AS SINGLE: slWheel = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!, "VOL")
+    TEST_CHECK slWheel > 0.5!, "TUI_Slider mouse wheel adjusts value upward"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "TUI_Slider consumes mouse wheel delta"
+    TUI_End
+
+    ' 8. TUI_TabBarEx Left/Right/Home/End skips disabled tabs when focused
+    DIM tbCaps(1 TO 4) AS STRING
+    tbCaps(1) = "One": tbCaps(2) = "Two": tbCaps(3) = "Three": tbCaps(4) = "Four"
+    DIM tbSel AS LONG: tbSel = 1
+    DIM tbDisMask AS _UNSIGNED LONG: tbDisMask = &H02& ' Disable tab 2
+    TUI_Begin
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = _KEY_RIGHT
+    DIM tbChg AS _BYTE: tbChg = TUI_TabBarEx(10, 5, 0, 0, 0, 0, tbCaps(), 4, tbSel, tbDisMask)
+    TEST_CHECK tbChg, "TUI_TabBarEx reports change on Right arrow"
+    TEST_CHECK tbSel = 3, "TUI_TabBarEx Right skips disabled tab 2 to select tab 3"
+    TEST_CHECK __TUI.focusedId = 2, "TUI_TabBarEx moves focusedId to widget ID of tab 3 (2)"
+    TUI_End
+
+    ' 9. Modal focus trapping and wheel/key absorption (while keeping ESC)
+    TUI_Begin
+    TUI_SetModalState _TRUE, 15, 25, 80, 30
+    __TUI.focusedId = 1
+    __TUI.navNext = _TRUE
+    DIM preModalBtn AS _BYTE: preModalBtn = TUI_Button(2, 2, 8, "BG")
+    TUI_ModalBegin
+    DIM mBtn1 AS _BYTE: mBtn1 = TUI_Button(20, 30, 10, "M1")
+    __Input.mse.scrollWheelValue = -3!
+    __Input.kbdKeyCode = _KEY_PAGEDOWN
+    TUI_ModalEnd
+    TUI_End
+    TEST_CHECK __TUI.focusedId = 2, "Modal traps Tab focus inside modal widget range"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "TUI_ModalEnd consumes unhandled mouse wheel"
+    TEST_CHECK Input_PeekKeyboardKey = 0, "TUI_ModalEnd consumes unhandled non-ESC keys"
+
+    TUI_Begin
+    TUI_SetModalState _TRUE, 15, 25, 80, 30
+    TUI_ModalBegin
+    __Input.kbdKeyCode = _KEY_ESC
+    TUI_ModalEnd
+    TUI_End
+    TEST_CHECK Input_PeekKeyboardKey = _KEY_ESC, "TUI_ModalEnd preserves ESC for modal dismissal"
+    Input_ConsumeKeyboardKey
+    TUI_SetModalState _FALSE, 0, 0, 0, 0
     TEST_CASE_END
 END SUB
 
@@ -6198,6 +6432,20 @@ SUB Test_UI_Views
     UI_SplitCommentLines manyComment, parsedLines(), parsedCount, parsedMaxLen
     TEST_CHECK parsedCount = 520, "Dynamic growth handles more than 500 comment lines"
     TEST_CHECK parsedLines(520) = "L520", "Line 520 preserved without truncation"
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Channel Header Uses Full Client Area H-Scrollbar"
+    SHARED __TUI AS __TUI_Context
+    SHARED __Input AS __Input
+    DIM chOff AS LONG: chOff = 0
+    TUI_Begin
+    Vector2f_Set 50!, 60!, __TUI.mousePos ' Inside Tracker pattern grid (rows 10..87)
+    __Input.mse.scrollWheelValue = -1!
+    DIM visCh AS LONG: visCh = __UI_DrawChannelScrollHeader(16, 8, chOff, 10, 78)
+    TEST_CHECK visCh = 8, "Visible channels clamped to 8"
+    TEST_CHECK chOff = 3, "Mouse wheel over Tracker grid scrolls H-scrollbar by 3 channels"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Tracker grid wheel consumed by H-scrollbar"
+    TUI_End
     TEST_CASE_END
 END SUB
 

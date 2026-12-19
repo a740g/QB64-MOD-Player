@@ -527,9 +527,14 @@ END FUNCTION
 
 ''' @brief Alias of Input_GetMouseScrollWheelValue.
 FUNCTION Input_GetMouseWheel!
-    SHARED __Input AS __Input
-    Input_GetMouseWheel = __Input.mse.scrollWheelValue
+    Input_GetMouseWheel = Input_GetMouseScrollWheelValue
 END FUNCTION
+
+''' @brief Explicitly consumes the accumulated mouse scroll wheel delta for the rest of the frame.
+SUB Input_ConsumeMouseScrollWheel
+    SHARED __Input AS __Input
+    __Input.mse.scrollWheelValue = 0!
+END SUB
 
 ''' @brief Checks if a mouse button is currently held down.
 FUNCTION Input_IsMouseButtonDown%% (button AS LONG)
@@ -869,6 +874,18 @@ END FUNCTION
 FUNCTION Input_NavPageDown%%
     SHARED __Input AS __Input
     Input_NavPageDown = __Input.navPageDown
+END FUNCTION
+
+''' @brief TUI navigation: returns true if Home was triggered (Home or Keypad Home).
+FUNCTION Input_NavHome%%
+    SHARED __Input AS __Input
+    Input_NavHome = (__Input.kbdKeyCode = _KEY_HOME _ORELSE __Input.kbdKeyCode = 100207&)
+END FUNCTION
+
+''' @brief TUI navigation: returns true if End was triggered (End or Keypad End).
+FUNCTION Input_NavEnd%%
+    SHARED __Input AS __Input
+    Input_NavEnd = (__Input.kbdKeyCode = _KEY_END _ORELSE __Input.kbdKeyCode = 100201&)
 END FUNCTION
 
 ''' @brief Returns true if window resize or close occurred.
