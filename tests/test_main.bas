@@ -5145,6 +5145,29 @@ SUB Test_UI_Views
     TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_SAMPLE_OFFSET, _TRUE) = TUI_COLOR_BRIGHT_WHITE, "Sample offset switches to bright white on blue highlight"
     TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_ARPEGGIO_MEMORY, _FALSE) = TUI_COLOR_LIGHT_CYAN, "Arpeggio memory uses light cyan"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Tracker Layout Geometry"
+    DIM tStartX AS LONG, tWidth AS LONG
+    UI_GetTrackerLayout 8, tStartX, tWidth
+    TEST_CHECK tWidth = 140, "8-channel tracker width matches scrollbar width 140"
+    TEST_CHECK tStartX = 3, "8-channel tracker starts at col 3 (cols 3..142)"
+
+    UI_GetTrackerLayout 4, tStartX, tWidth
+    TEST_CHECK tWidth = 76, "4-channel tracker width is 76"
+    TEST_CHECK tStartX = 35, "4-channel tracker centers symmetrically at col 35"
+
+    UI_GetTrackerLayout 6, tStartX, tWidth
+    TEST_CHECK tWidth = 108, "6-channel tracker width is 108"
+    TEST_CHECK tStartX = 19, "6-channel tracker centers symmetrically at col 19"
+
+    UI_GetTrackerLayout 0, tStartX, tWidth
+    TEST_CHECK tWidth = 28, "Zero channels clamped to 1 channel (width 28)"
+    TEST_CHECK tStartX = 59, "Clamped 1-channel tracker centers at col 59"
+
+    UI_GetTrackerLayout 12, tStartX, tWidth
+    TEST_CHECK tWidth = 140, "12 channels clamped to 8 visible channels"
+    TEST_CHECK tStartX = 3, "Clamped 8-channel tracker starts at col 3"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."

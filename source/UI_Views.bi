@@ -30,6 +30,10 @@ CONST UI_VIEW_MODE_VISUALIZER% = 6%
 CONST UI_SCREEN_WIDTH& = 144&
 CONST UI_SCREEN_HEIGHT& = 90&
 CONST UI_TRACKER_VISIBLE_CHANNELS& = 8&
+CONST UI_TRACKER_GRID_X& = 3&
+CONST UI_TRACKER_GRID_W& = 140&
+CONST UI_TRACKER_PATCOL_W& = 11&
+CONST UI_TRACKER_CHAN_STRIDE& = 16& ' 1 divider + 1 pad + 13 content + 1 pad
 
 ' Application UI action events
 CONST UI_ACTION_NONE%% = 0%%
@@ -583,6 +587,16 @@ FUNCTION UI_GetEffectColor& (nFx AS LONG, onHighlight AS _BYTE)
     END SELECT
 END FUNCTION
 
+''' @brief Computes starting column and total width to center the tracker matrix in cols 3..142.
+''' @param visCount Number of visible channels (1 to UI_TRACKER_VISIBLE_CHANNELS).
+''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
+''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
+SUB UI_GetTrackerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+    DIM clampedVis AS LONG: clampedVis = _CLAMP(visCount, 1, UI_TRACKER_VISIBLE_CHANNELS)
+    outMatrixW = UI_TRACKER_PATCOL_W + clampedVis * UI_TRACKER_CHAN_STRIDE + 1
+    outStartX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - outMatrixW) \ 2
+END SUB
+
 ''' @brief Renders View 1: Multi-channel tracker pattern matrix with 8-channel viewport.
 ''' @param player The active MODPlayer instance.
 ''' @param chanOffset In/Out: 0-based channel viewport offset (0, 8, 16, 24...).
@@ -599,24 +613,34 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     DIM endCh AS LONG: endCh = _MIN(totalChans, chanOffset + UI_TRACKER_VISIBLE_CHANNELS)
     DIM pageInfo AS STRING
     pageInfo = "Channels " + _TOSTR$(chanOffset + 1) + " - " + _TOSTR$(endCh) + " of " + _TOSTR$(totalChans)
-    DIM infoX AS LONG: infoX = 72 - (LEN(pageInfo) \ 2)
+    DIM infoX AS LONG: infoX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - LEN(pageInfo)) \ 2
     COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
     _PRINTSTRING (infoX, 9), pageInfo
 
     ' Horizontal channel scrollbar (columns 3 to 142, width 140, row 10)
     DIM newChOffset1 AS LONG
-    newChOffset1 = TUI_ScrollBarH(3, 10, 140, chanOffset + 1, UI_TRACKER_VISIBLE_CHANNELS, totalChans)
+    newChOffset1 = TUI_ScrollBarH(UI_TRACKER_GRID_X, 10, UI_TRACKER_GRID_W, chanOffset + 1, UI_TRACKER_VISIBLE_CHANNELS, totalChans)
     chanOffset = newChOffset1 - 1
+
+    DIM visCount AS LONG: visCount = _MIN(UI_TRACKER_VISIBLE_CHANNELS, totalChans - chanOffset)
+    DIM matrixX AS LONG, matrixW AS LONG
+    UI_GetTrackerLayout visCount, matrixX, matrixW
+    DIM div0X AS LONG: div0X = matrixX + UI_TRACKER_PATCOL_W
+    DIM endDivX AS LONG: endDivX = matrixX + matrixW - 1
 
     ' Pattern Header Row (row 12)
     COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
-    _PRINTSTRING (3, 12), " PAT:ROW  "
+    _PRINTSTRING (matrixX, 12), SPACE$(matrixW)
+    _PRINTSTRING (matrixX, 12), "  PAT:ROW  "
 
-    DIM visCount AS LONG: visCount = _MIN(UI_TRACKER_VISIBLE_CHANNELS, totalChans - chanOffset)
     DIM vc AS LONG
     FOR vc = 0 TO visCount - 1
         DIM ch AS LONG: ch = chanOffset + vc
-        DIM chBadgeX AS LONG: chBadgeX = 14 + vc * 16
+        DIM divX AS LONG: divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
+        DIM chBadgeX AS LONG: chBadgeX = divX + 2
+
+        COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+        _PRINTSTRING (divX, 12), __UI_GLYPH_VLINE
 
         DIM chSub AS STRING: chSub = MODPlayer_GetChannelSubtypeCaption(player, ch)
         DIM badgeText AS STRING
@@ -636,8 +660,10 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         END IF
 
         COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
-        _PRINTSTRING (chBadgeX + 4, 12), " S# FX OP   "
+        _PRINTSTRING (chBadgeX + 4, 12), " S# FX OP"
     NEXT vc
+    COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+    _PRINTSTRING (endDivX, 12), __UI_GLYPH_VLINE
 
     ' Pattern data matrix: rows 13 to 86 (74 rows visible!)
     DIM centerLine AS LONG: centerLine = 50
@@ -693,7 +719,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             IF isPlayhead THEN
                 rowBg = TUI_COLOR_BLUE
                 COLOR TUI_COLOR_BRIGHT_WHITE, rowBg
-                _PRINTSTRING (3, r), SPACE$(139)
+                _PRINTSTRING (matrixX, r), SPACE$(matrixW)
             ELSE
                 rowBg = TUI_COLOR_BLACK
             END IF
@@ -706,12 +732,13 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             IF isPlayhead THEN
                 emptyFg = TUI_COLOR_CYAN
                 divFg = TUI_COLOR_CYAN
-            ELSEIF isMeasure THEN
-                emptyFg = TUI_COLOR_WHITE
-                divFg = TUI_COLOR_WHITE
             ELSE
-                emptyFg = TUI_COLOR_GRAY
                 divFg = TUI_COLOR_GRAY
+                IF isMeasure THEN
+                    emptyFg = TUI_COLOR_WHITE
+                ELSE
+                    emptyFg = TUI_COLOR_GRAY
+                END IF
             END IF
 
             DIM hdrFg AS _UNSIGNED LONG
@@ -728,19 +755,23 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             IF LEN(pStr) < 2 THEN pStr = "0" + pStr
             DIM rStr AS STRING: rStr = _TOSTR$(dispRow)
             IF LEN(rStr) < 2 THEN rStr = "0" + rStr
-            rowHdr = "  " + pStr + ":" + rStr + "  "
+            DIM coreHdr AS STRING: coreHdr = pStr + ":" + rStr
+            DIM hdrPadL AS LONG: hdrPadL = _MAX(0, (UI_TRACKER_PATCOL_W - LEN(coreHdr)) \ 2)
+            rowHdr = LEFT$(SPACE$(hdrPadL) + coreHdr + SPACE$(UI_TRACKER_PATCOL_W), UI_TRACKER_PATCOL_W)
             COLOR hdrFg, rowBg
-            _PRINTSTRING (3, r), rowHdr
+            _PRINTSTRING (matrixX, r), rowHdr
 
             DIM mutedFg AS _UNSIGNED LONG
             IF isPlayhead THEN mutedFg = TUI_COLOR_WHITE ELSE mutedFg = TUI_COLOR_GRAY
 
             FOR vc = 0 TO visCount - 1
                 ch = chanOffset + vc
-                DIM cellX AS LONG: cellX = 14 + vc * 16
+                divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
+                DIM cellX AS LONG: cellX = divX + 2
 
+                ' Leading divider (1 space left and 1 space right of each 13-col channel slot)
                 COLOR divFg, rowBg
-                _PRINTSTRING (cellX - 1, r), __UI_GLYPH_VLINE
+                _PRINTSTRING (divX, r), __UI_GLYPH_VLINE
 
                 DIM nNote AS LONG: nNote = player.pattern(drawP).note(dispRow, ch).note
                 DIM nSmp AS LONG: nSmp = player.pattern(drawP).note(dispRow, ch).instrument
@@ -769,7 +800,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
 
                 IF MODPlayer_IsChannelMuted(player, ch) THEN
                     COLOR mutedFg, rowBg
-                    _PRINTSTRING (cellX + 1, r), noteStr + " " + smpStr + " " + fxCodeStr + " " + opStr
+                    _PRINTSTRING (cellX, r), noteStr + "  " + smpStr + " " + fxCodeStr + " " + opStr
                 ELSE
                     IF nNote = __MODPLAYER_NOTE_NONE THEN
                         COLOR emptyFg, rowBg
@@ -778,7 +809,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                     ELSE
                         COLOR TUI_COLOR_BRIGHT_WHITE, rowBg
                     END IF
-                    _PRINTSTRING (cellX + 1, r), noteStr
+                    _PRINTSTRING (cellX, r), noteStr
 
                     IF nSmp = 0 THEN COLOR emptyFg, rowBg ELSE COLOR TUI_COLOR_YELLOW, rowBg
                     _PRINTSTRING (cellX + 5, r), smpStr
@@ -794,6 +825,8 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                     END IF
                 END IF
             NEXT vc
+            COLOR divFg, rowBg
+            _PRINTSTRING (endDivX, r), __UI_GLYPH_VLINE
 
             ' Advance row
             dispRow = dispRow + 1
@@ -803,24 +836,29 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             END IF
         ELSE
             COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-            _PRINTSTRING (3, r), "  --:--   " + SPACE$(129)
+            _PRINTSTRING (matrixX, r), "   --:--   " + SPACE$(matrixW - UI_TRACKER_PATCOL_W)
         END IF
     NEXT r
 
     ' Row 87: Voice volume & balance for visible channels
     COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (3, 87), " VOL/PAN: "
+    _PRINTSTRING (matrixX, 87), "  VOL/PAN  "
     FOR vc = 0 TO visCount - 1
         ch = chanOffset + vc
-        cellX = 14 + vc * 16
+        divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
+        cellX = divX + 2
+        COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+        _PRINTSTRING (divX, 87), __UI_GLYPH_VLINE
+
         DIM vV AS LONG: vV = _CLAMP(CLNG(SoftSynth_GetVoiceVolume(player.synth, ch) * 100!), 0, 100)
         DIM vB AS LONG: vB = _CLAMP(CLNG(SoftSynth_GetVoiceBalance(player.synth, ch) * 100!), -100, 100)
         DIM vpStr AS STRING
-        vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + " P:" + RIGHT$("    " + _TOSTR$(vB), 4)
-        IF LEN(vpStr) < 14 THEN vpStr = vpStr + SPACE$(14 - LEN(vpStr))
+        vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + "  P:" + RIGHT$("    " + _TOSTR$(vB), 4)
         COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-        _PRINTSTRING (cellX, 87), " " + vpStr
+        _PRINTSTRING (cellX, 87), vpStr
     NEXT vc
+    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    _PRINTSTRING (endDivX, 87), __UI_GLYPH_VLINE
 END SUB
 
 ''' @brief Renders View 3: 32-Channel Console Mixer with VU meters, pan pots, and mute/solo.
