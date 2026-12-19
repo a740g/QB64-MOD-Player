@@ -1,10 +1,12 @@
 # Makefile for QB64 MOD Player
 
-# Detect OS and executable extension
+# Detect OS, executable extension, and whether make recipes run in cmd.exe
 ifeq ($(OS),Windows_NT)
     EXE = .exe
+    USE_CMD_SHELL := $(filter Windows_NT,$(strip $(shell echo %OS%)))
 else
     EXE =
+    USE_CMD_SHELL :=
 endif
 
 # Search paths for QB64-PE compiler (supports QB64PE_PATH from environment / CI)
@@ -75,7 +77,7 @@ $(TEST_EXECUTABLE): $(TEST_SOURCES) $(INCLUDES)
 
 # Clean build artifacts
 clean:
-ifeq ($(OS),Windows_NT)
+ifneq ($(USE_CMD_SHELL),)
 	@if exist "$(EXECUTABLE)" del /q /f "$(EXECUTABLE)"
 	@if exist "source\$(EXECUTABLE)" del /q /f "source\$(EXECUTABLE)"
 	@if exist "$(TEST_EXECUTABLE)" del /q /f "$(TEST_EXECUTABLE)"

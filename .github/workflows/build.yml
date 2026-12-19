@@ -106,6 +106,7 @@ jobs:
           echo "QB64PE_BIN_DIR=$((Get-Item qb64_src).FullName)" >> $env:GITHUB_ENV
 
       - name: Build
+        id: build
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]]; then
@@ -125,6 +126,23 @@ jobs:
           else
             "$MAKE_CMD" all
             "$MAKE_CMD" test
+          fi
+
+      - name: Show QB64-PE compile log on failure
+        if: failure() && steps.build.outcome == 'failure'
+        shell: bash
+        run: |
+          found=0
+          for dir in qb64_src internal; do
+            [ -d "$dir" ] || continue
+            while IFS= read -r -d '' log; do
+              found=1
+              echo "=== $log ==="
+              cat "$log"
+            done < <(find "$dir" -maxdepth 6 -name "compilelog.txt" -print0)
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No compilelog.txt found."
           fi
 
       - name: Package
