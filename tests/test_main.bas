@@ -5168,6 +5168,26 @@ SUB Test_UI_Views
     TEST_CHECK tWidth = 140, "12 channels clamped to 8 visible channels"
     TEST_CHECK tStartX = 3, "Clamped 8-channel tracker starts at col 3"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Mixer Layout Geometry"
+    DIM mStartX AS LONG, mWidth AS LONG
+    UI_GetMixerLayout 16, mStartX, mWidth
+    TEST_CHECK mWidth = 129, "16-channel mixer width is 129"
+    TEST_CHECK mStartX = 8, "16-channel mixer centers at col 8 inside cols 3..142"
+
+    UI_GetMixerLayout 8, mStartX, mWidth
+    TEST_CHECK mWidth = 65, "8-channel mixer width is 65"
+    TEST_CHECK mStartX = 40, "8-channel mixer centers at col 40"
+
+    UI_GetMixerLayout 4, mStartX, mWidth
+    TEST_CHECK mWidth = 33, "4-channel mixer width is 33"
+    TEST_CHECK mStartX = 56, "4-channel mixer centers at col 56"
+
+    UI_GetMixerLayout 0, mStartX, mWidth
+    TEST_CHECK mWidth = 9, "Zero channels clamped to 1 strip (width 9)"
+    UI_GetMixerLayout 32, mStartX, mWidth
+    TEST_CHECK mWidth = 129, "32 channels clamped to 16 visible strips"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."

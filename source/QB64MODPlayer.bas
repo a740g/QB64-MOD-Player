@@ -55,6 +55,7 @@ DIM GlobalPlaylist AS Playlist
 DIM CurrentView AS INTEGER
 DIM ResumeView AS INTEGER
 DIM TrackerChanOffset AS LONG
+DIM MixerChanOffset AS LONG
 DIM SelectedInstrument AS LONG
 DIM InstrumentScrollOffset AS LONG
 DIM SelectedPlaylistItem AS LONG
@@ -93,6 +94,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
     SHARED CurrentView AS INTEGER
     SHARED ResumeView AS INTEGER
     SHARED TrackerChanOffset AS LONG
+    SHARED MixerChanOffset AS LONG
     SHARED SelectedInstrument AS LONG
     SHARED InstrumentScrollOffset AS LONG
     SHARED CommentScrollOffset AS LONG
@@ -118,6 +120,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
         Player.song.isLooping = (GlobalPlaylist.repeatMode = PLAYLIST_REPEAT_ONE)
 
         TrackerChanOffset = 0
+        MixerChanOffset = 0
         SelectedInstrument = 1
         InstrumentScrollOffset = 1
         CommentScrollOffset = 1
@@ -402,6 +405,23 @@ SUB App_ProcessDroppedFiles
     END IF
 END SUB
 
+''' @brief Steps a 0-based channel page offset forward or backward clamped to module channels.
+''' @param offset In/Out: 0-based channel viewport offset.
+''' @param pageSize Visible channel count per page.
+''' @param stepDir Negative to scroll left/earlier, positive to scroll right/later.
+SUB App_ScrollChannelPage (offset AS LONG, pageSize AS LONG, stepDir AS LONG)
+    SHARED Player AS MODPlayer
+    IF Player.song.channels <= pageSize THEN
+        offset = 0
+        EXIT SUB
+    END IF
+    IF stepDir < 0 THEN
+        offset = _MAX(0, offset - pageSize)
+    ELSEIF stepDir > 0 THEN
+        offset = _MIN(((Player.song.channels - 1) \ pageSize) * pageSize, offset + pageSize)
+    END IF
+END SUB
+
 ''' @brief Processes initial command-line arguments.
 SUB App_ProcessCommandLine
     SHARED GlobalPlaylist AS Playlist
@@ -429,6 +449,7 @@ SUB App_Initialize
     SHARED CurrentView AS INTEGER
     SHARED ResumeView AS INTEGER
     SHARED TrackerChanOffset AS LONG
+    SHARED MixerChanOffset AS LONG
     SHARED SelectedInstrument AS LONG
     SHARED InstrumentScrollOffset AS LONG
     SHARED SelectedPlaylistItem AS LONG
@@ -457,6 +478,7 @@ SUB App_Initialize
     CurrentView = UI_VIEW_MODE_VISUALIZER
     ResumeView = UI_VIEW_MODE_TRACKER
     TrackerChanOffset = 0
+    MixerChanOffset = 0
     SelectedInstrument = 1
     InstrumentScrollOffset = 1
     SelectedPlaylistItem = 1
@@ -580,7 +602,7 @@ DO
             UI_RenderTracker Player, TrackerChanOffset
 
         CASE UI_VIEW_MODE_MIXER
-            UI_RenderMixer Player
+            UI_RenderMixer Player, MixerChanOffset
 
         CASE UI_VIEW_MODE_INSTRUMENTS
             UI_RenderInstruments Player, SelectedInstrument, InstrumentScrollOffset
@@ -631,11 +653,9 @@ DO
     IF mWheel <> 0! _ANDALSO NOT ShowHelpModal THEN
         SELECT CASE CurrentView
             CASE UI_VIEW_MODE_TRACKER
-                IF mWheel > 0! THEN
-                    TrackerChanOffset = _MAX(0, TrackerChanOffset - UI_TRACKER_VISIBLE_CHANNELS)
-                ELSE
-                    TrackerChanOffset = _MIN(_MAX(0, ((Player.song.channels - 1) \ UI_TRACKER_VISIBLE_CHANNELS) * UI_TRACKER_VISIBLE_CHANNELS), TrackerChanOffset + UI_TRACKER_VISIBLE_CHANNELS)
-                END IF
+                App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, _IIF(mWheel > 0!, -1, 1)
+            CASE UI_VIEW_MODE_MIXER
+                App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, _IIF(mWheel > 0!, -1, 1)
             CASE UI_VIEW_MODE_INSTRUMENTS
                 InstrumentScrollOffset = _CLAMP(InstrumentScrollOffset - CLNG(mWheel * 3!), 1, _MAX(1, Player.song.instruments))
             CASE UI_VIEW_MODE_SONGINFO
@@ -714,7 +734,9 @@ DO
                     CASE _KEY_PAGEUP
                         Input_ConsumeKeyboardKey
                         IF CurrentView = UI_VIEW_MODE_TRACKER THEN
-                            TrackerChanOffset = _MAX(0, TrackerChanOffset - UI_TRACKER_VISIBLE_CHANNELS)
+                            App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, -1
+                        ELSEIF CurrentView = UI_VIEW_MODE_MIXER THEN
+                            App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, -1
                         ELSEIF CurrentView = UI_VIEW_MODE_INSTRUMENTS THEN
                             InstrumentScrollOffset = _MAX(1, InstrumentScrollOffset - 10)
                         ELSEIF CurrentView = UI_VIEW_MODE_SONGINFO THEN
@@ -724,7 +746,9 @@ DO
                     CASE _KEY_PAGEDOWN
                         Input_ConsumeKeyboardKey
                         IF CurrentView = UI_VIEW_MODE_TRACKER THEN
-                            TrackerChanOffset = _MIN(_MAX(0, ((Player.song.channels - 1) \ UI_TRACKER_VISIBLE_CHANNELS) * UI_TRACKER_VISIBLE_CHANNELS), TrackerChanOffset + UI_TRACKER_VISIBLE_CHANNELS)
+                            App_ScrollChannelPage TrackerChanOffset, UI_TRACKER_VISIBLE_CHANNELS, 1
+                        ELSEIF CurrentView = UI_VIEW_MODE_MIXER THEN
+                            App_ScrollChannelPage MixerChanOffset, UI_MIXER_VISIBLE_CHANNELS, 1
                         ELSEIF CurrentView = UI_VIEW_MODE_INSTRUMENTS THEN
                             InstrumentScrollOffset = _MIN(_MAX(1, Player.song.instruments), InstrumentScrollOffset + 10)
                         ELSEIF CurrentView = UI_VIEW_MODE_SONGINFO THEN

@@ -34,6 +34,8 @@ CONST UI_TRACKER_GRID_X& = 3&
 CONST UI_TRACKER_GRID_W& = 140&
 CONST UI_TRACKER_PATCOL_W& = 11&
 CONST UI_TRACKER_CHAN_STRIDE& = 16& ' 1 divider + 1 pad + 13 content + 1 pad
+CONST UI_MIXER_VISIBLE_CHANNELS& = 16&
+CONST UI_MIXER_STRIP_STRIDE& = 8& ' 1 divider + 1 pad + 5 content + 1 pad
 
 ' Application UI action events
 CONST UI_ACTION_NONE%% = 0%%
@@ -587,6 +589,29 @@ FUNCTION UI_GetEffectColor& (nFx AS LONG, onHighlight AS _BYTE)
     END SELECT
 END FUNCTION
 
+''' @brief Draws the centered channel-range label (row 9) and horizontal channel scrollbar (row 10).
+''' @param totalChans Total channels in the active module.
+''' @param visibleChans Maximum number of channels visible simultaneously.
+''' @param chanOffset In/Out: 0-based first visible channel offset.
+''' @return Number of visible channels on the current page.
+FUNCTION __UI_DrawChannelScrollHeader& (totalChans AS LONG, visibleChans AS LONG, chanOffset AS LONG)
+    DIM maxOffset AS LONG: maxOffset = _MAX(0, totalChans - visibleChans)
+    chanOffset = _CLAMP(chanOffset, 0, maxOffset)
+
+    DIM endCh AS LONG: endCh = _MIN(totalChans, chanOffset + visibleChans)
+    DIM pageInfo AS STRING
+    pageInfo = "Channels " + _TOSTR$(chanOffset + 1) + " - " + _TOSTR$(endCh) + " of " + _TOSTR$(totalChans)
+    DIM infoX AS LONG: infoX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - LEN(pageInfo)) \ 2
+    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+    _PRINTSTRING (infoX, 9), pageInfo
+
+    DIM newChOffset1 AS LONG
+    newChOffset1 = TUI_ScrollBarH(UI_TRACKER_GRID_X, 10, UI_TRACKER_GRID_W, chanOffset + 1, visibleChans, totalChans)
+    chanOffset = newChOffset1 - 1
+
+    __UI_DrawChannelScrollHeader = _MIN(visibleChans, totalChans - chanOffset)
+END FUNCTION
+
 ''' @brief Computes starting column and total width to center the tracker matrix in cols 3..142.
 ''' @param visCount Number of visible channels (1 to UI_TRACKER_VISIBLE_CHANNELS).
 ''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
@@ -604,25 +629,13 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     IF NOT player.song.isPlaying THEN EXIT SUB
 
     DIM totalChans AS LONG: totalChans = player.song.channels
-    DIM maxOffset AS LONG: maxOffset = _MAX(0, totalChans - UI_TRACKER_VISIBLE_CHANNELS)
-    chanOffset = _CLAMP(chanOffset, 0, maxOffset)
+    IF totalChans < 1 THEN EXIT SUB
 
     DIM curPat AS LONG: curPat = player.order(player.song.orderPosition)
     IF curPat < 0 _ORELSE curPat >= player.song.patterns THEN EXIT SUB
 
-    DIM endCh AS LONG: endCh = _MIN(totalChans, chanOffset + UI_TRACKER_VISIBLE_CHANNELS)
-    DIM pageInfo AS STRING
-    pageInfo = "Channels " + _TOSTR$(chanOffset + 1) + " - " + _TOSTR$(endCh) + " of " + _TOSTR$(totalChans)
-    DIM infoX AS LONG: infoX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - LEN(pageInfo)) \ 2
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (infoX, 9), pageInfo
-
-    ' Horizontal channel scrollbar (columns 3 to 142, width 140, row 10)
-    DIM newChOffset1 AS LONG
-    newChOffset1 = TUI_ScrollBarH(UI_TRACKER_GRID_X, 10, UI_TRACKER_GRID_W, chanOffset + 1, UI_TRACKER_VISIBLE_CHANNELS, totalChans)
-    chanOffset = newChOffset1 - 1
-
-    DIM visCount AS LONG: visCount = _MIN(UI_TRACKER_VISIBLE_CHANNELS, totalChans - chanOffset)
+    DIM visCount AS LONG
+    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_TRACKER_VISIBLE_CHANNELS, chanOffset)
     DIM matrixX AS LONG, matrixW AS LONG
     UI_GetTrackerLayout visCount, matrixX, matrixW
     DIM div0X AS LONG: div0X = matrixX + UI_TRACKER_PATCOL_W
@@ -861,80 +874,107 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     _PRINTSTRING (endDivX, 87), __UI_GLYPH_VLINE
 END SUB
 
-''' @brief Renders View 3: 32-Channel Console Mixer with VU meters, pan pots, and mute/solo.
+''' @brief Computes starting column and total width to center the mixer console strips in cols 3..142.
+''' @param visCount Number of visible channel strips (1 to UI_MIXER_VISIBLE_CHANNELS).
+''' @param outStartX Output: 1-based starting column of the leftmost divider.
+''' @param outMatrixW Output: total character width including all visible strips and closing border.
+SUB UI_GetMixerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+    DIM clampedVis AS LONG: clampedVis = _CLAMP(visCount, 1, UI_MIXER_VISIBLE_CHANNELS)
+    outMatrixW = clampedVis * UI_MIXER_STRIP_STRIDE + 1
+    outStartX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - outMatrixW) \ 2
+END SUB
+
+''' @brief Renders View 3: Console Mixer with scrollable channel banks, VU meters, pan pots, and mute/solo.
 ''' @param player The active MODPlayer instance.
-SUB UI_RenderMixer (player AS MODPlayer)
+''' @param chanOffset In/Out: 0-based channel viewport offset.
+SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
     IF NOT player.song.isPlaying THEN
         EXIT SUB
     END IF
 
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (57, 10), "32-Channel Master Console Mixer"
-
-    DIM totalChans AS LONG: totalChans = _MIN(32, player.song.channels)
+    DIM totalChans AS LONG: totalChans = player.song.channels
     IF totalChans < 1 THEN EXIT SUB
 
-    DIM stripW AS LONG
-    IF totalChans <= 16 THEN stripW = 8 ELSE stripW = 4
+    DIM visCount AS LONG
+    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_MIXER_VISIBLE_CHANNELS, chanOffset)
 
-    DIM startX AS LONG: startX = 3 + (140 - totalChans * stripW) \ 2
+    DIM matrixX AS LONG, matrixW AS LONG
+    UI_GetMixerLayout visCount, matrixX, matrixW
 
-    DIM c AS LONG
-    FOR c = 0 TO totalChans - 1
-        DIM sx AS LONG: sx = startX + c * stripW
+    ' Vertically centered inside rows 11..87 (77 rows below scrollbar): rows 13..85 (2 blank rows top & bottom)
+    CONST MIXER_TOP_Y& = 13&
+    CONST MIXER_BOT_Y& = 85&
+    CONST MIXER_VU_Y& = 23&
+    CONST MIXER_VU_H& = 55&
+
+    DIM vc AS LONG, r AS LONG
+    FOR r = MIXER_TOP_Y TO MIXER_BOT_Y
+        COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+        FOR vc = 0 TO visCount
+            _PRINTSTRING (matrixX + vc * UI_MIXER_STRIP_STRIDE, r), __UI_GLYPH_VLINE
+        NEXT vc
+    NEXT r
+
+    FOR vc = 0 TO visCount - 1
+        DIM c AS LONG: c = chanOffset + vc
+        DIM sx AS LONG: sx = matrixX + vc * UI_MIXER_STRIP_STRIDE + 2
         DIM isMuted AS _BYTE: isMuted = MODPlayer_IsChannelMuted(player, c)
         DIM isSoloed AS _BYTE: isSoloed = MODPlayer_IsChannelSoloed(player, c)
 
-        ' Channel Number (row 11)
+        ' Channel Number (row 13)
         DIM chLabel AS STRING: chLabel = _TOSTR$(c + 1)
         IF LEN(chLabel) < 2 THEN chLabel = "0" + chLabel
+        DIM hdrStr AS STRING: hdrStr = "[" + chLabel + "]"
         COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 11), "[" + chLabel + "]"
+        _PRINTSTRING (sx + _MAX(0, (5 - LEN(hdrStr)) \ 2), MIXER_TOP_Y), hdrStr
 
-        ' Subtype Badge (row 13)
-        DIM bText AS STRING: bText = MODPlayer_GetChannelSubtypeCaption(player, c)
+        ' Subtype Badge (row 14)
+        DIM bText AS STRING: bText = LEFT$(MODPlayer_GetChannelSubtypeCaption(player, c), 5)
         COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 13), bText
+        _PRINTSTRING (sx + _MAX(0, (5 - LEN(bText)) \ 2), MIXER_TOP_Y + 1), bText
 
-        ' Interactive Mute / Solo buttons (rows 15-20)
-        IF TUI_Button(sx, 15, 3, _IIF(isMuted, "M!", "M ")) THEN
+        ' Interactive Mute / Solo buttons (rows 16-21; width 5 shows "M!"/"S!" without truncation)
+        IF TUI_Button(sx, 16, 5, _IIF(isMuted, "M!", "M")) THEN
             MODPlayer_ToggleChannelMute player, c
         END IF
 
-        IF TUI_Button(sx, 18, 3, _IIF(isSoloed, "S!", "S ")) THEN
+        IF TUI_Button(sx, 19, 5, _IIF(isSoloed, "S!", "S")) THEN
             MODPlayer_SoloChannel player, c
         END IF
 
-        ' Tall 3D VU Meter (rows 22 to 71: 50 characters tall!)
+        ' Tall 3D VU Meter (rows 23 to 77: 55 characters tall, centered in 5-col strip)
         DIM vVol AS SINGLE: vVol = SoftSynth_GetVoiceVolume(player.synth, c)
-        TUI_VUMeter sx + 1, 22, 50, vVol, vVol * 1.1!, isMuted
+        TUI_VUMeter sx + 2, MIXER_VU_Y, MIXER_VU_H, vVol, vVol * 1.1!, isMuted
 
-        ' Volume numeric readout (row 73)
+        ' Volume readout (row 79, fixed width V:  0..V:100)
+        DIM vPct AS LONG: vPct = _CLAMP(CLNG(vVol * 100!), 0, 100)
         COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 73), "V" + _TOSTR$(CLNG(vVol * 64!))
+        _PRINTSTRING (sx, 79), "V:" + RIGHT$("   " + _TOSTR$(vPct), 3)
 
-        ' Pan pot (row 76)
+        ' Pan readout (row 81, fixed width L100..MID..R100)
         DIM panVal AS SINGLE: panVal = SoftSynth_GetVoiceBalance(player.synth, c)
+        DIM panPct AS LONG: panPct = _CLAMP(CLNG(panVal * 100!), -100, 100)
         DIM panStr AS STRING
-        IF panVal < -0.1! THEN
-            panStr = "L" + _TOSTR$(CLNG(ABS(panVal) * 50!))
-        ELSEIF panVal > 0.1! THEN
-            panStr = "R" + _TOSTR$(CLNG(panVal * 50!))
+        IF panPct < -10 THEN
+            panStr = "L" + RIGHT$("   " + _TOSTR$(ABS(panPct)), 3) + " "
+        ELSEIF panPct > 10 THEN
+            panStr = "R" + RIGHT$("   " + _TOSTR$(panPct), 3) + " "
         ELSE
-            panStr = "MID"
+            panStr = " MID "
         END IF
         COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 76), panStr
+        _PRINTSTRING (sx, 81), panStr
 
-        ' Last Note (row 79)
+        ' Last Note (row 83, centered)
         DIM lastN AS LONG: lastN = player.channel(c).note
         COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 79), UI_GetNoteName(lastN)
+        _PRINTSTRING (sx + 1, 83), UI_GetNoteName(lastN)
 
-        ' Sample # (row 82)
+        ' Sample # (row 85, fixed width I:  0..I:999)
+        DIM instNum AS LONG: instNum = _CLAMP(player.channel(c).instrument, 0, 999)
         COLOR TUI_COLOR_LIGHT_RED, TUI_COLOR_BLACK
-        _PRINTSTRING (sx, 82), "I" + _TOSTR$(player.channel(c).instrument)
-    NEXT c
+        _PRINTSTRING (sx, 85), "I:" + RIGHT$("   " + _TOSTR$(instNum), 3)
+    NEXT vc
 END SUB
 
 ''' @brief Renders View 4: Instrument & Sample Bank with detailed synth inspector.
