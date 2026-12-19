@@ -1578,6 +1578,143 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pBidi
     TEST_CASE_END
 
+    TEST_CASE_BEGIN "MDLLoader: Effect translation (fx2 common, Cxx global vol, G/H scale, I/K, E1/E2, EA/EB)"
+    DIM fxEff AS _UNSIGNED _BYTE, fxOp AS _UNSIGNED _BYTE, fxVol AS _UNSIGNED _BYTE
+
+    ' Cxx maps to global volume (0..255 -> 0..64) in both fx1 and fx2
+    __MDLLoader_TranslateEffect &H0C, _FALSE, &H40, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_GLOBAL_VOLUME, "fx1 C40 -> FX_GLOBAL_VOLUME"
+    TEST_CHECK fxOp = 16, "fx1 C40 -> operand 16"
+    TEST_CHECK fxVol = __MODPLAYER_NOTE_NO_VOLUME, "fx1 C40 does not override channel volume"
+
+    __MDLLoader_TranslateEffect &H0C, _TRUE, &HFF, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_GLOBAL_VOLUME, "fx2 CFF -> FX_GLOBAL_VOLUME"
+    TEST_CHECK fxOp = 64, "fx2 CFF -> operand 64"
+
+    ' Common commands 7..F work in fx2
+    __MDLLoader_TranslateEffect &H07, _TRUE, 141, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_TEMPO AND fxOp = 141, "fx2 78D -> FX_TEMPO 141"
+
+    __MDLLoader_TranslateEffect &H08, _TRUE, 64, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_PANNING_8 AND fxOp = 128, "fx2 840 -> FX_PANNING_8 128"
+
+    __MDLLoader_TranslateEffect &H0F, _TRUE, 3, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_SPEED AND fxOp = 3, "fx2 F03 -> FX_SPEED 3"
+
+    ' Gxx/Hxx scale 0..255 -> 0..64 and preserve 00 memory
+    __MDLLoader_TranslateEffect 1, _TRUE, 4, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND fxOp = &H10, "G04 -> fine slide up 1"
+
+    __MDLLoader_TranslateEffect 2, _TRUE, 8, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND fxOp = &H02, "H08 -> fine slide down 2"
+
+    __MDLLoader_TranslateEffect 1, _TRUE, 0, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND fxOp = 0, "G00 -> volume slide memory"
+
+    __MDLLoader_TranslateEffect 2, _TRUE, 60, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND fxOp = &H0E, "H3C clamped to &H0E (not fine &H0F)"
+
+    ' Ixy / Kxy / E1x / E2x / EAx / EBx / 100 / 200
+    __MDLLoader_TranslateEffect 3, _TRUE, &H23, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE AND fxOp = &H23, "I23 -> multi-retrig"
+
+    __MDLLoader_TranslateEffect 5, _TRUE, &H32, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_TREMOR AND fxOp = &H32, "K32 -> tremor"
+
+    __MDLLoader_TranslateEffect &H0E, _FALSE, &H11, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_PANNING_FINE_SLIDE AND fxOp = &H10, "E11 -> pan slide left 1"
+
+    __MDLLoader_TranslateEffect &H0E, _TRUE, &H22, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_PANNING_FINE_SLIDE AND fxOp = &H02, "fx2 E22 -> pan slide right 2"
+
+    __MDLLoader_TranslateEffect &H0E, _FALSE, &HB1, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE AND fxOp = 1, "EB1 -> global vol slide down 1"
+
+    __MDLLoader_TranslateEffect &H01, _FALSE, 0, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND fxOp = 0, "100 -> porta up with memory"
+
+    __MDLLoader_TranslateEffect &H02, _FALSE, 0, fxEff, fxOp, fxVol
+    TEST_CHECK fxEff = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND fxOp = 0, "200 -> porta down with memory"
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "MDLLoader: Regression tests for sample ID gaps, 16-bit byte lengths, dual fx, and EFx"
+    ' 1. Beyond All Cognitive.mdl: sample ID gaps (16, 17, 19) loaded and C40 unmutes global vol
+    DIM pReg AS MODPlayer
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
+    TEST_CHECK pReg.song.instruments = 19, "Beyond All Cognitive has 19 sample slots"
+    TEST_CHECK pReg.instrument(15).length > 0, "Sample 16 (slot 15) loaded past gaps"
+    TEST_CHECK pReg.instrument(16).length > 0, "Sample 17 (slot 16) loaded past gaps"
+    TEST_CHECK pReg.instrument(18).length > 0, "Sample 19 (slot 18) loaded past gaps"
+    TEST_CHECK pReg.pattern(0).note(0, 2).effect = __MODPLAYER_FX_GLOBAL_VOLUME, "Row 0 ch 2 uses FX_GLOBAL_VOLUME"
+    TEST_CHECK pReg.pattern(0).note(0, 2).operand = 16, "Row 0 ch 2 C40 sets global vol to 16"
+
+    MODPlayer_Play pReg
+    pReg.song.tick = pReg.song.speed
+    pReg.song.orderPosition = 0
+    pReg.song.patternRow = 0
+    pReg.song.tickPattern = pReg.order(0)
+    pReg.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow pReg
+    SoftSynth_Render pReg.synth, pReg.song.framesPerTick
+    DIM beyondAudible AS _BYTE: beyondAudible = _FALSE
+    DIM bsIdx AS LONG
+    FOR bsIdx = 0 TO pReg.song.framesPerTick * 2 - 1
+        IF ABS(pReg.synth.soundBuffer(bsIdx)) > 0.0001! THEN
+            beyondAudible = _TRUE
+            EXIT FOR
+        END IF
+    NEXT bsIdx
+    TEST_CHECK pReg.song.globalVolume = 16, "Global volume updated to 16 after row 0"
+    TEST_CHECK beyondAudible, "Beyond All Cognitive renders audible audio on row 0"
+    MODPlayer_Finalize pReg
+
+    ' 2. Floating In The Waves Of Fate.mdl: 16-bit byte lengths, trailing IDs 21/22, fx2 78D & CFF
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Floating In The Waves Of Fate.mdl"), "Load Floating In The Waves Of Fate.mdl"
+    TEST_CHECK pReg.song.instruments = 22, "Floating has 22 sample slots"
+    TEST_CHECK pReg.instrument(19).length = 13416, "Sample 20 16-bit byte length is 13416 (not doubled)"
+    TEST_CHECK pReg.instrument(20).length = 14396, "Sample 21 16-bit byte length is 14396"
+    TEST_CHECK pReg.instrument(21).length = 64740, "Sample 22 16-bit byte length is 64740"
+    DIM pFloat0 AS LONG: pFloat0 = pReg.order(0)
+    TEST_CHECK pReg.pattern(pFloat0).note(0, 2).effect = __MODPLAYER_FX_TEMPO AND pReg.pattern(pFloat0).note(0, 2).operand = 141, "Floating row 0 ch 2 keeps fx2 78D"
+    TEST_CHECK pReg.pattern(pFloat0).note(0, 4).effect = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pFloat0).note(0, 4).operand = 64, "Floating row 0 ch 4 keeps CFF global vol"
+    MODPlayer_Finalize pReg
+
+    ' 3. Harmony.mdl: sample ID gap (34 loaded), 16-bit lengths/loops in bytes, dual 78C+F03 and fx2 CFF
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Harmony.mdl"), "Load Harmony.mdl"
+    TEST_CHECK pReg.song.instruments = 34, "Harmony has 34 sample slots"
+    TEST_CHECK pReg.instrument(33).length > 0, "Harmony sample 34 (slot 33) loaded past gap 29"
+    TEST_CHECK pReg.instrument(0).length = 45970, "Harmony sample 1 16-bit byte length is 45970 (not doubled)"
+    TEST_CHECK pReg.instrument(0).loopStart = 446, "Harmony sample 1 loopStart is 446 bytes"
+    TEST_CHECK pReg.instrument(0).loopEnd = 45942, "Harmony sample 1 loopEnd is 45942 bytes (even-aligned)"
+    DIM pHarm0 AS LONG: pHarm0 = pReg.order(0)
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect = __MODPLAYER_FX_TEMPO AND pReg.pattern(pHarm0).note(0, 0).operand = 140, "Harmony row 0 ch 0 has 78C tempo 140"
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect2 = __MODPLAYER_FX_SPEED AND pReg.pattern(pHarm0).note(0, 0).operand2 = 3, "Harmony row 0 ch 0 keeps dual fx2 F03 speed 3"
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 1).effect = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pHarm0).note(0, 1).operand = 64, "Harmony row 0 ch 1 keeps fx2 CFF global vol"
+    MODPlayer_Finalize pReg
+
+    ' 4. Heartbreak Helicopter.mdl: 16-bit length in bytes, G04 scaled, EF0 -01 parsed as offset 1
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Heartbreak Helicopter.mdl"), "Load Heartbreak Helicopter.mdl"
+    TEST_CHECK pReg.instrument(2).length = 59920, "Heartbreak sample 3 16-bit byte length is 59920 (not doubled)"
+    DIM pHB0 AS LONG: pHB0 = pReg.order(0)
+    TEST_CHECK pReg.pattern(pHB0).note(1, 10).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND pReg.pattern(pHB0).note(1, 10).operand = &H10, "Heartbreak row 1 ch 10 G04 -> slide up 1"
+    DIM foundEF AS _BYTE: foundEF = _FALSE
+    DIM ePat AS LONG, eRow AS LONG, eCh AS LONG
+    FOR ePat = 0 TO pReg.song.patterns - 1
+        FOR eRow = 0 TO pReg.pattern(ePat).rows - 1
+            FOR eCh = 0 TO pReg.song.channels - 1
+                IF pReg.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_SAMPLE_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand = 1 THEN
+                    foundEF = _TRUE
+                    EXIT FOR
+                END IF
+            NEXT eCh
+            IF foundEF THEN EXIT FOR
+        NEXT eRow
+        IF foundEF THEN EXIT FOR
+    NEXT ePat
+    TEST_CHECK foundEF, "Heartbreak EF0 -01 decoded as FX_SAMPLE_OFFSET operand 1"
+    MODPlayer_Finalize pReg
+    TEST_CASE_END
+
     TEST_CASE_BEGIN "MDLLoader: Reject incompatible formats and invalid headers"
     DIM pFail AS MODPlayer
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/Enigma.mod"), "MDLLoader rejects MOD"

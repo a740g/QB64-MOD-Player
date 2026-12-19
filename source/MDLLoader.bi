@@ -18,8 +18,8 @@ CONST __MDLLOADER_MAX_INSTRUMENTS = 255
 CONST __MDLLOADER_MAX_TRACKS = 4096
 
 ''' @brief Translates Digitrakker effect commands to MODPlayer internal effect representation.
-''' @param cmd Command code (low nibble 0-15 for effect 1, or high nibble 1-6 for effect 2 [commands G-L]).
-''' @param isEffect2 _TRUE if translating effect 2 (commands G-L), _FALSE for effect 1.
+''' @param cmd Command code (low nibble 0-15 for effect 1, or high nibble 1-15 for effect 2 [G-L and common commands]).
+''' @param isEffect2 _TRUE if translating effect 2 (commands G-L in slots 1-6, common commands in 7-15), _FALSE for effect 1.
 ''' @param param Effect operand parameter byte.
 ''' @param outEffect Output MODPlayer effect constant.
 ''' @param outOperand Output MODPlayer effect operand.
@@ -31,156 +31,179 @@ SUB __MDLLoader_TranslateEffect (cmd AS _UNSIGNED _BYTE, isEffect2 AS _BYTE, par
 
     IF isEffect2 THEN
         SELECT CASE cmd
-            CASE 1 ' Gxx / GFx / GEx - Volume Slide Up
+            CASE 1 ' Gxx / GFx / GEx - Volume Slide Up (0-255 scale -> 0-64 scale)
                 IF param >= &HF0 THEN
                     ' Fine Volume Slide Up
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &HA0 OR (param AND &H0F)
+                    DIM gfVal AS _UNSIGNED _BYTE: gfVal = param AND &H0F
+                    IF gfVal > 0 THEN
+                        outEffect = __MODPLAYER_FX_EXT
+                        outOperand = &HA0 OR _CLAMP((CLNG(gfVal) + 3) \ 4, 1, 15)
+                    END IF
                 ELSEIF param >= &HE0 THEN
                     ' Extra Fine Volume Slide Up -> approximate as fine 1
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &HA1
+                    IF (param AND &H0F) > 0 THEN
+                        outEffect = __MODPLAYER_FX_EXT
+                        outOperand = &HA1
+                    END IF
+                ELSEIF param = 0 THEN
+                    ' G00: repeat last volume slide
+                    outEffect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+                    outOperand = 0
                 ELSE
-                    outEffect = __MODPLAYER_FX_VOLUME_SLIDE
-                    outOperand = _SHL(_CLAMP(param, 0, 15), 4)
+                    ' Clamp to 1..14 so high nibble never hits 0xF fine-slide encoding
+                    outEffect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+                    outOperand = _SHL(_CLAMP((CLNG(param) + 2) \ 4, 1, 14), 4)
                 END IF
+                EXIT SUB
 
-            CASE 2 ' Hxx / HFx / HEx - Volume Slide Down
+            CASE 2 ' Hxx / HFx / HEx - Volume Slide Down (0-255 scale -> 0-64 scale)
                 IF param >= &HF0 THEN
                     ' Fine Volume Slide Down
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &HB0 OR (param AND &H0F)
+                    DIM hfVal AS _UNSIGNED _BYTE: hfVal = param AND &H0F
+                    IF hfVal > 0 THEN
+                        outEffect = __MODPLAYER_FX_EXT
+                        outOperand = &HB0 OR _CLAMP((CLNG(hfVal) + 3) \ 4, 1, 15)
+                    END IF
                 ELSEIF param >= &HE0 THEN
                     ' Extra Fine Volume Slide Down -> approximate as fine 1
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &HB1
+                    IF (param AND &H0F) > 0 THEN
+                        outEffect = __MODPLAYER_FX_EXT
+                        outOperand = &HB1
+                    END IF
+                ELSEIF param = 0 THEN
+                    ' H00: repeat last volume slide
+                    outEffect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+                    outOperand = 0
                 ELSE
-                    outEffect = __MODPLAYER_FX_VOLUME_SLIDE
-                    outOperand = _CLAMP(param, 0, 15)
+                    ' Clamp to 1..14 so low nibble never hits 0xF fine-slide encoding
+                    outEffect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+                    outOperand = _CLAMP((CLNG(param) + 2) \ 4, 1, 14)
                 END IF
+                EXIT SUB
 
             CASE 3 ' Ixy - Multi Retrig Note
-                outEffect = __MODPLAYER_FX_EXT
-                outOperand = &H90 OR (param AND &H0F)
+                outEffect = __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE
+                outOperand = param
+                EXIT SUB
 
             CASE 4 ' Jxy - Tremolo
                 outEffect = __MODPLAYER_FX_TREMOLO
                 outOperand = param
+                EXIT SUB
 
             CASE 5 ' Kxy - Tremor
-                outEffect = __MODPLAYER_FX_EXT
-                outOperand = &H90 OR (param AND &H0F)
+                outEffect = __MODPLAYER_FX_TREMOR
+                outOperand = param
+                EXIT SUB
 
             CASE 6 ' Lxx - Reserved
+                EXIT SUB
         END SELECT
     ELSE
         SELECT CASE cmd
-            CASE &H01 ' 1xx / 1Fx / 1Ex - Note Slide Up (Portamento Up)
-                IF param >= &HF0 THEN
-                    ' Fine Portamento Up
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &H10 OR (param AND &H0F)
-                ELSEIF param >= &HE0 THEN
-                    ' Extra Fine Portamento Up -> fine 1
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &H11
-                ELSE
-                    outEffect = __MODPLAYER_FX_PORTAMENTO_UP
-                    outOperand = param
-                END IF
+            CASE &H01 ' 1xx / 1Fx / 1Ex / 100 - Note Slide Up (Portamento Up with memory)
+                outEffect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+                outOperand = param
+                EXIT SUB
 
-            CASE &H02 ' 2xx / 2Fx / 2Ex - Note Slide Down (Portamento Down)
-                IF param >= &HF0 THEN
-                    ' Fine Portamento Down
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &H20 OR (param AND &H0F)
-                ELSEIF param >= &HE0 THEN
-                    ' Extra Fine Portamento Down -> fine 1
-                    outEffect = __MODPLAYER_FX_EXT
-                    outOperand = &H21
-                ELSE
-                    outEffect = __MODPLAYER_FX_PORTAMENTO_DOWN
-                    outOperand = param
-                END IF
+            CASE &H02 ' 2xx / 2Fx / 2Ex / 200 - Note Slide Down (Portamento Down with memory)
+                outEffect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
+                outOperand = param
+                EXIT SUB
 
             CASE &H03 ' 3xx - Tone Portamento
                 outEffect = __MODPLAYER_FX_PORTAMENTO
                 outOperand = param
+                EXIT SUB
 
             CASE &H04 ' 4xy - Vibrato
                 outEffect = __MODPLAYER_FX_VIBRATO
                 outOperand = param
+                EXIT SUB
 
             CASE &H05 ' 5xy - Arpeggio
                 outEffect = __MODPLAYER_FX_ARPEGGIO
                 outOperand = param
+                EXIT SUB
 
-            CASE &H07 ' 7xx - Set BPM (Tempo)
-                outEffect = __MODPLAYER_FX_TEMPO
-                outOperand = param
-
-            CASE &H08 ' 8xx - Set Panning (0-127 -> 0-255)
-                outEffect = __MODPLAYER_FX_PANNING_8
-                outOperand = _CLAMP(CLNG(param) * 2, 0, 255)
-
-            CASE &H09 ' 9xx - Set Envelope (Ignored in basic replayer)
-
-            CASE &H0B ' Bxx - Position Jump
-                outEffect = __MODPLAYER_FX_POSITION_JUMP
-                outOperand = param
-
-            CASE &H0C ' Cxx - Set Global Volume (0-255 -> 0-64)
-                outEffect = __MODPLAYER_FX_VOLUME
-                outVolume = _CLAMP((CLNG(param) * 64 + 128) \ 255, 0, 64)
-
-            CASE &H0D ' Dxx - Pattern Break (row index directly)
-                outEffect = __MODPLAYER_FX_PATTERN_BREAK
-                outOperand = param
-
-            CASE &H0E ' Extended Effects
-                DIM eSub AS _UNSIGNED _BYTE: eSub = _SHR(param, 4)
-                DIM eVal AS _UNSIGNED _BYTE: eVal = param AND &H0F
-                SELECT CASE eSub
-                    CASE &H01 ' Pan slide left -> approximate panning
-                        outEffect = __MODPLAYER_FX_PANNING_8
-                        outOperand = 0
-                    CASE &H02 ' Pan slide right
-                        outEffect = __MODPLAYER_FX_PANNING_8
-                        outOperand = 255
-                    CASE &H04 ' Vibrato Waveform
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H40 OR eVal
-                    CASE &H05 ' Set Finetune
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H50 OR eVal
-                    CASE &H06 ' Pattern Loop
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H60 OR eVal
-                    CASE &H07 ' Tremolo Waveform
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H70 OR eVal
-                    CASE &H09 ' Retrig Note
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &H90 OR eVal
-                    CASE &H0C ' Note Cut
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &HC0 OR eVal
-                    CASE &H0D ' Note Delay
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &HD0 OR eVal
-                    CASE &H0E ' Pattern Delay
-                        outEffect = __MODPLAYER_FX_EXT
-                        outOperand = &HE0 OR eVal
-                    CASE &H0F ' Sample Offset
-                        outEffect = __MODPLAYER_FX_SAMPLE_OFFSET
-                        outOperand = eVal
-                END SELECT
-
-            CASE &H0F ' Fxx - Set Speed
-                outEffect = __MODPLAYER_FX_SPEED
-                outOperand = param
+            CASE &H06 ' Reserved
+                EXIT SUB
         END SELECT
     END IF
+
+    ' Common commands (7..15) valid in both effect column 1 and effect column 2
+    SELECT CASE cmd
+        CASE &H07 ' 7xx - Set BPM (Tempo)
+            outEffect = __MODPLAYER_FX_TEMPO
+            outOperand = param
+
+        CASE &H08 ' 8xx - Set Panning (0-127 -> 0-255)
+            outEffect = __MODPLAYER_FX_PANNING_8
+            outOperand = _CLAMP(CLNG(param) * 2, 0, 255)
+
+        CASE &H09 ' 9xx - Set Envelope (Ignored in basic replayer)
+
+        CASE &H0B ' Bxx - Position Jump
+            outEffect = __MODPLAYER_FX_POSITION_JUMP
+            outOperand = param
+
+        CASE &H0C ' Cxx - Set Global Volume (0-255 -> 0-64)
+            outEffect = __MODPLAYER_FX_GLOBAL_VOLUME
+            outOperand = _CLAMP((CLNG(param) * 64 + 128) \ 255, 0, 64)
+
+        CASE &H0D ' Dxx - Pattern Break (row index directly)
+            outEffect = __MODPLAYER_FX_PATTERN_BREAK
+            outOperand = param
+
+        CASE &H0E ' Extended Effects
+            DIM eSub AS _UNSIGNED _BYTE: eSub = _SHR(param, 4)
+            DIM eVal AS _UNSIGNED _BYTE: eVal = param AND &H0F
+            SELECT CASE eSub
+                CASE &H01 ' E1x - Pan slide left (0 = memory)
+                    outEffect = __MODPLAYER_FX_PANNING_FINE_SLIDE
+                    outOperand = _SHL(_MIN(eVal, 14), 4)
+                CASE &H02 ' E2x - Pan slide right (0 = memory)
+                    outEffect = __MODPLAYER_FX_PANNING_FINE_SLIDE
+                    outOperand = _MIN(eVal, 14)
+                CASE &H04 ' Vibrato Waveform
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H40 OR eVal
+                CASE &H05 ' Set Finetune
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H50 OR eVal
+                CASE &H06 ' Pattern Loop
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H60 OR eVal
+                CASE &H07 ' Tremolo Waveform
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H70 OR eVal
+                CASE &H09 ' Retrig Note
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &H90 OR eVal
+                CASE &H0A ' EAx - Mainvol slide up (0 = memory)
+                    outEffect = __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+                    IF eVal > 0 THEN outOperand = _SHL(_CLAMP((CLNG(eVal) + 3) \ 4, 1, 14), 4)
+                CASE &H0B ' EBx - Mainvol slide down (0 = memory)
+                    outEffect = __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+                    IF eVal > 0 THEN outOperand = _CLAMP((CLNG(eVal) + 3) \ 4, 1, 14)
+                CASE &H0C ' Note Cut
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &HC0 OR eVal
+                CASE &H0D ' Note Delay
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &HD0 OR eVal
+                CASE &H0E ' Pattern Delay
+                    outEffect = __MODPLAYER_FX_EXT
+                    outOperand = &HE0 OR eVal
+                CASE &H0F ' Sample Offset (single-command fallback; EFx -yz handled in loader)
+                    outEffect = __MODPLAYER_FX_SAMPLE_OFFSET
+                    outOperand = eVal
+            END SELECT
+
+        CASE &H0F ' Fxx - Set Speed
+            outEffect = __MODPLAYER_FX_SPEED
+            outOperand = param
+    END SELECT
 END SUB
 
 ''' @brief Decompresses a Digitrakker Huffman-delta audio sample bitstream.
@@ -397,9 +420,14 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     REDIM insMapSmp(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _UNSIGNED _BYTE
     REDIM insMapNote(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _UNSIGNED _BYTE
     REDIM insMapVol(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _UNSIGNED _BYTE
+    REDIM insMapVolUsed(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _BYTE
+    REDIM insMapPan(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _UNSIGNED _BYTE
+    REDIM insMapPanUsed(0 TO __MDLLOADER_MAX_INSTRUMENTS, 0 TO 15) AS _BYTE
 
     ' Sample storage
     DIM totalSamples AS _UNSIGNED _BYTE
+    DIM sampleOrder(1 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED _BYTE
+    DIM sampleOrderCount AS LONG
     REDIM sampleCaption(0 TO __MDLLOADER_MAX_SAMPLES) AS STRING
     REDIM sampleC4Spd(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED LONG
     REDIM sampleLength(0 TO __MDLLOADER_MAX_SAMPLES) AS _UNSIGNED LONG
@@ -428,7 +456,7 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
         SELECT CASE chunkID
             CASE "IN" ' Song Infoblock
-                IF chunkLen >= 65 THEN
+                IF chunkLen >= 91 THEN
                     songTitle = _TRIM$(StringFile_ReadString(memFile, 32))
                     composerName = _TRIM$(StringFile_ReadString(memFile, 20))
                     songLength = StringFile_ReadInteger(memFile)
@@ -437,6 +465,8 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                     defaultSpeed = StringFile_ReadByte(memFile)
                     defaultBPM = StringFile_ReadByte(memFile)
 
+                    IF defaultSpeed = 0 THEN defaultSpeed = 6
+                    IF defaultBPM = 0 THEN defaultBPM = 125
                     IF songLength = 0 THEN songLength = 1
                     IF songLength > 256 THEN songLength = 256
 
@@ -457,7 +487,7 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                     ' Sequencer orders
                     DIM oIdx AS LONG
                     FOR oIdx = 0 TO songLength - 1
-                        IF NOT StringFile_IsEOF(memFile) THEN
+                        IF StringFile_GetPosition(memFile) < nextChunk THEN
                             orders(oIdx) = StringFile_ReadByte(memFile)
                         ELSE
                             orders(oIdx) = 0
@@ -515,7 +545,7 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
                             FOR ch = 0 TO numCh - 1
                                 DIM tNum AS _UNSIGNED INTEGER: tNum = 0
-                                IF NOT StringFile_IsEOF(memFile) THEN tNum = StringFile_ReadInteger(memFile)
+                                IF StringFile_GetPosition(memFile) + 2 <= nextChunk THEN tNum = StringFile_ReadInteger(memFile)
                                 IF ch < __MDLLOADER_MAX_CHANNELS THEN
                                     patTracks(p, ch) = tNum
                                 END IF
@@ -662,13 +692,19 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                                 DIM sID AS _UNSIGNED _BYTE: sID = StringFile_ReadByte(memFile)
                                 DIM nEnd AS _UNSIGNED _BYTE: nEnd = StringFile_ReadByte(memFile)
                                 DIM iVol AS _UNSIGNED _BYTE: iVol = StringFile_ReadByte(memFile)
-                                ' Skip 11 remaining bytes (envelopes, pan, vibrato)
-                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 11
+                                DIM iVolFlags AS _UNSIGNED _BYTE: iVolFlags = StringFile_ReadByte(memFile)
+                                DIM iPan AS _UNSIGNED _BYTE: iPan = StringFile_ReadByte(memFile)
+                                DIM iPanFlags AS _UNSIGNED _BYTE: iPanFlags = StringFile_ReadByte(memFile)
+                                ' Skip 8 remaining bytes (fadeout, vibrato, reserved, frequency envelope flags)
+                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 8
 
                                 IF smpM < 16 THEN
                                     insMapSmp(iNum, smpM) = sID
                                     insMapNote(iNum, smpM) = nEnd
                                     insMapVol(iNum, smpM) = iVol
+                                    insMapVolUsed(iNum, smpM) = ((iVolFlags AND &H40) <> 0)
+                                    insMapPan(iNum, smpM) = _CLAMP(CLNG(iPan AND &H7F) * 2, 0, 255)
+                                    insMapPanUsed(iNum, smpM) = ((iPanFlags AND &H40) <> 0)
                                 END IF
                             NEXT smpM
                         ELSE
@@ -712,7 +748,7 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
                         DIM sFlags AS _UNSIGNED _BYTE: sFlags = StringFile_ReadByte(memFile)
 
-                        IF sID2 <= __MDLLOADER_MAX_SAMPLES THEN
+                        IF sID2 > 0 _ANDALSO sID2 <= __MDLLOADER_MAX_SAMPLES THEN
                             sampleCaption(sID2) = smpName
                             sampleC4Spd(sID2) = c4spd
                             sampleLength(sID2) = slen
@@ -730,6 +766,11 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                             sampleIsLoop(sID2) = (llen > 0 AND slen > 0 AND lstart < slen)
                             samplePackMethod(sID2) = _SHR(sFlags, 2) AND 3
 
+                            IF sampleOrderCount < __MDLLOADER_MAX_SAMPLES THEN
+                                sampleOrderCount = sampleOrderCount + 1
+                                sampleOrder(sampleOrderCount) = sID2
+                            END IF
+
                             IF sID2 > maxSampleID THEN maxSampleID = sID2
                         END IF
                     NEXT sIdx
@@ -737,27 +778,37 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
             CASE "SA" ' Sample Audio Data
                 DIM sScan AS LONG
-                FOR sScan = 1 TO totalSamples
-                    IF sScan > maxSampleID THEN EXIT FOR
-                    DIM reqLen AS _UNSIGNED LONG: reqLen = sampleLength(sScan)
-                    DIM pMethod AS _UNSIGNED _BYTE: pMethod = samplePackMethod(sScan)
-                    DIM bPerSmp AS _UNSIGNED _BYTE: bPerSmp = sampleBps(sScan)
+                FOR sScan = 1 TO sampleOrderCount
+                    DIM smpID AS _UNSIGNED _BYTE: smpID = sampleOrder(sScan)
+                    DIM reqLen AS _UNSIGNED LONG: reqLen = sampleLength(smpID)
+                    DIM pMethod AS _UNSIGNED _BYTE: pMethod = samplePackMethod(smpID)
+                    DIM bPerSmp AS _UNSIGNED _BYTE: bPerSmp = sampleBps(smpID)
+                    IF bPerSmp = 0 THEN bPerSmp = 1
 
                     IF reqLen > 0 THEN
+                        DIM availBytes AS _UNSIGNED LONG: availBytes = 0
+                        IF StringFile_GetPosition(memFile) < nextChunk THEN
+                            availBytes = nextChunk - StringFile_GetPosition(memFile)
+                        END IF
+
                         IF pMethod = 0 THEN
-                            ' Uncompressed signed PCM
-                            DIM rawBytes AS _UNSIGNED LONG: rawBytes = reqLen * CLNG(bPerSmp)
-                            IF StringFile_GetPosition(memFile) + rawBytes <= StringFile_GetSize(memFile) THEN
-                                samplePcm(sScan) = StringFile_ReadString(memFile, rawBytes)
-                            ELSE
-                                samplePcm(sScan) = StringFile_ReadString(memFile, StringFile_GetSize(memFile) - StringFile_GetPosition(memFile))
+                            ' Uncompressed signed PCM (IS length is always in bytes, even for 16-bit samples)
+                            DIM rawBytes AS _UNSIGNED LONG: rawBytes = reqLen
+                            IF rawBytes > availBytes THEN rawBytes = availBytes
+                            IF rawBytes > 0 THEN
+                                samplePcm(smpID) = StringFile_ReadString(memFile, rawBytes)
                             END IF
                         ELSEIF pMethod = 1 OR pMethod = 2 THEN
-                            ' Huffman-delta compressed
-                            IF StringFile_GetPosition(memFile) + 4 <= StringFile_GetSize(memFile) THEN
+                            ' Huffman-delta compressed (method 1 = 8-bit, method 2 = 16-bit)
+                            IF availBytes >= 4 THEN
                                 DIM packLen AS _UNSIGNED LONG: packLen = StringFile_ReadLong(memFile)
+                                availBytes = availBytes - 4
+                                IF packLen > availBytes THEN packLen = availBytes
                                 DIM pOffset AS _UNSIGNED LONG: pOffset = StringFile_GetPosition(memFile) + 1
-                                samplePcm(sScan) = __MDLLoader_DecompressSample(buffer, pOffset, packLen, reqLen, (bPerSmp = 2))
+                                DIM is16BitPack AS _BYTE: is16BitPack = (pMethod = 2)
+                                DIM reqFrames AS _UNSIGNED LONG: reqFrames = reqLen
+                                IF is16BitPack THEN reqFrames = reqLen \ 2
+                                samplePcm(smpID) = __MDLLoader_DecompressSample(buffer, pOffset, packLen, reqFrames, is16BitPack)
                                 StringFile_Seek memFile, StringFile_GetPosition(memFile) + packLen
                             END IF
                         END IF
@@ -841,12 +892,19 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         IF bps = 0 THEN bps = 1
         player.instrument(insSetup).bytesPerSample = bps
 
-        DIM slenBytes AS _UNSIGNED LONG: slenBytes = sampleLength(smpNum) * CLNG(bps)
+        ' MDL IS lengths and loop offsets are stored in bytes for both 8-bit and 16-bit samples
+        DIM slenBytes AS _UNSIGNED LONG: slenBytes = sampleLength(smpNum)
+        IF slenBytes > LEN(samplePcm(smpNum)) THEN slenBytes = LEN(samplePcm(smpNum))
+        IF bps = 2 THEN slenBytes = slenBytes AND &HFFFFFFFE~&
         player.instrument(insSetup).length = slenBytes
 
         IF sampleIsLoop(smpNum) THEN
-            DIM lStartBytes AS _UNSIGNED LONG: lStartBytes = sampleLoopStart(smpNum) * CLNG(bps)
-            DIM lEndBytes AS _UNSIGNED LONG: lEndBytes = _MIN(sampleLoopStart(smpNum) + sampleLoopLen(smpNum), sampleLength(smpNum)) * CLNG(bps)
+            DIM lStartBytes AS _UNSIGNED LONG: lStartBytes = sampleLoopStart(smpNum)
+            DIM lEndBytes AS _UNSIGNED LONG: lEndBytes = _MIN(sampleLoopStart(smpNum) + sampleLoopLen(smpNum), slenBytes)
+            IF bps = 2 THEN
+                lStartBytes = lStartBytes AND &HFFFFFFFE~&
+                lEndBytes = lEndBytes AND &HFFFFFFFE~&
+            END IF
 
             IF lEndBytes > lStartBytes THEN
                 IF sampleIsBidi(smpNum) THEN
@@ -900,6 +958,8 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                 player.pattern(patIdx).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
                 player.pattern(patIdx).note(r, ch).effect = 0
                 player.pattern(patIdx).note(r, ch).operand = 0
+                player.pattern(patIdx).note(r, ch).effect2 = 0
+                player.pattern(patIdx).note(r, ch).operand2 = 0
             NEXT ch
         NEXT r
 
@@ -934,24 +994,27 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                             ' Instrument resolution (multi-sample mapping if II is present)
                             DIM resolvedSmp AS LONG: resolvedSmp = rawIns
                             DIM insVolOverride AS _UNSIGNED _BYTE: insVolOverride = __MODPLAYER_NOTE_NO_VOLUME
+                            DIM insPanOverride AS LONG: insPanOverride = -1
 
                             IF version >= &H10 AND rawIns > 0 AND rawIns <= __MDLLOADER_MAX_INSTRUMENTS THEN
                                 IF insMapCount(rawIns) > 0 THEN
                                     DIM mapIdx AS LONG
-                                    resolvedSmp = insMapSmp(rawIns, 0)
-                                    IF insMapVol(rawIns, 0) > 0 THEN
-                                        insVolOverride = _CLAMP((CLNG(insMapVol(rawIns, 0)) * 64 + 128) \ 255, 0, 64)
-                                    END IF
+                                    DIM chosenMap AS LONG: chosenMap = 0
 
                                     FOR mapIdx = 0 TO insMapCount(rawIns) - 1
                                         IF decNote <= insMapNote(rawIns, mapIdx) THEN
-                                            resolvedSmp = insMapSmp(rawIns, mapIdx)
-                                            IF insMapVol(rawIns, mapIdx) > 0 THEN
-                                                insVolOverride = _CLAMP((CLNG(insMapVol(rawIns, mapIdx)) * 64 + 128) \ 255, 0, 64)
-                                            END IF
+                                            chosenMap = mapIdx
                                             EXIT FOR
                                         END IF
                                     NEXT mapIdx
+
+                                    resolvedSmp = insMapSmp(rawIns, chosenMap)
+                                    IF insMapVolUsed(rawIns, chosenMap) THEN
+                                        insVolOverride = _CLAMP((CLNG(insMapVol(rawIns, chosenMap)) * 64 + 128) \ 255, 0, 64)
+                                    END IF
+                                    IF insMapPanUsed(rawIns, chosenMap) THEN
+                                        insPanOverride = insMapPan(rawIns, chosenMap)
+                                    END IF
                                 END IF
                             END IF
 
@@ -972,27 +1035,52 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                             DIM eff1 AS _UNSIGNED _BYTE, op1 AS _UNSIGNED _BYTE, v1 AS _UNSIGNED _BYTE
                             DIM eff2 AS _UNSIGNED _BYTE, op2 AS _UNSIGNED _BYTE, v2 AS _UNSIGNED _BYTE
 
-                            __MDLLoader_TranslateEffect f1Cmd, _FALSE, f1Op, eff1, op1, v1
-                            __MDLLoader_TranslateEffect f2Cmd, _TRUE, f2Op, eff2, op2, v2
+                            IF f1Cmd = &H0E _ANDALSO _SHR(f1Op, 4) = &H0F _ANDALSO f2Cmd = 0 THEN
+                                ' EFx -yz double command: low offset byte is in f2Op
+                                eff1 = __MODPLAYER_FX_SAMPLE_OFFSET
+                                op1 = f2Op
+                                v1 = __MODPLAYER_NOTE_NO_VOLUME
+                                eff2 = 0
+                                op2 = 0
+                                v2 = __MODPLAYER_NOTE_NO_VOLUME
+                            ELSE
+                                __MDLLoader_TranslateEffect f1Cmd, _FALSE, f1Op, eff1, op1, v1
+                                __MDLLoader_TranslateEffect f2Cmd, _TRUE, f2Op, eff2, op2, v2
+                            END IF
 
                             IF v1 <= 64 THEN decVol = v1
                             IF v2 <= 64 THEN decVol = v2
 
                             DIM decEff AS _UNSIGNED _BYTE: decEff = 0
                             DIM decOp AS _UNSIGNED _BYTE: decOp = 0
-                            DIM extraEff AS _UNSIGNED _BYTE: extraEff = 0
-                            DIM extraOp AS _UNSIGNED _BYTE: extraOp = 0
+                            DIM decEff2 AS _UNSIGNED _BYTE: decEff2 = 0
+                            DIM decOp2 AS _UNSIGNED _BYTE: decOp2 = 0
 
-                            IF eff1 > 0 THEN
+                            IF eff1 > 0 _ORELSE op1 > 0 THEN
                                 decEff = eff1
                                 decOp = op1
-                                IF eff2 > 0 THEN
-                                    extraEff = eff2
-                                    extraOp = op2
+                                IF eff2 > 0 _ORELSE op2 > 0 THEN
+                                    decEff2 = eff2
+                                    decOp2 = op2
                                 END IF
-                            ELSEIF eff2 > 0 THEN
+                            ELSEIF eff2 > 0 _ORELSE op2 > 0 THEN
                                 decEff = eff2
                                 decOp = op2
+                            END IF
+
+                            ' Apply instrument default panning on note triggers if no explicit pan effect is present
+                            IF decNote < __MODPLAYER_NOTE_NONE _ANDALSO insPanOverride >= 0 THEN
+                                DIM hasPanFx AS _BYTE
+                                hasPanFx = (decEff = __MODPLAYER_FX_PANNING_8 _ORELSE decEff = __MODPLAYER_FX_PANNING_FINE_SLIDE _ORELSE decEff2 = __MODPLAYER_FX_PANNING_8 _ORELSE decEff2 = __MODPLAYER_FX_PANNING_FINE_SLIDE)
+                                IF NOT hasPanFx THEN
+                                    IF decEff = 0 _ANDALSO decOp = 0 THEN
+                                        decEff = __MODPLAYER_FX_PANNING_8
+                                        decOp = insPanOverride
+                                    ELSEIF decEff2 = 0 _ANDALSO decOp2 = 0 THEN
+                                        decEff2 = __MODPLAYER_FX_PANNING_8
+                                        decOp2 = insPanOverride
+                                    END IF
+                                END IF
                             END IF
 
                             player.pattern(patIdx).note(r, ch).note = decNote
@@ -1000,17 +1088,8 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                             player.pattern(patIdx).note(r, ch).volume = decVol
                             player.pattern(patIdx).note(r, ch).effect = decEff
                             player.pattern(patIdx).note(r, ch).operand = decOp
-
-                            IF extraEff > 0 THEN
-                                DIM altCh AS LONG
-                                FOR altCh = 0 TO ch - 1
-                                    IF player.pattern(patIdx).note(r, altCh).effect = 0 THEN
-                                        player.pattern(patIdx).note(r, altCh).effect = extraEff
-                                        player.pattern(patIdx).note(r, altCh).operand = extraOp
-                                        EXIT FOR
-                                    END IF
-                                NEXT altCh
-                            END IF
+                            player.pattern(patIdx).note(r, ch).effect2 = decEff2
+                            player.pattern(patIdx).note(r, ch).operand2 = decOp2
                         END IF
                     END IF
                 NEXT r

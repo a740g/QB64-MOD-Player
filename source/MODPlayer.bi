@@ -115,6 +115,8 @@ TYPE __MODPlayerNote
     volume AS _UNSIGNED _BYTE ' volume value. Not used for MODs. 255 = no volume
     effect AS _UNSIGNED _BYTE ' effect number
     operand AS _UNSIGNED _BYTE ' effect parameters
+    effect2 AS _UNSIGNED _BYTE ' secondary effect number (used by dual-effect formats such as MDL)
+    operand2 AS _UNSIGNED _BYTE ' secondary effect parameters
 END TYPE
 
 TYPE __MODPlayerPattern
