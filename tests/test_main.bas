@@ -1176,7 +1176,7 @@ END SUB
 SUB Test_RADLoader
     TEST_CASE_BEGIN "RADLoader: Load RAD v1.0 module from disk"
     DIM player AS MODPlayer
-    TEST_REQUIRE RADLoader_LoadFromDisk(player, "mods/ALLOYRUN.RAD"), "RADLoader loads ALLOYRUN.RAD"
+    TEST_REQUIRE RADLoader_LoadFromDisk(player, "mods/void - alloyrun.rad"), "RADLoader loads ALLOYRUN.RAD"
     TEST_CHECK MODPlayer_GetType(player) = "RAD1", "Song subtype is RAD1"
     TEST_CHECK player.song.format = MODPLAYER_FORMAT_RAD, "format is MODPLAYER_FORMAT_RAD"
     TEST_CHECK MODPlayer_GetFormat(player) = MODPLAYER_FORMAT_RAD, "MODPlayer_GetFormat returns RAD"
@@ -1210,7 +1210,7 @@ SUB Test_RADLoader
 
     TEST_CASE_BEGIN "RADLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/ALLOYRUN.RAD"), "Unified loader loads ALLOYRUN.RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/void - alloyrun.rad"), "Unified loader loads ALLOYRUN.RAD"
     TEST_CHECK MODPlayer_GetType(pAuto) = "RAD1", "Auto-detected subtype is RAD1"
     TEST_CHECK pAuto.song.channels = 9, "Auto-detected channels count is 9"
     MODPlayer_Finalize pAuto
@@ -1232,7 +1232,7 @@ END SUB
 SUB Test_RAD_Playback
     TEST_CASE_BEGIN "RAD: Playback and audio synthesis"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/ALLOYRUN.RAD"), "Load ALLOYRUN.RAD for playback test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/void - alloyrun.rad"), "Load ALLOYRUN.RAD for playback test"
     MODPlayer_Play player
     TEST_CHECK player.song.isPlaying, "Player is in playing state"
     TEST_CHECK Opal_GetChipType(player.opl) = OPAL_CHIP_TYPE_OPL2, "Chip type is OPL2 during RAD playback"
@@ -1261,7 +1261,7 @@ SUB Test_RAD_Playback
 
     TEST_CASE_BEGIN "RAD: RASTER.RAD slides use the native F-number table"
     DIM raster AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(raster, "mods/RASTER.RAD"), "Load RASTER.RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(raster, "mods/void - raster.rad"), "Load RASTER.RAD"
     MODPlayer_Play raster
     raster.song.tickPattern = raster.order(0)
     raster.song.tickPatternRow = 0
@@ -1284,17 +1284,17 @@ SUB Test_RAD_Playback
     TEST_CASE_BEGIN "RAD: Load and playback all bundled RAD files"
     DIM radFiles(0 TO 12) AS STRING
     radFiles(0) = "mods/ADLIBSP.RAD"
-    radFiles(1) = "mods/ALLOYRUN.RAD"
+    radFiles(1) = "mods/void - alloyrun.rad"
     radFiles(2) = "mods/CRYSTAL2.RAD"
-    radFiles(3) = "mods/HANGOVER.RAD"
-    radFiles(4) = "mods/HUBBARD.RAD"
-    radFiles(5) = "mods/NEOINTRO.RAD"
-    radFiles(6) = "mods/RASTER.RAD"
-    radFiles(7) = "mods/REVENGE.RAD"
+    radFiles(3) = "mods/void - hangover.rad"
+    radFiles(4) = "mods/hannes seifert - hubbard.rad"
+    radFiles(5) = "mods/hannes seifert - neointro.rad"
+    radFiles(6) = "mods/void - raster.rad"
+    radFiles(7) = "mods/hannes seifert - my revenge.rad"
     radFiles(8) = "mods/SHOOT.RAD"
     radFiles(9) = "mods/SMJOOP.RAD"
     radFiles(10) = "mods/SP2.RAD"
-    radFiles(11) = "mods/TERRANIA.RAD"
+    radFiles(11) = "mods/void - terrania.rad"
     radFiles(12) = "mods/WVCHILD.RAD"
 
     DIM rIdx AS LONG
@@ -1426,7 +1426,7 @@ SUB Test_ULTLoader
     TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/M31.far"), "ULTLoader rejects FAR"
     TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "ULTLoader rejects STM"
     TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/crystals.669"), "ULTLoader rejects 669"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/ALLOYRUN.RAD"), "ULTLoader rejects RAD"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "ULTLoader rejects RAD"
 
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE ULTLoader_LoadFromMemory(pFail, dummyBuf), "Rejects invalid header magic"
@@ -1586,7 +1586,7 @@ SUB Test_MDLLoader
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/M31.far"), "MDLLoader rejects FAR"
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "MDLLoader rejects STM"
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/crystals.669"), "MDLLoader rejects 669"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/ALLOYRUN.RAD"), "MDLLoader rejects RAD"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "MDLLoader rejects RAD"
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/4th Dimension.ult"), "MDLLoader rejects ULT"
 
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
@@ -1727,7 +1727,7 @@ SUB Test_AMFLoader
     TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/M31.far"), "AMFLoader rejects FAR"
     TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "AMFLoader rejects STM"
     TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/crystals.669"), "AMFLoader rejects 669"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/ALLOYRUN.RAD"), "AMFLoader rejects RAD"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "AMFLoader rejects RAD"
     TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/4th Dimension.ult"), "AMFLoader rejects ULT"
     TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/Bare Bones Chip.mdl"), "AMFLoader rejects MDL"
 
@@ -3629,7 +3629,7 @@ SUB Test_MODPlayer_FormatConstants
     MODPlayer_Finalize pTest
 
     ' 7. RAD
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/ALLOYRUN.RAD"), "Load RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/void - alloyrun.rad"), "Load RAD"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_RAD, "RAD format is MODPLAYER_FORMAT_RAD"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_RAD, "MODPlayer_GetFormat returns RAD"
     MODPlayer_Finalize pTest

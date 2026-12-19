@@ -86,9 +86,10 @@ FUNCTION ModArchive_GetRandomFileName$
     END IF
 END FUNCTION
 
-''' @brief Loads and starts playback of a track by 1-based playlist index.
+''' @brief Attempts to load and start playback of a single playlist track without stopping or alerting on failure.
 ''' @param trackIdx 1-based index in GlobalPlaylist.
-SUB App_PlayTrack (trackIdx AS LONG)
+''' @return _TRUE if the track loaded and started playing, _FALSE otherwise.
+FUNCTION App_LoadAndPlayTrack%% (trackIdx AS LONG)
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
     SHARED CurrentView AS INTEGER
@@ -99,7 +100,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
     SHARED InstrumentScrollOffset AS LONG
     SHARED CommentScrollOffset AS LONG
 
-    IF trackIdx < 1 _ORELSE trackIdx > GlobalPlaylist.count THEN EXIT SUB
+    IF trackIdx < 1 _ORELSE trackIdx > GlobalPlaylist.count THEN EXIT FUNCTION
 
     GlobalPlaylist.currentIndex = trackIdx
     DIM filePath AS STRING: filePath = GlobalPlaylist.entries(trackIdx).filePath
@@ -133,9 +134,38 @@ SUB App_PlayTrack (trackIdx AS LONG)
             winTitle = Pathname_GetFileName(filePath) + " - " + APP_NAME
         END IF
         _TITLE winTitle
+        App_LoadAndPlayTrack = _TRUE
+    END IF
+END FUNCTION
+
+''' @brief Attempts to load and play a track, skipping forward past unloadable entries.
+''' @param trackIdx 1-based starting index in GlobalPlaylist.
+SUB App_PlayTrack (trackIdx AS LONG)
+    SHARED GlobalPlaylist AS Playlist
+
+    IF trackIdx < 1 _ORELSE trackIdx > GlobalPlaylist.count THEN EXIT SUB
+
+    DIM curIdx AS LONG: curIdx = trackIdx
+    DIM attempts AS LONG
+    DIM lastFailedPath AS STRING
+
+    DO
+        IF App_LoadAndPlayTrack(curIdx) THEN EXIT SUB
+
+        attempts = attempts + 1
+        lastFailedPath = GlobalPlaylist.entries(curIdx).filePath
+        IF attempts >= GlobalPlaylist.count _ORELSE GlobalPlaylist.repeatMode = PLAYLIST_REPEAT_ONE THEN EXIT DO
+
+        DIM nextIdx AS LONG: nextIdx = Playlist_GetNext(GlobalPlaylist)
+        IF nextIdx < 1 _ORELSE nextIdx = curIdx THEN EXIT DO
+        curIdx = nextIdx
+    LOOP
+
+    App_StopPlayback
+    IF attempts = 1 THEN
+        _MESSAGEBOX APP_NAME, "Failed to load music module: " + lastFailedPath, "error"
     ELSE
-        App_StopPlayback
-        _MESSAGEBOX APP_NAME, "Failed to load music module: " + filePath, "error"
+        _MESSAGEBOX APP_NAME, "Failed to load " + _TOSTR$(attempts) + " music module(s). Last failed: " + lastFailedPath, "error"
     END IF
 END SUB
 
@@ -151,13 +181,34 @@ SUB App_PlayNextTrack
     END IF
 END SUB
 
-''' @brief Retreats to previous track in the playlist.
+''' @brief Retreats to previous track in the playlist, skipping backward past unloadable entries.
 SUB App_PlayPrevTrack
     SHARED GlobalPlaylist AS Playlist
 
     DIM prevIdx AS LONG: prevIdx = Playlist_GetPrevious(GlobalPlaylist)
-    IF prevIdx > 0 THEN
-        App_PlayTrack prevIdx
+    IF prevIdx < 1 THEN EXIT SUB
+
+    DIM curIdx AS LONG: curIdx = prevIdx
+    DIM attempts AS LONG
+    DIM lastFailedPath AS STRING
+
+    DO
+        IF App_LoadAndPlayTrack(curIdx) THEN EXIT SUB
+
+        attempts = attempts + 1
+        lastFailedPath = GlobalPlaylist.entries(curIdx).filePath
+        IF attempts >= GlobalPlaylist.count _ORELSE GlobalPlaylist.repeatMode = PLAYLIST_REPEAT_ONE THEN EXIT DO
+
+        prevIdx = Playlist_GetPrevious(GlobalPlaylist)
+        IF prevIdx < 1 _ORELSE prevIdx = curIdx THEN EXIT DO
+        curIdx = prevIdx
+    LOOP
+
+    App_StopPlayback
+    IF attempts = 1 THEN
+        _MESSAGEBOX APP_NAME, "Failed to load music module: " + lastFailedPath, "error"
+    ELSE
+        _MESSAGEBOX APP_NAME, "Failed to load " + _TOSTR$(attempts) + " music module(s). Last failed: " + lastFailedPath, "error"
     END IF
 END SUB
 
