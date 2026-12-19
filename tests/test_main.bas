@@ -1117,46 +1117,46 @@ SUB Test_C669_Effects
     TEST_CHECK player.song.instruments = 1, "1 instrument"
     TEST_CHECK player.song.speed = 6, "Initial speed is 6"
 
-    ' Channel 0: Note 48, Instrument 1, Volume 64, Effect 1, Operand 3
-    TEST_CHECK player.pattern(0).note(0, 0).note = 48, "Ch 0 note is 48"
+    ' Channel 0: Note 36 (C-1), Instrument 1, Volume 64, Effect 669 Porta Up, Operand 3
+    TEST_CHECK player.pattern(0).note(0, 0).note = 36, "Ch 0 note is 36"
     TEST_CHECK player.pattern(0).note(0, 0).instrument = 1, "Ch 0 instrument is 1"
     TEST_CHECK player.pattern(0).note(0, 0).volume = 64, "Ch 0 volume is 64"
-    TEST_CHECK player.pattern(0).note(0, 0).effect = 1, "Ch 0 effect is 1 (Porta Up)"
+    TEST_CHECK player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_669_PORTA_UP, "Ch 0 effect is 669 Porta Up"
     TEST_CHECK player.pattern(0).note(0, 0).operand = 3, "Ch 0 operand is 3"
 
-    ' Channel 1: Note 60, Instrument 1, Volume 43, Effect 2, Operand 5
-    TEST_CHECK player.pattern(0).note(0, 1).note = 60, "Ch 1 note is 60"
+    ' Channel 1: Note 48 (C-2), Instrument 1, Volume 43, Effect 669 Porta Down, Operand 5
+    TEST_CHECK player.pattern(0).note(0, 1).note = 48, "Ch 1 note is 48"
     TEST_CHECK player.pattern(0).note(0, 1).volume = 43, "Ch 1 volume is 43"
-    TEST_CHECK player.pattern(0).note(0, 1).effect = 2, "Ch 1 effect is 2 (Porta Down)"
+    TEST_CHECK player.pattern(0).note(0, 1).effect = __MODPLAYER_FX_669_PORTA_DOWN, "Ch 1 effect is 669 Porta Down"
     TEST_CHECK player.pattern(0).note(0, 1).operand = 5, "Ch 1 operand is 5"
 
-    ' Channel 2: Note 36, Volume 0, Effect 3, Operand 8
-    TEST_CHECK player.pattern(0).note(0, 2).note = 36, "Ch 2 note is 36"
+    ' Channel 2: Note 24 (C-0), Volume 0, Effect 669 Tone Porta, Operand 8
+    TEST_CHECK player.pattern(0).note(0, 2).note = 24, "Ch 2 note is 24"
     TEST_CHECK player.pattern(0).note(0, 2).volume = 0, "Ch 2 volume is 0"
-    TEST_CHECK player.pattern(0).note(0, 2).effect = 3, "Ch 2 effect is 3 (Tone Porta)"
+    TEST_CHECK player.pattern(0).note(0, 2).effect = __MODPLAYER_FX_669_TONE_PORTA, "Ch 2 effect is 669 Tone Porta"
     TEST_CHECK player.pattern(0).note(0, 2).operand = 8, "Ch 2 operand is 8"
 
-    ' Channel 3: Note none, Volume 30, Effect &H0E, Operand &H12
+    ' Channel 3: Note none, Volume 30, Effect 669 Freq Adjust, Operand 2
     TEST_CHECK player.pattern(0).note(0, 3).note = __MODPLAYER_NOTE_NONE, "Ch 3 has no note"
     TEST_CHECK player.pattern(0).note(0, 3).volume = 30, "Ch 3 volume is 30"
-    TEST_CHECK player.pattern(0).note(0, 3).effect = &H0E, "Ch 3 effect is &H0E (Fine Porta)"
-    TEST_CHECK player.pattern(0).note(0, 3).operand = &H12, "Ch 3 operand is &H12"
+    TEST_CHECK player.pattern(0).note(0, 3).effect = __MODPLAYER_FX_669_FREQ_ADJUST, "Ch 3 effect is 669 Freq Adjust"
+    TEST_CHECK player.pattern(0).note(0, 3).operand = 2, "Ch 3 operand is 2"
 
-    ' Channel 4: Vibrato effect 4
-    TEST_CHECK player.pattern(0).note(0, 4).effect = 4, "Ch 4 effect is 4 (Vibrato)"
-    TEST_CHECK player.pattern(0).note(0, 4).operand = &H44, "Ch 4 operand is &H44"
+    ' Channel 4: Vibrato effect 669 Vibrato
+    TEST_CHECK player.pattern(0).note(0, 4).effect = __MODPLAYER_FX_669_VIBRATO, "Ch 4 effect is 669 Vibrato"
+    TEST_CHECK player.pattern(0).note(0, 4).operand = 4, "Ch 4 operand is 4"
 
-    ' Channel 5: Set speed effect &H0F
-    TEST_CHECK player.pattern(0).note(0, 5).effect = &H0F, "Ch 5 effect is &H0F (Set Speed)"
+    ' Channel 5: Set speed effect __MODPLAYER_FX_SPEED
+    TEST_CHECK player.pattern(0).note(0, 5).effect = __MODPLAYER_FX_SPEED, "Ch 5 effect is Set Speed"
     TEST_CHECK player.pattern(0).note(0, 5).operand = 7, "Ch 5 operand is 7"
 
     MODPlayer_Finalize player
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "C669 Effects: Extended UNIS 669 Effects (JN)"
+    TEST_CASE_BEGIN "C669 Effects: Extended UNIS 669 Effects (JN) and Linear Hz Playback"
     ' Build extended UNIS module
     MID$(b, 1, 2) = "JN"
-    ' In pattern row 0: channel 6 = Effect 6 param 0 (balance left), channel 7 = Effect 7 param 4 (slot retrig)
+    ' In pattern row 0: channel 6 = Effect 6 param 0 (pan slide left), channel 7 = Effect 7 param 4 (slot retrig)
     DIM ch6Pos AS LONG: ch6Pos = __C669LOADER_HEADER_SIZE + 25 + 6 * 3 + 1
     MID$(b, ch6Pos, 3) = CHR$(&HFF) + CHR$(&HFF) + CHR$(_SHL(6, 4) OR 0)
     DIM ch7Pos AS LONG: ch7Pos = __C669LOADER_HEADER_SIZE + 25 + 7 * 3 + 1
@@ -1164,11 +1164,112 @@ SUB Test_C669_Effects
 
     DIM pExt AS MODPlayer
     TEST_REQUIRE C669Loader_LoadFromMemory(pExt, b), "Extended UNIS 669 loaded"
-    TEST_CHECK pExt.pattern(0).note(0, 6).effect = &H18, "Ch 6 balance effect is &H18 (panning)"
-    TEST_CHECK pExt.pattern(0).note(0, 6).operand = 0, "Ch 6 operand is 0 (pan left)"
-    TEST_CHECK pExt.pattern(0).note(0, 7).effect = &H0E, "Ch 7 slot retrig effect is &H0E"
+    TEST_CHECK pExt.pattern(0).note(0, 6).effect = __MODPLAYER_FX_669_PAN_SLIDE, "Ch 6 balance effect is 669 pan slide"
+    TEST_CHECK pExt.pattern(0).note(0, 6).operand = 0, "Ch 6 operand is 0 (slide left)"
+    TEST_CHECK pExt.pattern(0).note(0, 7).effect = __MODPLAYER_FX_EXT, "Ch 7 slot retrig effect is &H0E"
     TEST_CHECK pExt.pattern(0).note(0, 7).operand = &H94, "Ch 7 operand is &H94 (retrig)"
     MODPlayer_Finalize pExt
+
+    ' Runtime linear-Hz semantics check (cmd 01, 24, 31/30, 41, 54, 61)
+    DIM bRun AS STRING
+    bRun = "if" + "669 Runtime Probe" + STRING$(108 - LEN("669 Runtime Probe"), 0)
+    bRun = bRun + CHR$(1) + CHR$(2) + CHR$(0)
+    bRun = bRun + CHR$(0) + CHR$(1) + STRING$(126, 255)
+    bRun = bRun + CHR$(4) + CHR$(4) + STRING$(126, 0)
+    bRun = bRun + CHR$(7) + CHR$(3) + STRING$(126, 63)
+    bRun = bRun + "S0" + STRING$(11, 0) + MKL$(16) + MKL$(0) + MKL$(16)
+    DIM rp AS LONG, rr AS LONG, rc AS LONG
+    FOR rp = 0 TO 1
+        FOR rr = 0 TO 63
+            FOR rc = 0 TO 7
+                IF rp = 0 AND rr = 0 AND rc = 0 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&H01) ' C-2 + porta up 1
+                ELSEIF rp = 0 AND rr = 0 AND rc = 1 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&H31) ' C-2 + freq adj 1
+                ELSEIF rp = 0 AND rr = 1 AND rc = 1 THEN
+                    bRun = bRun + CHR$(&HFF) + CHR$(&HFF) + CHR$(&H31) ' Repeat 31 (no accum)
+                ELSEIF rp = 0 AND rr = 2 AND rc = 1 THEN
+                    bRun = bRun + CHR$(&HFF) + CHR$(&HFF) + CHR$(&H30) ' Clear to base
+                ELSEIF rp = 0 AND rr = 3 AND rc = 1 THEN
+                    bRun = bRun + CHR$(&HFF) + CHR$(&HFF) + CHR$(&H31) ' Set +80 again
+                ELSEIF rp = 0 AND rr = 4 AND rc = 1 THEN
+                    bRun = bRun + CHR$(&HFF) + CHR$(&HFF) + CHR$(&H54) ' Speed cmd keeps freq adj
+                ELSEIF rp = 0 AND rr = 0 AND rc = 2 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&H41) ' C-2 + vibrato 1
+                ELSEIF rp = 0 AND rr = 0 AND rc = 3 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&H61) ' C-2 + pan slide right
+                ELSEIF rp = 0 AND rr = 2 AND rc = 3 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&HFF) ' New note clears pan slide
+                ELSEIF rp = 0 AND rr = 0 AND rc = 4 THEN
+                    bRun = bRun + CHR$(_SHL(24, 2)) + CHR$(15) + CHR$(&HFF) ' C-2
+                ELSEIF rp = 0 AND rr = 1 AND rc = 4 THEN
+                    bRun = bRun + CHR$(_SHL(36, 2)) + CHR$(15) + CHR$(&H24) ' Tone porta to C-3 (step 160/tick)
+                ELSE
+                    bRun = bRun + CHR$(&HFF) + CHR$(&HFF) + CHR$(&HFF)
+                END IF
+            NEXT rc
+        NEXT rr
+    NEXT rp
+    bRun = bRun + STRING$(16, 128)
+    DIM pRun AS MODPlayer
+    TEST_REQUIRE C669Loader_LoadFromMemory(pRun, bRun), "Load 669 runtime probe"
+    pRun.song.tickPattern = 0
+    pRun.song.tickPatternRow = 0
+    pRun.song.tick = 0
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(0).c669Freq = 8443, "cmd 01 tick 0 = 8363 + 80 = 8443"
+    TEST_CHECK pRun.channel(1).c669Freq = 8443, "cmd 31 = 8363 + 80 = 8443"
+    TEST_CHECK SoftSynth_GetVoiceFrequency(pRun.synth, 2) = 8363, "cmd 41 tick 0 = 8363"
+    TEST_CHECK pRun.channel(3).panning = 224, "cmd 61 row 0 = 208 + 16 = 224"
+    TEST_CHECK pRun.channel(4).c669Freq = 8363, "C-2 = 8363 Hz"
+    pRun.song.tick = 1
+    __MODPlayer_UpdateTick pRun
+    TEST_CHECK pRun.channel(0).c669Freq = 8523, "cmd 01 tick 1 = 8523"
+    TEST_CHECK SoftSynth_GetVoiceFrequency(pRun.synth, 2) = 9031, "cmd 41 tick 1 = 8363 + 668 = 9031"
+    pRun.song.tick = 2
+    __MODPlayer_UpdateTick pRun
+    TEST_CHECK SoftSynth_GetVoiceFrequency(pRun.synth, 2) = 8363, "cmd 41 tick 2 = 8363"
+    pRun.song.tick = 0
+    pRun.song.tickPatternRow = 1
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(0).c669Freq = 8683, "cmd 01 persists into row 1 (8603 + 80 = 8683)"
+    TEST_CHECK pRun.channel(1).c669Freq = 8443, "repeated cmd 31 does not accumulate"
+    TEST_CHECK pRun.channel(3).panning = 240, "cmd 61 persists into row 1 (240)"
+    TEST_CHECK pRun.channel(4).c669Freq = 8523, "cmd 24 slides +160 on tick 0"
+    pRun.song.tickPatternRow = 2
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(1).c669Freq = 8363, "cmd 30 clears freq adjust back to 8363"
+    TEST_CHECK pRun.channel(3).panning = 240 AND pRun.channel(3).c669Effect = 0, "new note clears cmd 61 pan slide"
+    pRun.song.tickPatternRow = 3
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(1).c669Freq = 8443, "cmd 31 sets +80 again"
+    pRun.song.tickPatternRow = 4
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(1).c669Freq = 8443, "cmd 54 preserves freq adjust"
+    pRun.song.tickPattern = 1
+    pRun.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow pRun
+    TEST_CHECK pRun.channel(0).c669Effect = 0, "pattern boundary clears persistent 669 effect"
+    MODPlayer_Finalize pRun
+
+    ' Real modules: Concrete, Living In Danger, Centre Fugue full row 0 tempo fallback
+    DIM pReal AS MODPlayer
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Concrete.669"), "Load Concrete.669"
+    TEST_CHECK pReal.pattern(0).note(0, 0).note = 48, "Concrete p0 r0 ch0 is C-2 (48)"
+    MODPlayer_Finalize pReal
+
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Living In Danger.669"), "Load Living In Danger.669"
+    TEST_CHECK pReal.pattern(0).note(6, 3).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(0).note(6, 3).operand = 1, "Living In Danger p0 r6 ch3 is 31 freq adjust"
+    pReal.song.tickPattern = 0
+    pReal.song.tickPatternRow = 6
+    __MODPlayer_UpdateRow pReal
+    TEST_CHECK pReal.channel(3).c669Freq = 13355, "Living In Danger ch3 freq = 13275 + 80 = 13355"
+    MODPlayer_Finalize pReal
+
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Centre Fugue.669"), "Load Centre Fugue.669"
+    TEST_CHECK pReal.pattern(12).note(0, 7).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(12).note(0, 7).operand = &H0A, "Centre Fugue p12 r0 ch7 keeps 3A"
+    TEST_CHECK pReal.pattern(12).note(0, 7).effect2 = __MODPLAYER_FX_SPEED AND pReal.pattern(12).note(0, 7).operand2 = 4, "Centre Fugue p12 r0 ch7 injects tempo 4 into effect2"
+    MODPlayer_Finalize pReal
     TEST_CASE_END
 END SUB
 

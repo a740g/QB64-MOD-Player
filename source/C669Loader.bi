@@ -197,8 +197,8 @@ FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                     DIM nInstr AS _UNSIGNED _BYTE: nInstr = _SHL(b0 AND &H03, 4) OR _SHR(b1, 4)
                     DIM nVol AS _UNSIGNED _BYTE: nVol = b1 AND &H0F
 
-                    IF b0 < &HFE THEN
-                        player.pattern(p).note(r, ch).note = nNote + 36
+                    IF b0 < &HFE _ANDALSO (CLNG(nNote) + 24) < __MODPLAYER_NOTE_NONE THEN
+                        player.pattern(p).note(r, ch).note = nNote + 24
                         player.pattern(p).note(r, ch).instrument = nInstr + 1
                     ELSE
                         player.pattern(p).note(r, ch).note = __MODPLAYER_NOTE_NONE
@@ -216,44 +216,42 @@ FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                         DIM param AS _UNSIGNED _BYTE: param = b2 AND &H0F
 
                         SELECT CASE cmd
-                            CASE 0 ' Portamento up
-                                player.pattern(p).note(r, ch).effect = 1
+                            CASE 0 ' Portamento up (+80 Hz * param per tick, persistent)
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_PORTA_UP
                                 player.pattern(p).note(r, ch).operand = param
 
-                            CASE 1 ' Portamento down
-                                player.pattern(p).note(r, ch).effect = 2
+                            CASE 1 ' Portamento down (-80 Hz * param per tick, persistent)
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_PORTA_DOWN
                                 player.pattern(p).note(r, ch).operand = param
 
-                            CASE 2 ' Tone portamento
-                                player.pattern(p).note(r, ch).effect = 3
+                            CASE 2 ' Tone portamento (40 Hz * param per tick, persistent)
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_TONE_PORTA
                                 player.pattern(p).note(r, ch).operand = param
 
-                            CASE 3 ' Frequency adjust (fine portamento up)
-                                player.pattern(p).note(r, ch).effect = &H0E
-                                player.pattern(p).note(r, ch).operand = &H10 OR param
+                            CASE 3 ' Frequency adjust (+80 Hz * param offset)
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_FREQ_ADJUST
+                                player.pattern(p).note(r, ch).operand = param
 
-                            CASE 4 ' Vibrato
-                                player.pattern(p).note(r, ch).effect = 4
-                                player.pattern(p).note(r, ch).operand = _SHL(param, 4) OR param
+                            CASE 4 ' Vibrato (+668 Hz * param on odd ticks, single row)
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_VIBRATO
+                                player.pattern(p).note(r, ch).operand = param
 
                             CASE 5 ' Set speed (ticks per row)
-                                player.pattern(p).note(r, ch).effect = &H0F
+                                player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_SPEED
                                 player.pattern(p).note(r, ch).operand = param
 
-                            CASE 6 ' Extended UNIS 669: balance fine slide
-                                IF isExtended THEN
-                                    IF param = 0 THEN
-                                        player.pattern(p).note(r, ch).effect = &H18
-                                        player.pattern(p).note(r, ch).operand = 0
-                                    ELSEIF param = 1 THEN
-                                        player.pattern(p).note(r, ch).effect = &H18
-                                        player.pattern(p).note(r, ch).operand = 255
-                                    END IF
+                            CASE 6 ' Balance fine slide (-16 for 0, +16 for 1 per row, persistent)
+                                IF param = 0 _ORELSE param = 1 THEN
+                                    player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_669_PAN_SLIDE
+                                    player.pattern(p).note(r, ch).operand = param
+                                ELSE
+                                    player.pattern(p).note(r, ch).effect = 0
+                                    player.pattern(p).note(r, ch).operand = 0
                                 END IF
 
                             CASE 7 ' Extended UNIS 669: slot retrig
                                 IF isExtended THEN
-                                    player.pattern(p).note(r, ch).effect = &H0E
+                                    player.pattern(p).note(r, ch).effect = __MODPLAYER_FX_EXT
                                     player.pattern(p).note(r, ch).operand = &H90 OR param
                                 END IF
 
@@ -273,19 +271,25 @@ FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         IF tempoList(p) > 0 THEN
             DIM hasSpeedEff AS _BYTE: hasSpeedEff = _FALSE
             FOR ch = 0 TO __C669LOADER_CHANNELS - 1
-                IF player.pattern(p).note(0, ch).effect = &H0F THEN
+                IF player.pattern(p).note(0, ch).effect = __MODPLAYER_FX_SPEED _ORELSE player.pattern(p).note(0, ch).effect = __MODPLAYER_FX_SPEED_TEMPO THEN
                     hasSpeedEff = _TRUE
                     EXIT FOR
                 END IF
             NEXT ch
             IF NOT hasSpeedEff THEN
+                DIM injectedSpeed AS _BYTE: injectedSpeed = _FALSE
                 FOR ch = __C669LOADER_CHANNELS - 1 TO 0 STEP -1
                     IF player.pattern(p).note(0, ch).effect = 0 THEN
-                        player.pattern(p).note(0, ch).effect = &H0F
+                        player.pattern(p).note(0, ch).effect = __MODPLAYER_FX_SPEED
                         player.pattern(p).note(0, ch).operand = tempoList(p)
+                        injectedSpeed = _TRUE
                         EXIT FOR
                     END IF
                 NEXT ch
+                IF NOT injectedSpeed THEN
+                    player.pattern(p).note(0, __C669LOADER_CHANNELS - 1).effect2 = __MODPLAYER_FX_SPEED
+                    player.pattern(p).note(0, __C669LOADER_CHANNELS - 1).operand2 = tempoList(p)
+                END IF
             END IF
         END IF
     NEXT p

@@ -110,6 +110,12 @@ CONST __MODPLAYER_FX_STEREO_CONTROL~%% = 37~%% ' Legacy S3M SAx channel panning
 CONST __MODPLAYER_FX_ARPEGGIO_MEMORY~%% = 38~%% ' Explicit S3M J00, distinct from an empty cell
 CONST __MODPLAYER_FX_MDL_SET_ENVELOPE~%% = 39~%% ' Digitrakker 9xx envelope switching
 CONST __MODPLAYER_FX_MDL_SAMPLE_STATUS~%% = 40~%% ' Digitrakker E8x sample loop mode override
+CONST __MODPLAYER_FX_669_PORTA_UP~%% = 41~%% ' Composer 669 linear freq slide up (+80 Hz * param/tick, persistent)
+CONST __MODPLAYER_FX_669_PORTA_DOWN~%% = 42~%% ' Composer 669 linear freq slide down (-80 Hz * param/tick, persistent)
+CONST __MODPLAYER_FX_669_TONE_PORTA~%% = 43~%% ' Composer 669 linear tone portamento (40 Hz * param/tick, persistent)
+CONST __MODPLAYER_FX_669_FREQ_ADJUST~%% = 44~%% ' Composer 669 linear freq adjust (+80 Hz * param, persists in channel freq)
+CONST __MODPLAYER_FX_669_VIBRATO~%% = 45~%% ' Composer 669 linear vibrato (+668 Hz * param on odd ticks, single row)
+CONST __MODPLAYER_FX_669_PAN_SLIDE~%% = 46~%% ' Composer/UNIS 669 pan slide (-16 for 0, +16 for 1 per row, persistent)
 CONST __MODPLAYER_MAX_ENV_POINTS~%% = 15~%% ' Maximum envelope nodes per Digitrakker envelope
 CONST __MODPLAYER_MAX_ENVELOPES~%% = 64~%% ' Maximum envelopes per type (VE/PE/FE)
 
@@ -271,6 +277,11 @@ TYPE __MODPlayerChannel
     mdlVolGain AS SINGLE ' Cached volume envelope * fadeout multiplier (0.0 - 1.0)
     mdlAutoVibPos AS _UNSIGNED _BYTE ' Auto-vibrato phase (0-255)
     mdlAutoVibSweep AS LONG ' Auto-vibrato sweep ramp counter
+    c669Freq AS LONG ' Current Composer 669 linear playback frequency in Hz
+    c669BaseFreq AS LONG ' Base note frequency in Hz (before 3x offset)
+    c669TargetFreq AS LONG ' Target note frequency in Hz for 2x tone portamento
+    c669Effect AS _UNSIGNED _BYTE ' Active persistent 669 effect (0=none, 1=up, 2=down, 3=tonePorta, 4=panSlide)
+    c669Param AS _UNSIGNED _BYTE ' Parameter for active persistent 669 effect
 END TYPE
 
 TYPE __MODPlayerSong
