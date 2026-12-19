@@ -52,6 +52,7 @@ CONST __UI_GLYPH_LEFT_ARROW = CHR$(17) ' Left pointer
 CONST __UI_GLYPH_DOWN_ARROW = CHR$(25) ' Down arrow
 CONST __UI_GLYPH_HLINE = CHR$(196) ' Horizontal line
 CONST __UI_GLYPH_PAUSE = CHR$(186) ' Double vertical bar
+CONST __UI_GLYPH_VLINE = CHR$(179) ' Single vertical line
 CONST __UI_GLYPH_SOLID = CHR$(219) ' Full block
 CONST __UI_GLYPH_HALF_BLOCK = CHR$(220) ' Lower half block
 CONST __UI_GLYPH_INACTIVE_DOT = CHR$(250) ' Inactive dot
@@ -539,6 +540,49 @@ FUNCTION UI_DrawFooter% (player AS MODPlayer)
     END IF
 END FUNCTION
 
+''' @brief Returns the VGA foreground color for a tracker effect code.
+''' @param nFx Effect code (__MODPLAYER_FX_*).
+''' @param onHighlight _TRUE when drawing over the blue active-row highlight (avoids low-contrast blue).
+''' @return TUI_COLOR_* foreground color constant.
+FUNCTION UI_GetEffectColor& (nFx AS LONG, onHighlight AS _BYTE)
+    SELECT CASE nFx
+        CASE __MODPLAYER_FX_PORTAMENTO_UP, __MODPLAYER_FX_PORTAMENTO_DOWN, _
+             __MODPLAYER_FX_PORTAMENTO, __MODPLAYER_FX_VIBRATO, _
+             __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN, __MODPLAYER_FX_PORTA_EXTRA_FINE_UP, _
+             __MODPLAYER_FX_VIBRATO_FINE
+            UI_GetEffectColor = TUI_COLOR_LIGHT_CYAN
+
+        CASE __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE, __MODPLAYER_FX_VIBRATO_VOLUME_SLIDE, _
+             __MODPLAYER_FX_TREMOLO, __MODPLAYER_FX_VOLUME_SLIDE, _
+             __MODPLAYER_FX_VOLUME, __MODPLAYER_FX_VOLUME_FINE_SLIDE, _
+             __MODPLAYER_FX_TREMOR, __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE, _
+             __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE, __MODPLAYER_FX_CHANNEL_VOLUME, _
+             __MODPLAYER_FX_CHANNEL_VOLUME_SLIDE, __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE, _
+             __MODPLAYER_FX_GLOBAL_VOLUME, __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+            UI_GetEffectColor = TUI_COLOR_LIGHT_GREEN
+
+        CASE __MODPLAYER_FX_PANNING_8, __MODPLAYER_FX_PANNING_FINE_SLIDE, _
+             __MODPLAYER_FX_PANBRELLO_WAVEFORM, __MODPLAYER_FX_PANBRELLO, _
+             __MODPLAYER_FX_STEREO_CONTROL
+            UI_GetEffectColor = TUI_COLOR_LIGHT_MAGENTA
+
+        CASE __MODPLAYER_FX_SAMPLE_OFFSET, __MODPLAYER_FX_HIGH_OFFSET
+            IF onHighlight THEN
+                UI_GetEffectColor = TUI_COLOR_BRIGHT_WHITE
+            ELSE
+                UI_GetEffectColor = TUI_COLOR_LIGHT_BLUE
+            END IF
+
+        CASE __MODPLAYER_FX_POSITION_JUMP, __MODPLAYER_FX_PATTERN_BREAK, _
+             __MODPLAYER_FX_SPEED_TEMPO, __MODPLAYER_FX_SPEED, __MODPLAYER_FX_TEMPO
+            UI_GetEffectColor = TUI_COLOR_LIGHT_RED
+
+        CASE ELSE
+            ' Arpeggio / arpeggio memory, extended Exy, fine delay, sound control, MIDI macro
+            UI_GetEffectColor = TUI_COLOR_LIGHT_CYAN
+    END SELECT
+END FUNCTION
+
 ''' @brief Renders View 1: Multi-channel tracker pattern matrix with 8-channel viewport.
 ''' @param player The active MODPlayer instance.
 ''' @param chanOffset In/Out: 0-based channel viewport offset (0, 8, 16, 24...).
@@ -644,11 +688,39 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         END IF
 
         IF isValidRow THEN
-            IF r = centerLine THEN
-                COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLUE
+            DIM isPlayhead AS _BYTE: isPlayhead = (r = centerLine)
+            DIM rowBg AS _UNSIGNED LONG
+            IF isPlayhead THEN
+                rowBg = TUI_COLOR_BLUE
+                COLOR TUI_COLOR_BRIGHT_WHITE, rowBg
                 _PRINTSTRING (3, r), SPACE$(139)
             ELSE
-                COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+                rowBg = TUI_COLOR_BLACK
+            END IF
+
+            DIM isMeasure AS _BYTE: isMeasure = ((dispRow MOD 16) = 0)
+            DIM isBeat AS _BYTE: isBeat = ((dispRow MOD 4) = 0)
+
+            DIM emptyFg AS _UNSIGNED LONG
+            DIM divFg AS _UNSIGNED LONG
+            IF isPlayhead THEN
+                emptyFg = TUI_COLOR_CYAN
+                divFg = TUI_COLOR_CYAN
+            ELSEIF isMeasure THEN
+                emptyFg = TUI_COLOR_WHITE
+                divFg = TUI_COLOR_WHITE
+            ELSE
+                emptyFg = TUI_COLOR_GRAY
+                divFg = TUI_COLOR_GRAY
+            END IF
+
+            DIM hdrFg AS _UNSIGNED LONG
+            IF isPlayhead _ORELSE isMeasure THEN
+                hdrFg = TUI_COLOR_YELLOW
+            ELSEIF isBeat THEN
+                hdrFg = TUI_COLOR_LIGHT_CYAN
+            ELSE
+                hdrFg = TUI_COLOR_WHITE
             END IF
 
             DIM rowHdr AS STRING
@@ -657,11 +729,18 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             DIM rStr AS STRING: rStr = _TOSTR$(dispRow)
             IF LEN(rStr) < 2 THEN rStr = "0" + rStr
             rowHdr = "  " + pStr + ":" + rStr + "  "
+            COLOR hdrFg, rowBg
             _PRINTSTRING (3, r), rowHdr
+
+            DIM mutedFg AS _UNSIGNED LONG
+            IF isPlayhead THEN mutedFg = TUI_COLOR_WHITE ELSE mutedFg = TUI_COLOR_GRAY
 
             FOR vc = 0 TO visCount - 1
                 ch = chanOffset + vc
                 DIM cellX AS LONG: cellX = 14 + vc * 16
+
+                COLOR divFg, rowBg
+                _PRINTSTRING (cellX - 1, r), __UI_GLYPH_VLINE
 
                 DIM nNote AS LONG: nNote = player.pattern(drawP).note(dispRow, ch).note
                 DIM nSmp AS LONG: nSmp = player.pattern(drawP).note(dispRow, ch).instrument
@@ -672,24 +751,48 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                 DIM smpStr AS STRING
                 IF nSmp = 0 THEN smpStr = "--" ELSE smpStr = RIGHT$("0" + _TOSTR$(nSmp), 2)
 
-                DIM fxStr AS STRING
+                DIM fxCodeStr AS STRING, opStr AS STRING
+                DIM hasFx AS _BYTE
                 IF nFx = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN
-                    fxStr = "00 00"
+                    fxCodeStr = "00"
+                    opStr = "00"
+                    hasFx = _TRUE
                 ELSEIF nFx = 0 _ANDALSO nOp = 0 THEN
-                    fxStr = "-- --"
+                    fxCodeStr = "--"
+                    opStr = "--"
+                    hasFx = _FALSE
                 ELSE
-                    fxStr = RIGHT$("0" + HEX$(nFx), 2) + " " + RIGHT$("0" + HEX$(nOp), 2)
+                    fxCodeStr = RIGHT$("0" + HEX$(nFx), 2)
+                    opStr = RIGHT$("0" + HEX$(nOp), 2)
+                    hasFx = _TRUE
                 END IF
 
-                IF r = centerLine THEN
-                    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLUE
-                ELSEIF MODPlayer_IsChannelMuted(player, ch) THEN
-                    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+                IF MODPlayer_IsChannelMuted(player, ch) THEN
+                    COLOR mutedFg, rowBg
+                    _PRINTSTRING (cellX + 1, r), noteStr + " " + smpStr + " " + fxCodeStr + " " + opStr
                 ELSE
-                    COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
-                END IF
+                    IF nNote = __MODPLAYER_NOTE_NONE THEN
+                        COLOR emptyFg, rowBg
+                    ELSEIF nNote = __MODPLAYER_NOTE_KEY_OFF THEN
+                        COLOR TUI_COLOR_LIGHT_RED, rowBg
+                    ELSE
+                        COLOR TUI_COLOR_BRIGHT_WHITE, rowBg
+                    END IF
+                    _PRINTSTRING (cellX + 1, r), noteStr
 
-                _PRINTSTRING (cellX, r), " " + noteStr + " " + smpStr + " " + fxStr
+                    IF nSmp = 0 THEN COLOR emptyFg, rowBg ELSE COLOR TUI_COLOR_YELLOW, rowBg
+                    _PRINTSTRING (cellX + 5, r), smpStr
+
+                    IF hasFx THEN
+                        COLOR UI_GetEffectColor(nFx, isPlayhead), rowBg
+                        _PRINTSTRING (cellX + 8, r), fxCodeStr
+                        COLOR TUI_COLOR_WHITE, rowBg
+                        _PRINTSTRING (cellX + 11, r), opStr
+                    ELSE
+                        COLOR emptyFg, rowBg
+                        _PRINTSTRING (cellX + 8, r), fxCodeStr + " " + opStr
+                    END IF
+                END IF
             NEXT vc
 
             ' Advance row

@@ -5134,6 +5134,17 @@ SUB Test_UI_Views
     UI_ApplyPlaybackView _TRUE, curView, resView
     TEST_CHECK curView = UI_VIEW_MODE_SONGINFO, "Resuming outside Playlist restores Song Info view"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Tracker Effect Color Mapping"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_PORTAMENTO_UP, _FALSE) = TUI_COLOR_LIGHT_CYAN, "Pitch/porta effects use light cyan"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_VOLUME_SLIDE, _FALSE) = TUI_COLOR_LIGHT_GREEN, "Volume slide effects use light green"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_PANNING_8, _FALSE) = TUI_COLOR_LIGHT_MAGENTA, "Panning effects use light magenta"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_POSITION_JUMP, _FALSE) = TUI_COLOR_LIGHT_RED, "Position jump uses light red"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_SPEED_TEMPO, _FALSE) = TUI_COLOR_LIGHT_RED, "Speed/tempo uses light red"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_SAMPLE_OFFSET, _FALSE) = TUI_COLOR_LIGHT_BLUE, "Sample offset uses light blue on black"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_SAMPLE_OFFSET, _TRUE) = TUI_COLOR_BRIGHT_WHITE, "Sample offset switches to bright white on blue highlight"
+    TEST_CHECK UI_GetEffectColor(__MODPLAYER_FX_ARPEGGIO_MEMORY, _FALSE) = TUI_COLOR_LIGHT_CYAN, "Arpeggio memory uses light cyan"
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."
