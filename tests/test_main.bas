@@ -4553,6 +4553,79 @@ SUB Test_TUI
     DIM sbhClientVal AS LONG: sbhClientVal = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
     TEST_CHECK sbhClientVal = 2, "TUI_ScrollBarHEx scrolls when mouse is in client area"
     TUI_End
+
+    ' 9. Thumb hover and drag highlight colors on offscreen SCREEN 0 buffer
+    DIM sbScr AS LONG: sbScr = _NEWIMAGE(80, 25, 0)
+    DIM sbOldDest AS LONG: sbOldDest = _DEST
+    DIM sbOldSrc AS LONG: sbOldSrc = _SOURCE
+    _DEST sbScr
+    _SOURCE sbScr
+    _CONTROLCHR OFF
+
+    ' Vertical scrollbar at (10, 2), h=10, track rows 3..10, offset=1, page=5, total=20 -> thumb rows 3..4
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    DIM sbvColRet AS LONG: sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Vertical scrollbar resting thumb is Bright White"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 10!, 3!, __TUI.mousePos
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_CYAN, "Vertical scrollbar hovered thumb turns Cyan"
+    TEST_CHECK (SCREEN(4, 10, 1) AND 15) = TUI_COLOR_CYAN, "Entire vertical scrollbar thumb highlights on hover"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 10!, 2!, __TUI.mousePos ' Hover up arrow only
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 7) = TUI_COLOR_CYAN, "Vertical scrollbar hovered arrow has Cyan background"
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Vertical scrollbar thumb stays Bright White when hovering arrow"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 10!, 3!, __TUI.mousePos
+    __TUI.mouseDownL = _TRUE
+    __TUI.activeId = 1
+    __TUI.activePart = 4
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_YELLOW, "Vertical scrollbar dragged thumb turns Yellow"
+    TUI_End
+
+    ' Horizontal scrollbar at (20, 15), w=12, track cols 21..30, offset=1, page=5, total=20 -> thumb cols 21..23
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    DIM sbhColRet AS LONG: sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Horizontal scrollbar resting thumb is Bright White"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 21!, 15!, __TUI.mousePos
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_CYAN, "Horizontal scrollbar hovered thumb turns Cyan"
+    TEST_CHECK (SCREEN(15, 22, 1) AND 15) = TUI_COLOR_CYAN, "Entire horizontal scrollbar thumb highlights on hover"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 20!, 15!, __TUI.mousePos ' Hover left arrow only
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    TEST_CHECK ((SCREEN(15, 20, 1) \ 16) AND 7) = TUI_COLOR_CYAN, "Horizontal scrollbar hovered arrow has Cyan background"
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Horizontal scrollbar thumb stays Bright White when hovering arrow"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 21!, 15!, __TUI.mousePos
+    __TUI.mouseDownL = _TRUE
+    __TUI.activeId = 1
+    __TUI.activePart = 5
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_YELLOW, "Horizontal scrollbar dragged thumb turns Yellow"
+    TUI_End
+
+    _CONTROLCHR ON
+    _SOURCE sbOldSrc
+    _DEST sbOldDest
+    _FREEIMAGE sbScr
     TEST_CASE_END
 
     TEST_CASE_BEGIN "TUI: Modal Dialog Input Isolation and Click Absorption"

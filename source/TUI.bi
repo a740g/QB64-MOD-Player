@@ -1801,12 +1801,20 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
     _PRINTSTRING (x, y), __TUI_GLYPH_UP_ARROW
 
     ' Track & Thumb
+    DIM isThumbHovered AS _BYTE
+    IF NOT isDisabled _ANDALSO isBarHovered THEN
+        DIM hoverRelY AS LONG: hoverRelY = INT(__TUI.mousePos.y) - (y + 1)
+        isThumbHovered = (hoverRelY >= thumbStart _ANDALSO hoverRelY < thumbStart + thumbLen)
+    END IF
+
     DIM t AS LONG
     FOR t = 0 TO trackLen - 1
         DIM drawY AS LONG: drawY = y + 1 + t
         IF NOT isDisabled _ANDALSO t >= thumbStart _ANDALSO t < thumbStart + thumbLen THEN
             IF __TUI.activeId = thisId _ANDALSO __TUI.activePart = 4 _ANDALSO __TUI.mouseDownL THEN
                 COLOR TUI_COLOR_YELLOW, origBg
+            ELSEIF isThumbHovered THEN
+                COLOR TUI_COLOR_CYAN, origBg
             ELSE
                 COLOR TUI_COLOR_BRIGHT_WHITE, origBg
             END IF
@@ -1989,12 +1997,20 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
     _PRINTSTRING (x, y), __TUI_GLYPH_LEFT_ARROW
 
     ' Track & Thumb
+    DIM isThumbHovered AS _BYTE
+    IF NOT isDisabled _ANDALSO isBarHovered THEN
+        DIM hoverRelX AS LONG: hoverRelX = INT(__TUI.mousePos.x) - (x + 1)
+        isThumbHovered = (hoverRelX >= thumbStart _ANDALSO hoverRelX < thumbStart + thumbLen)
+    END IF
+
     DIM t AS LONG
     FOR t = 0 TO trackLen - 1
         DIM drawX AS LONG: drawX = x + 1 + t
         IF NOT isDisabled _ANDALSO t >= thumbStart _ANDALSO t < thumbStart + thumbLen THEN
             IF __TUI.activeId = thisId _ANDALSO __TUI.activePart = 5 _ANDALSO __TUI.mouseDownL THEN
                 COLOR TUI_COLOR_YELLOW, origBg
+            ELSEIF isThumbHovered THEN
+                COLOR TUI_COLOR_CYAN, origBg
             ELSE
                 COLOR TUI_COLOR_BRIGHT_WHITE, origBg
             END IF
