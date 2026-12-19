@@ -56,6 +56,11 @@ TYPE __SoftSynthVoice
     oldFrame AS SINGLE ' previous frame (for smooth interpolation and anti-click)
     playMode AS LONG ' SOFTSYNTH_VOICE_PLAY_FORWARD, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, or SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP
     isReverse AS _BYTE ' true when voice is in the backward phase of bidirectional loop
+    hasPendingLoop AS _BYTE ' true when a deferred loop/sample swap is queued for the next wrap
+    nextSound AS LONG ' queued sound index (or SOFTSYNTH_VOICE_NO_SOUND to stop on wrap)
+    nextPlayMode AS LONG ' queued playback mode on wrap
+    nextStartPosition AS _UNSIGNED LONG ' queued loop start position in frames
+    nextEndPosition AS _UNSIGNED LONG ' queued loop end position in frames
 END TYPE
 
 ' Main synthesizer context - holds all sounds, voices, sound pipe, and mix buffer
@@ -92,6 +97,11 @@ SUB __SoftSynth_ResetVoice (voice AS __SoftSynthVoice)
     voice.surround = _FALSE
     voice.playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
     voice.isReverse = _FALSE
+    voice.hasPendingLoop = _FALSE
+    voice.nextSound = SOFTSYNTH_VOICE_NO_SOUND
+    voice.nextPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+    voice.nextStartPosition = 0
+    voice.nextEndPosition = 0
 END SUB
 
 ''' @brief Computes pan gains for a voice using equal-power (-3 dB) pan law.
@@ -489,6 +499,11 @@ SUB SoftSynth_PlayVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG,
 
     DIM v AS __SoftSynthVoice
     v = ctx.voices(voice) ' work on local copy to preserve pan
+    v.hasPendingLoop = _FALSE
+    v.nextSound = SOFTSYNTH_VOICE_NO_SOUND
+    v.nextPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+    v.nextStartPosition = 0
+    v.nextEndPosition = 0
 
     IF mode < SOFTSYNTH_VOICE_PLAY_FORWARD _ORELSE mode > SOFTSYNTH_VOICE_PLAY_REVERSE THEN
         v.playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
@@ -545,6 +560,33 @@ SUB SoftSynth_PlayVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG,
     END IF
 
     ctx.voices(voice) = v
+END SUB
+
+''' @brief Queues a sound and loop range to take effect on the next loop or sample end (Amiga Paula sample swap).
+''' @param ctx Synthesizer context.
+''' @param voice Voice index (0-based).
+''' @param snd Next sound slot index, or SOFTSYNTH_VOICE_NO_SOUND to stop when the current cycle finishes.
+''' @param mode Next loop mode.
+''' @param startPosition Next loop start position in sample frames.
+''' @param endPosition Next loop end position in sample frames.
+SUB SoftSynth_QueueVoiceLoop (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG, mode AS LONG, startPosition AS _UNSIGNED LONG, endPosition AS _UNSIGNED LONG)
+    IF NOT ctx.initialized THEN EXIT SUB
+    IF voice >= ctx.totalVoices THEN EXIT SUB
+    IF ctx.voices(voice).sound = SOFTSYNTH_VOICE_NO_SOUND THEN EXIT SUB
+
+    IF snd = SOFTSYNTH_VOICE_NO_SOUND _ORELSE snd < 0 _ORELSE snd >= ctx.totalSounds _ORELSE ctx.sounds(snd).length = 0 _ORELSE mode <> SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ORELSE endPosition <= startPosition THEN
+        ctx.voices(voice).hasPendingLoop = _TRUE
+        ctx.voices(voice).nextSound = SOFTSYNTH_VOICE_NO_SOUND
+        ctx.voices(voice).nextPlayMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+        ctx.voices(voice).nextStartPosition = 0
+        ctx.voices(voice).nextEndPosition = 0
+    ELSE
+        ctx.voices(voice).hasPendingLoop = _TRUE
+        ctx.voices(voice).nextSound = snd
+        ctx.voices(voice).nextPlayMode = mode
+        ctx.voices(voice).nextStartPosition = startPosition
+        ctx.voices(voice).nextEndPosition = endPosition
+    END IF
 END SUB
 
 ''' @brief Sets the global volume multiplier applied across all voices.
@@ -637,6 +679,11 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
         DIM voiceEndPos AS _UNSIGNED LONG: voiceEndPos = ctx.voices(v).endPosition
         DIM voiceMode AS LONG: voiceMode = ctx.voices(v).playMode
         DIM voiceIsReverse AS _BYTE: voiceIsReverse = ctx.voices(v).isReverse
+        DIM voiceHasPendingLoop AS _BYTE: voiceHasPendingLoop = ctx.voices(v).hasPendingLoop
+        DIM voiceNextSound AS LONG: voiceNextSound = ctx.voices(v).nextSound
+        DIM voiceNextMode AS LONG: voiceNextMode = ctx.voices(v).nextPlayMode
+        DIM voiceNextStartPos AS _UNSIGNED LONG: voiceNextStartPos = ctx.voices(v).nextStartPosition
+        DIM voiceNextEndPos AS _UNSIGNED LONG: voiceNextEndPos = ctx.voices(v).nextEndPosition
         DIM voiceSound AS LONG: voiceSound = sndIdx
 
         DIM outIdx AS _UNSIGNED LONG: outIdx = 0
@@ -663,9 +710,33 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
                     EXIT FOR
                 END IF
             ELSE
-                IF voicePos > CSNG(voiceEndPos) THEN
-                    IF voiceMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
+                IF voicePos >= CSNG(voiceEndPos) THEN
+                    IF voiceHasPendingLoop THEN
+                        voiceHasPendingLoop = _FALSE
+                        IF voiceNextSound = SOFTSYNTH_VOICE_NO_SOUND _ORELSE voiceNextSound >= ctx.totalSounds _ORELSE ctx.sounds(voiceNextSound).length = 0 THEN
+                            voiceSound = SOFTSYNTH_VOICE_NO_SOUND
+                            EXIT FOR
+                        END IF
+                        voicePos = CSNG(voiceNextStartPos) + (voicePos - CSNG(voiceEndPos))
+                        voiceStartPos = voiceNextStartPos
+                        voiceEndPos = voiceNextEndPos
+                        voiceMode = voiceNextMode
+                        sndIdx = voiceNextSound
+                        voiceSound = sndIdx
+                        sndLen = ctx.sounds(sndIdx).length
+                        IF voiceEndPos > voiceStartPos THEN
+                            WHILE voicePos >= CSNG(voiceEndPos)
+                                voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
+                            WEND
+                        END IF
+                        voiceIPos = sndLen
+                    ELSEIF voiceMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
                         voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
+                        IF voiceEndPos > voiceStartPos THEN
+                            WHILE voicePos >= CSNG(voiceEndPos)
+                                voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
+                            WEND
+                        END IF
                     ELSE
                         voiceSound = SOFTSYNTH_VOICE_NO_SOUND
                         EXIT FOR
@@ -707,9 +778,13 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
         ctx.voices(v).sound = voiceSound
         ctx.voices(v).position = voicePos
         ctx.voices(v).iPosition = voiceIPos
+        ctx.voices(v).startPosition = voiceStartPos
+        ctx.voices(v).endPosition = voiceEndPos
+        ctx.voices(v).playMode = voiceMode
         ctx.voices(v).frame = voiceFrame
         ctx.voices(v).oldFrame = voiceOldFrame
         ctx.voices(v).isReverse = voiceIsReverse
+        ctx.voices(v).hasPendingLoop = voiceHasPendingLoop
     NEXT
 
     ' Apply global volume if not 1.0

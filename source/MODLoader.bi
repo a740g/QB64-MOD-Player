@@ -372,18 +372,22 @@ FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
         END IF
 
         DIM actualLen AS _UNSIGNED LONG: actualLen = LEN(sampBuf)
-        IF actualLen < player.instrument(i).length THEN
-            player.instrument(i).length = actualLen
-            IF player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
-                IF player.instrument(i).loopEnd > actualLen THEN player.instrument(i).loopEnd = actualLen
-                IF player.instrument(i).loopStart >= actualLen _ORELSE player.instrument(i).loopEnd - player.instrument(i).loopStart < 4 THEN
+        IF actualLen = 0 THEN
+            player.instrument(i).length = 0
+            player.instrument(i).loopStart = 0
+            player.instrument(i).loopEnd = 0
+            player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+        ELSEIF actualLen < player.instrument(i).length THEN
+            IF player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ANDALSO player.instrument(i).loopEnd > actualLen THEN
+                ' Zero-pad truncated looped samples so the declared loop period and pitch stay intact (matches ProTracker Chip RAM).
+                sampBuf = sampBuf + STRING$(player.instrument(i).loopEnd - actualLen, 0)
+                player.instrument(i).length = player.instrument(i).loopEnd
+            ELSE
+                player.instrument(i).length = actualLen
+                IF player.instrument(i).playMode <> SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
                     player.instrument(i).loopStart = 0
                     player.instrument(i).loopEnd = actualLen
-                    player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
                 END IF
-            ELSE
-                player.instrument(i).loopStart = 0
-                player.instrument(i).loopEnd = actualLen
             END IF
         END IF
 

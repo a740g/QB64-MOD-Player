@@ -806,16 +806,25 @@ SUB Test_MODLoader
     TEST_CHECK pClamp.instrument(0).loopStart = 0 AND pClamp.instrument(0).loopEnd = 16, "Out-of-bounds loop resets to full one-shot range"
     TEST_CHECK pClamp.instrument(1).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "Overshooting loopEnd preserves valid loop"
     TEST_CHECK pClamp.instrument(1).loopStart = 4 AND pClamp.instrument(1).loopEnd = 16, "Overshooting loopEnd clamped to sample length"
-    TEST_CHECK pClamp.instrument(2).length = 6, "Truncated sample length clamped to bytes read"
-    TEST_CHECK pClamp.instrument(2).loopEnd = 6, "Truncated sample loopEnd clamped to bytes read"
-    TEST_CHECK pClamp.instrument(2).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "Truncated sample with valid remaining loop stays looped"
+    TEST_CHECK pClamp.instrument(2).length = 16, "Truncated looped sample zero-padded to declared loopEnd"
+    TEST_CHECK pClamp.instrument(2).loopStart = 2 AND pClamp.instrument(2).loopEnd = 16, "Truncated looped sample preserves loop period"
+    TEST_CHECK pClamp.instrument(2).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "Truncated looped sample stays looped"
+    TEST_CHECK pClamp.synth.sounds(2).frames(6) = 0! AND pClamp.synth.sounds(2).frames(15) = 0!, "Truncated looped sample pads missing tail with zeros"
     TEST_CHECK pClamp.instrument(3).length = 0, "Past-EOF sample length is zero"
     TEST_CHECK (3 >= pClamp.synth.totalSounds _ORELSE pClamp.synth.sounds(3).length = 0), "Past-EOF sample does not inherit previous sample buffer"
     MODPlayer_Finalize pClamp
 
+    DIM pAlf AS MODPlayer
+    TEST_REQUIRE MODLoader_LoadFromDisk(pAlf, "mods/alf-theme.mod"), "Load alf-theme.mod"
+    TEST_CHECK pAlf.instrument(8).length = 558, "alf-theme s9 preserves declared length 558"
+    TEST_CHECK pAlf.instrument(8).loopStart = 526 AND pAlf.instrument(8).loopEnd = 558, "alf-theme s9 preserves 32-byte loop (not shrunk to 24 bytes)"
+    TEST_CHECK pAlf.instrument(8).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "alf-theme s9 stays looped"
+    TEST_CHECK pAlf.synth.sounds(8).frames(550) = 0! AND pAlf.synth.sounds(8).frames(557) = 0!, "alf-theme s9 zero-pads missing 8 bytes at EOF"
+    MODPlayer_Finalize pAlf
+
     DIM pSD AS MODPlayer
     TEST_REQUIRE MODLoader_LoadFromDisk(pSD, "mods/tests/Dj SM - SunDeep.mod"), "Load Dj SM - SunDeep.mod"
-    TEST_CHECK pSD.instrument(3).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "SunDeep s4 space-filled header does not loop on DC tail"
+    TEST_CHECK pSD.instrument(3).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "SunDeep s4 space-filled header does not loop when loopStart >= length"
     TEST_CHECK pSD.instrument(3).loopStart = 0 AND pSD.instrument(3).loopEnd = 16448, "SunDeep s4 plays one-shot 0..16448"
     TEST_CHECK pSD.instrument(6).length = 3946, "SunDeep s7 length clamped to 3946 bytes at EOF"
     TEST_CHECK pSD.instrument(6).loopEnd = 3946, "SunDeep s7 loopEnd clamped to 3946"
@@ -3578,7 +3587,68 @@ SUB Test_MOD_Effects
     pFine.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pFine
     TEST_CHECK pFine.channel(0).period >= 1, "E1F clamps period to >= 1 and prevents underflow"
+    pFine.channel(1).period = 0
+    pFine.pattern(0).note(0, 1).note = __MODPLAYER_NOTE_NONE
+    pFine.pattern(0).note(0, 1).instrument = 0
+    pFine.pattern(0).note(0, 1).effect = __MODPLAYER_FX_EXT
+    pFine.pattern(0).note(0, 1).operand = &H24 ' E24 on silent channel
+    __MODPlayer_UpdateRow pFine
+    TEST_CHECK pFine.channel(1).period = 0, "E2x does not modify period on un-triggered channel"
     MODPlayer_Finalize pFine
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "MOD Effects: ProTracker Set Finetune (E5x signed nibble)"
+    DIM pFt AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFt, "mods/Enigma.mod"), "Load Enigma.mod"
+    pFt.pattern(0).note(0, 0).note = 48
+    pFt.pattern(0).note(0, 0).instrument = 1
+    pFt.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
+    pFt.pattern(0).note(0, 0).operand = &H50 ' E50 = 0 (8363 Hz)
+    pFt.song.tickPattern = 0
+    pFt.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow pFt
+    TEST_CHECK pFt.channel(0).c2Spd = 8363, "MOD E50 selects finetune 0 (8363 Hz)"
+    pFt.pattern(0).note(0, 0).operand = &H58 ' E58 = -8 (7895 Hz)
+    __MODPlayer_UpdateRow pFt
+    TEST_CHECK pFt.channel(0).c2Spd = 7895, "MOD E58 selects finetune -8 (7895 Hz)"
+    MODPlayer_Finalize pFt
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "MOD Effects: Tone portamento preserves vibrato phase"
+    DIM pVib AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pVib, "mods/Enigma.mod"), "Load Enigma.mod"
+    pVib.channel(0).period = 1712
+    pVib.channel(0).vibratoPosition = 12
+    pVib.pattern(0).note(0, 0).note = 50
+    pVib.pattern(0).note(0, 0).instrument = 0
+    pVib.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO
+    pVib.pattern(0).note(0, 0).operand = 4
+    pVib.song.tickPattern = 0
+    pVib.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow pVib
+    TEST_CHECK pVib.channel(0).vibratoPosition = 12, "3xx tone portamento does not reset vibratoPosition"
+    MODPlayer_Play pVib
+    TEST_CHECK pVib.channel(0).vibratoPosition = 0 AND pVib.channel(0).period = 0, "MODPlayer_Play resets MOD channel state"
+    MODPlayer_Finalize pVib
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "MOD Effects: ProTracker sample swap on instrument-only row (alf-theme.mod)"
+    DIM pSwap AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pSwap, "mods/alf-theme.mod"), "Load alf-theme.mod for sample swap test"
+    MODPlayer_Play pSwap
+    pSwap.song.tickPattern = 0
+    pSwap.song.tickPatternRow = 2
+    __MODPlayer_UpdateRow pSwap
+    TEST_CHECK pSwap.synth.voices(3).sound = 4, "Row 2 starts sample 5 (index 4) on channel 3"
+    pSwap.song.tickPatternRow = 3
+    __MODPlayer_UpdateRow pSwap
+    TEST_CHECK pSwap.channel(3).volume = 32, "Row 3 updates channel 3 volume to sample 7 default (32)"
+    TEST_CHECK pSwap.synth.voices(3).sound = 4, "Row 3 keeps sample 5 playing until end of loop cycle"
+    TEST_CHECK pSwap.synth.voices(3).hasPendingLoop AND pSwap.synth.voices(3).nextSound = 6, "Row 3 queues sample 7 (index 6) for next loop wrap"
+    SoftSynth_Render pSwap.synth, 512
+    TEST_CHECK pSwap.synth.voices(3).sound = 6, "Channel 3 swaps seamlessly to sample 7 after loop wrap"
+    TEST_CHECK_FALSE pSwap.synth.voices(3).hasPendingLoop, "Pending loop flag clears after swap"
+    MODPlayer_Finalize pSwap
     TEST_CASE_END
 END SUB
 

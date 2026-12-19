@@ -145,7 +145,7 @@ END SUB
 ''' @param ft Signed finetune nibble (0-15).
 ''' @return C2 playback speed in Hertz.
 FUNCTION __MODPlayer_GetC2Spd~& (ft AS _UNSIGNED _BYTE)
-    SELECT CASE ft
+    SELECT CASE ft AND &HF
         CASE 0
             __MODPlayer_GetC2Spd = 8363
         CASE 1
@@ -581,6 +581,31 @@ SUB MODPlayer_Play (player AS MODPlayer)
                     player.channel(channelIndex).playModeOverride = -1
                 END IF
                 SoftSynth_SetVoiceBalance player.synth, channelIndex, (CSNG(player.channel(channelIndex).panning) / 255!) * 2! - 1!
+            ELSEIF player.song.format = MODPLAYER_FORMAT_MOD THEN
+                player.channel(channelIndex).instrument = 0
+                player.channel(channelIndex).volume = 0
+                player.channel(channelIndex).restart = _FALSE
+                player.channel(channelIndex).note = __MODPLAYER_NOTE_NONE
+                player.channel(channelIndex).period = 0
+                player.channel(channelIndex).lastPeriod = 0
+                player.channel(channelIndex).startPosition = 0
+                player.channel(channelIndex).c2Spd = 0
+                player.channel(channelIndex).lastSampleOffset = 0
+                player.channel(channelIndex).portamentoSpeed = 0
+                player.channel(channelIndex).portamentoTo = 0
+                player.channel(channelIndex).vibratoPosition = 0
+                player.channel(channelIndex).vibratoSpeed = 0
+                player.channel(channelIndex).vibratoDepth = 0
+                player.channel(channelIndex).tremoloPosition = 0
+                player.channel(channelIndex).tremoloSpeed = 0
+                player.channel(channelIndex).tremoloDepth = 0
+                player.channel(channelIndex).waveControl = 0
+                player.channel(channelIndex).useGlissando = _FALSE
+                player.channel(channelIndex).invertLoopSpeed = 0
+                player.channel(channelIndex).invertLoopDelay = 0
+                player.channel(channelIndex).invertLoopPosition = 0
+                player.channel(channelIndex).lastVolumeSlide = 0
+                player.channel(channelIndex).lastPortamento = 0
             END IF
         NEXT channelIndex
     END IF
@@ -2205,12 +2230,12 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                     player.channel(nChannel).restart = _TRUE
                     player.song.activeChannels = nChannel
 
-                    ' Retrigger tremolo and vibrato waveforms
-                    IF (player.channel(nChannel).waveControl AND &HF) < 4 THEN player.channel(nChannel).vibratoPosition = 0
-                    IF _SHR(player.channel(nChannel).waveControl, 4) < 4 THEN player.channel(nChannel).tremoloPosition = 0
-
                     ' A tone-portamento volume column keeps the current note running.
                     IF nEffect <> __MODPLAYER_FX_PORTAMENTO _ANDALSO nEffect <> __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE _ANDALSO nEffect <> __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE _ANDALSO rowEffect1 <> __MODPLAYER_FX_669_TONE_PORTA _ANDALSO rowEffect2 <> __MODPLAYER_FX_669_TONE_PORTA _ANDALSO NOT (__MODPlayer_UsesS3MSemantics(player) _ANDALSO nVolume = 125) THEN
+                        ' Retrigger tremolo and vibrato waveforms only when starting a new note (not tone portamento)
+                        IF (player.channel(nChannel).waveControl AND &HF) < 4 THEN player.channel(nChannel).vibratoPosition = 0
+                        IF _SHR(player.channel(nChannel).waveControl, 4) < 4 THEN player.channel(nChannel).tremoloPosition = 0
+
                         player.channel(nChannel).period = player.channel(nChannel).lastPeriod
                         IF player.song.format = MODPLAYER_FORMAT_MDL THEN
                             __MODPlayer_ResetMDLEnvelopes player, nChannel, curInst
@@ -2417,11 +2442,15 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                         player.song.useAmigaLPF = (nOpY = 0)
 
                     CASE __MODPLAYER_FX_EXT_PORTAMENTO_FINE_UP
-                        player.channel(nChannel).period = player.channel(nChannel).period - _SHL(nOpY, 2)
-                        IF player.channel(nChannel).period < 1 THEN player.channel(nChannel).period = 1
+                        IF player.channel(nChannel).period > 0 THEN
+                            player.channel(nChannel).period = player.channel(nChannel).period - _SHL(nOpY, 2)
+                            IF player.channel(nChannel).period < 1 THEN player.channel(nChannel).period = 1
+                        END IF
 
                     CASE __MODPLAYER_FX_EXT_PORTAMENTO_FINE_DOWN
-                        player.channel(nChannel).period = player.channel(nChannel).period + _SHL(nOpY, 2)
+                        IF player.channel(nChannel).period > 0 THEN
+                            player.channel(nChannel).period = player.channel(nChannel).period + _SHL(nOpY, 2)
+                        END IF
 
                     CASE __MODPLAYER_FX_EXT_GLISSANDO_CONTROL
                         player.channel(nChannel).useGlissando = (nOpY <> _FALSE)
@@ -2431,7 +2460,11 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                         player.channel(nChannel).waveControl = player.channel(nChannel).waveControl OR nOpY
 
                     CASE __MODPLAYER_FX_EXT_FINETUNE
-                        player.channel(nChannel).c2Spd = __MODPlayer_GetS3MC2Spd(nOpY)
+                        IF __MODPlayer_UsesS3MSemantics(player) THEN
+                            player.channel(nChannel).c2Spd = __MODPlayer_GetS3MC2Spd(nOpY)
+                        ELSE
+                            player.channel(nChannel).c2Spd = __MODPlayer_GetC2Spd(nOpY)
+                        END IF
                         IF player.channel(nChannel).note < __MODPLAYER_NOTE_NONE THEN
                             player.channel(nChannel).lastPeriod = (8363 * __MODPlayer_PeriodTable(player.channel(nChannel).note)) \ player.channel(nChannel).c2Spd
                             IF __MODPlayer_UsesS3MSemantics(player) THEN
@@ -2785,6 +2818,24 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
         IF player.channel(nChannel).restart THEN
             __MODPlayer_PlayPCMChannelVoice player, nChannel
         ELSE
+            ' ProTracker (Amiga Paula) sample swap: when an instrument number is given without triggering a new note,
+            ' queue its loop pointer and length to take effect at the end of the current sample cycle.
+            IF player.song.format = MODPLAYER_FORMAT_MOD _ANDALSO player.song.channels = 4 THEN
+                nInstrument = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).instrument
+                nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
+                nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
+                DIM isRowDelay AS _BYTE: isRowDelay = (nEffect = __MODPLAYER_FX_EXT _ANDALSO _SHR(nOperand, 4) = __MODPLAYER_FX_EXT_NOTE_DELAY _ANDALSO (nOperand AND &HF) > 0)
+                IF nInstrument > 0 _ANDALSO NOT isRowDelay _ANDALSO player.channel(nChannel).subtype <> __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
+                    DIM swapInst AS LONG: swapInst = nInstrument - 1
+                    IF swapInst >= 0 _ANDALSO swapInst < player.song.instruments _ANDALSO player.instrument(swapInst).subtype = __MODPLAYER_INSTRUMENT_PCM _ANDALSO player.instrument(swapInst).length > 0 _ANDALSO player.instrument(swapInst).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
+                        DIM swapStart AS _UNSIGNED LONG: swapStart = SoftSynth_ConvertBytesToFrames(player.instrument(swapInst).loopStart, player.instrument(swapInst).bytesPerSample, player.instrument(swapInst).channels)
+                        DIM swapEnd AS _UNSIGNED LONG: swapEnd = SoftSynth_ConvertBytesToFrames(player.instrument(swapInst).loopEnd, player.instrument(swapInst).bytesPerSample, player.instrument(swapInst).channels)
+                        SoftSynth_QueueVoiceLoop player.synth, nChannel, swapInst, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, swapStart, swapEnd
+                    ELSE
+                        SoftSynth_QueueVoiceLoop player.synth, nChannel, SOFTSYNTH_VOICE_NO_SOUND, SOFTSYNTH_VOICE_PLAY_FORWARD, 0, 0
+                    END IF
+                END IF
+            END IF
             IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
                 __MODPlayer_ProcessAMChannelTick player, nChannel
             END IF
