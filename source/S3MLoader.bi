@@ -350,8 +350,16 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     DIM isSampleCompressed(0 TO player.song.instruments - 1) AS _BYTE ' flags that tells us if we need to decode ADPCM samples
 
     ' Go through the instrument data and load whatever we need
+    DIM s3mFileSize AS _UNSIGNED LONG: s3mFileSize = StringFile_GetSize(memFile)
     FOR i = 0 TO player.song.instruments - 1
         '_ECHO "Instrument:" + STR$(i)
+        IF instrumentPointer(i) = 0 _ORELSE instrumentPointer(i) + 80 > s3mFileSize THEN
+            player.instrument(i).subtype = 0
+            player.instrument(i).length = 0
+            player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+            instrumentPointer(i) = 0
+            _CONTINUE
+        END IF
 
         ' Seek to the correct position in the file to read the instrument info
         StringFile_Seek memFile, instrumentPointer(i)
@@ -364,7 +372,18 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         player.instrument(i).caption = String_MakePrintable(String_ConvertToBStr(StringFile_ReadString(memFile, 12)))
         '_ECHO " File name = " + player.instrument(i).caption
 
-        IF player.instrument(i).subtype > __MODPLAYER_INSTRUMENT_PCM THEN ' this is an FM instrument
+        IF player.instrument(i).subtype = 0 THEN
+            ' Empty / comment-only slot: preserve the 28-byte caption without parsing garbage sample fields
+            StringFile_Seek memFile, instrumentPointer(i) + 48
+            DIM emptyInstName AS STRING: emptyInstName = String_MakePrintable(StringFile_ReadString(memFile, 28))
+            IF LEN(_TRIM$(emptyInstName)) <> 0 THEN player.instrument(i).caption = emptyInstName
+            player.instrument(i).length = 0
+            player.instrument(i).loopStart = 0
+            player.instrument(i).loopEnd = 0
+            player.instrument(i).volume = 0
+            player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
+            instrumentPointer(i) = 0
+        ELSEIF player.instrument(i).subtype > __MODPLAYER_INSTRUMENT_PCM THEN ' this is an FM instrument
             ' Skip 3 reserved bytes (0Dh-0Fh) -> seek to offset 10h (16 bytes from instrument start)
             StringFile_Seek memFile, instrumentPointer(i) + 16
 
@@ -506,7 +525,7 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
             NEXT chan
         NEXT row
 
-        IF patternPointer(i) = 0 THEN _CONTINUE
+        IF patternPointer(i) = 0 _ORELSE patternPointer(i) + 2 > s3mFileSize THEN _CONTINUE
 
         ' Seek to the correct position in the file to read the pattern data
         StringFile_Seek memFile, patternPointer(i) + 2 ' + 2 here is for the packed data size that we'll conveniently ignore
@@ -745,7 +764,7 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
     ' Read the PCM instrument sample data
     FOR i = 0 TO player.song.instruments - 1
-        IF player.instrument(i).subtype > __MODPLAYER_INSTRUMENT_PCM THEN
+        IF player.instrument(i).subtype <> __MODPLAYER_INSTRUMENT_PCM _ORELSE player.instrument(i).length = 0 _ORELSE instrumentPointer(i) >= s3mFileSize THEN
             _CONTINUE
         ELSE
             ' Seek to the correct position in the file to read the PCM instrument sample data
@@ -756,6 +775,7 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
             ' Load the data
             IF isSampleCompressed(i) THEN
                 ' Decode ADPCM samples before sending it to the SoftSynth!
+                IF instrumentPointer(i) + 16 >= s3mFileSize THEN _CONTINUE
                 DIM compressionTable AS STRING * 16: compressionTable = StringFile_ReadString(memFile, LEN(compressionTable))
                 sampBuf = AudioConv_ConvertADPCM4ToS8(StringFile_ReadString(memFile, _SHR(player.instrument(i).length + 1, 1)), compressionTable)
                 '_ECHO "Decompressed to S8:" + STR$(i)
@@ -799,6 +819,7 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     __MODPlayer_LoadTables
 
     ' What a fucked up format!
+    player.initialized = _TRUE
     S3MLoader_LoadFromMemory = _TRUE
 END FUNCTION
 

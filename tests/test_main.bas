@@ -792,6 +792,99 @@ SUB Test_S3MLoader
     TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/M31.far"), "S3MLoader rejects FAR"
     MODPlayer_Finalize player
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "S3MLoader: CTGOBLIN empty slots and global/channel volume semantics"
+    DIM pGob AS MODPlayer
+    TEST_REQUIRE S3MLoader_LoadFromDisk(pGob, "mods/CTGOBLIN.S3M"), "S3MLoader loads CTGOBLIN.S3M without seeking past EOF"
+    TEST_CHECK pGob.song.globalVolume = 32 AND pGob.song.defaultGlobalVolume = 32, "CTGOBLIN globalVolume is 32"
+    TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pGob.synth) - 0.5!) < 0.001!, "CTGOBLIN SoftSynth globalVolume is 0.5"
+    TEST_CHECK pGob.instrument(56).subtype = 0 AND pGob.instrument(56).length = 0, "Empty comment slot 56 preserved safely"
+    MODPlayer_Play pGob
+    DIM gStep AS LONG
+    FOR gStep = 1 TO 20
+        MODPlayer_Update pGob, 0.05
+    NEXT gStep
+    TEST_CHECK MODPlayer_IsPlaying(pGob), "CTGOBLIN continues playing cleanly"
+    MODPlayer_Stop pGob
+
+    ' Loading a non-S3M format over CTGOBLIN must reset SoftSynth global volume back to 1.0
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pGob, "mods/Enigma.mod"), "Load Enigma.mod over CTGOBLIN"
+    TEST_CHECK pGob.song.globalVolume = 64, "MOD resets song globalVolume to 64"
+    TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pGob.synth) - 1.0!) < 0.001!, "MOD resets SoftSynth globalVolume to 1.0"
+    MODPlayer_Finalize pGob
+
+    ' STMLoader applies header globalVol to SoftSynth immediately at load time
+    DIM pStmGV AS MODPlayer
+    TEST_REQUIRE STMLoader_LoadFromDisk(pStmGV, "mods/Transf.stm"), "Load Transf.stm (globalVol=43)"
+    TEST_CHECK pStmGV.song.globalVolume = 43 AND pStmGV.song.defaultGlobalVolume = 43, "Transf.stm globalVolume is 43"
+    TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pStmGV.synth) - (43! / 64!)) < 0.001!, "Transf.stm SoftSynth globalVolume matches 43/64"
+    MODPlayer_Finalize pStmGV
+
+    ' Wxy global volume slide & Nxy channel volume slide fine/normal/mixed rules
+    DIM pGV AS MODPlayer
+    TEST_REQUIRE S3MLoader_LoadFromDisk(pGV, "mods/CTGOBLIN.S3M"), "Reload CTGOBLIN for Wxy/Nxy tests"
+    __MODPlayer_SetGlobalVolume pGV, 64
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HF2, _TRUE
+    TEST_CHECK pGV.song.globalVolume = 62, "WF2 fine down on tick 0 (64->62)"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HF2, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 62, "WF2 does not slide on tick > 0"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H00, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 62, "W00 recalling WF2 does not slide on tick > 0"
+
+    __MODPlayer_SetGlobalVolume pGV, 32
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H2F, _TRUE
+    TEST_CHECK pGV.song.globalVolume = 34, "W2F fine up on tick 0 (32->34)"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H2F, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 34, "W2F does not slide on tick > 0"
+
+    __MODPlayer_SetGlobalVolume pGV, 32
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HFF, _TRUE
+    TEST_CHECK pGV.song.globalVolume = 47, "WFF fine up 15 on tick 0 (32->47)"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HFF, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 47, "WFF does not slide on tick > 0"
+
+    __MODPlayer_SetGlobalVolume pGV, 64
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H23, _TRUE
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H23, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 64, "W23 mixed nibbles ignored on all ticks"
+
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H0F, _TRUE
+    TEST_CHECK pGV.song.globalVolume = 64, "W0F does nothing on tick 0"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &H0F, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 49, "W0F slides down 15 on tick > 0 (64->49)"
+
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HF0, _TRUE
+    TEST_CHECK pGV.song.globalVolume = 49, "WF0 does nothing on tick 0"
+    __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HF0, _FALSE
+    TEST_CHECK pGV.song.globalVolume = 64, "WF0 slides up 15 on tick > 0 (49->64)"
+
+    pGV.channel(0).channelVolume = 64
+    __MODPlayer_DoS3MChannelVolumeSlide pGV, 0, &HF2, _TRUE
+    __MODPlayer_DoS3MChannelVolumeSlide pGV, 0, &HF2, _FALSE
+    TEST_CHECK pGV.channel(0).channelVolume = 62, "NF2 slides only on tick 0"
+    __MODPlayer_DoS3MChannelVolumeSlide pGV, 0, &H23, _TRUE
+    __MODPlayer_DoS3MChannelVolumeSlide pGV, 0, &H23, _FALSE
+    TEST_CHECK pGV.channel(0).channelVolume = 62, "N23 mixed nibbles ignored"
+
+    ' MODPlayer_Play restores default global volume
+    __MODPlayer_SetGlobalVolume pGV, 10
+    MODPlayer_Play pGV
+    TEST_CHECK pGV.song.globalVolume = 32 AND ABS(SoftSynth_GetGlobalVolume(pGV.synth) - 0.5!) < 0.001!, "MODPlayer_Play restores defaultGlobalVolume"
+
+    ' AM synth voice volume must not double-multiply globalVolume
+    pGV.instrument(0).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH
+    pGV.instrument(0).am.vibAmp = 0
+    pGV.channel(0).instrument = 0
+    pGV.channel(0).amLevel = 256
+    pGV.channel(0).period = 428
+    pGV.channel(0).isMuted = _FALSE
+    pGV.song.pcmMasterGain = 0.5!
+    __MODPlayer_SetGlobalVolume pGV, 32
+    __MODPlayer_UpdateAMChannel pGV, 0
+    TEST_CHECK ABS(pGV.synth.voices(0).volume - 0.5!) < 0.001!, "AM synth voice volume does not double-scale globalVolume"
+    MODPlayer_Stop pGV
+    MODPlayer_Finalize pGV
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for dedicated MTMLoader.

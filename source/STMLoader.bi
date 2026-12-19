@@ -100,6 +100,7 @@ FUNCTION STMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     IF globalVol > 64 THEN globalVol = 64
     player.song.globalVolume = globalVol
     player.song.defaultGlobalVolume = globalVol
+    SoftSynth_SetGlobalVolume player.synth, globalVol / __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
 
     player.song.defaultSpeed = defSpeed
     player.song.speed = defSpeed

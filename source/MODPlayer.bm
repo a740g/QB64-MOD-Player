@@ -114,6 +114,7 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.rowTickDelay = 0
     player.song.globalVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
     player.song.defaultGlobalVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+    SoftSynth_SetGlobalVolume player.synth, 1.0!
     player.song.tempoTimerValue = 0
     player.song.framesPerTick = 0
     player.song.activeChannels = 0
@@ -465,10 +466,8 @@ SUB MODPlayer_Play (player AS MODPlayer)
     player.song.patternDelay = 0
     player.song.isPaused = _FALSE
 
-    IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_MDL THEN
-        player.song.globalVolume = player.song.defaultGlobalVolume
-        SoftSynth_SetGlobalVolume player.synth, player.song.globalVolume / __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
-    END IF
+    player.song.globalVolume = player.song.defaultGlobalVolume
+    SoftSynth_SetGlobalVolume player.synth, player.song.globalVolume / __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
 
     ' Set default BPM
     __MODPlayer_SetBPM player, player.song.defaultBPM
@@ -1149,9 +1148,9 @@ SUB __MODPlayer_DoS3MChannelVolumeSlide (player AS MODPlayer, nChannel AS _UNSIG
             delta = -slideDown
         END IF
     ELSE
-        IF slideDown > 0 THEN
+        IF slideUp = 0 _ANDALSO slideDown > 0 THEN
             delta = -slideDown
-        ELSEIF slideUp > 0 THEN
+        ELSEIF slideDown = 0 _ANDALSO slideUp > 0 THEN
             delta = slideUp
         END IF
     END IF
@@ -1174,9 +1173,9 @@ SUB __MODPlayer_DoS3MGlobalVolumeSlide (player AS MODPlayer, nChannel AS _UNSIGN
             delta = -slideDown
         END IF
     ELSE
-        IF slideDown > 0 THEN
+        IF slideUp = 0 _ANDALSO slideDown > 0 THEN
             delta = -slideDown
-        ELSEIF slideUp > 0 THEN
+        ELSEIF slideDown = 0 _ANDALSO slideUp > 0 THEN
             delta = slideUp
         END IF
     END IF
@@ -1283,7 +1282,8 @@ SUB __MODPlayer_UpdateAMChannel (player AS MODPlayer, nChannel AS _UNSIGNED LONG
     IF curLevel > 256 THEN curLevel = 256
 
     DIM finalVol AS SINGLE
-    finalVol = (CSNG(curLevel) / 256.0!) * (CSNG(player.song.globalVolume) / CSNG(__MODPLAYER_S3M_GLOBAL_VOLUME_MAX)) * player.song.pcmMasterGain
+    ' Global volume is applied once by SoftSynth_Render across the mixed buffer
+    finalVol = (CSNG(curLevel) / 256.0!) * player.song.pcmMasterGain
     IF player.channel(nChannel).isMuted THEN finalVol = 0!
     SoftSynth_SetVoiceVolume player.synth, nChannel, finalVol
 
