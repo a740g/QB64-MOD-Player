@@ -2309,6 +2309,9 @@ FUNCTION TUI_ScrollListEx& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() 
         END IF
     NEXT r
 
+    ' Restore caller colors before rendering scrollbar so row highlight backgrounds never bleed onto the bar
+    COLOR origFg, origBg
+
     ' Right border: Delegate to standalone vertical scrollbar with full list client area (inherits Up, Down, PageUp, PageDown, Home, End, Wheel)
     scrollOffset = TUI_ScrollBarVEx(x + w - 1, y, h, scrollOffset, h, totalItems, x, w)
 

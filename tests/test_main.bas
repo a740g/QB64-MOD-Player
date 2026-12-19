@@ -4417,6 +4417,31 @@ SUB Test_TUI
     DIM enterItem AS LONG: enterItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
     TEST_CHECK enterItem = 2, "Enter key activates selected item index 2"
     TUI_End
+
+    ' Test 8: Bottom visible row selected must not bleed selection background onto scrollbar
+    DIM slBleedScr AS LONG: slBleedScr = _NEWIMAGE(80, 25, 0)
+    DIM slOldDest AS LONG: slOldDest = _DEST
+    DIM slOldSrc AS LONG: slOldSrc = _SOURCE
+    _DEST slBleedScr
+    _SOURCE slBleedScr
+    _CONTROLCHR OFF
+    _BLINK OFF
+
+    TUI_Begin
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    listScroll = 4 ' items 4..8 visible; item 8 is bottom row
+    listSel = 8
+    DIM bleedItem AS LONG: bleedItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    TEST_CHECK ((SCREEN(5, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ScrollList scrollbar keeps surface background when bottom row is selected"
+    TEST_CHECK ((SCREEN(6, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ScrollList scrollbar track keeps surface background when bottom row is selected"
+    TUI_End
+
+    _BLINK ON
+    _CONTROLCHR ON
+    _SOURCE slOldSrc
+    _DEST slOldDest
+    _FREEIMAGE slBleedScr
     TEST_CASE_END
 
     TEST_CASE_BEGIN "TUI: Standalone Vertical Scrollbar (TUI_ScrollBarV)"

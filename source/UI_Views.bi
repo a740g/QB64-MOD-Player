@@ -1136,6 +1136,9 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
         END IF
     NEXT r
 
+    ' Reset surface colors after table rows so selection/hover backgrounds never bleed into the scrollbar
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+
     ' Standalone Vertical Scrollbar at column 92 (rows 13 to 85, height 73, client area columns 5 to 92)
     scrollOffset = TUI_ScrollBarVEx(INST_SCROLL_X, 13, maxRows, scrollOffset, maxRows, totalInsts, INST_TEXT_X, INST_TEXT_W + 1)
 
@@ -1320,6 +1323,9 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
             _PRINTSTRING (PL_LIST_X, drawY), SPACE$(PL_TEXT_W)
         END IF
     NEXT r
+
+    ' Reset surface colors after list rows so selection/hover backgrounds never bleed into the scrollbars
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
 
     ' Standalone Vertical Scrollbar at column 112 (rows 12 to 83, height 72, client columns 5 to 112)
     ' Inherits Up, Down, PageUp, PageDown, Home, End, and mouse wheel
@@ -1653,6 +1659,9 @@ SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
             END IF
         NEXT li
     END IF
+
+    ' Reset surface colors before rendering scrollbars
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
 
     ' Standalone Vertical Scrollbar at column 140 (rows 32 to 83, height 52, client columns 5 to 140)
     ' Inherits Up, Down, PageUp, PageDown, Home, End, and mouse wheel
