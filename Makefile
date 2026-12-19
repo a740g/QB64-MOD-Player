@@ -20,8 +20,8 @@ else
     QB64PE ?= qb64pe$(EXE)
 endif
 
-# Compiler flags
-CFLAGS = -x -w -e
+# QB64-PE compiler flags (do not name this CFLAGS, which leaks into qb64pe's internal C make)
+QB64FLAGS = -x -w -e
 
 # Project name
 PROJECT = QB64MODPlayer
@@ -62,18 +62,18 @@ all: $(EXECUTABLE)
 
 # Release target with C++ optimizations
 release: clean
-	$(MAKE) all CFLAGS="$(CFLAGS) -f:OptimizeCppProgram=true"
+	$(MAKE) all QB64FLAGS="$(QB64FLAGS) -f:OptimizeCppProgram=true"
 
 # Compile main executable
 $(EXECUTABLE): $(SOURCES) $(INCLUDES) $(RESOURCES)
-	$(QB64PE) $(CFLAGS) $(SOURCES) -o $(EXECUTABLE)
+	$(QB64PE) $(QB64FLAGS) $(SOURCES) -o $(EXECUTABLE)
 
 # Compile and run test suite
 test: $(TEST_EXECUTABLE)
 	./$(TEST_EXECUTABLE) $(ARGS)
 
 $(TEST_EXECUTABLE): $(TEST_SOURCES) $(INCLUDES)
-	$(QB64PE) $(CFLAGS) $(TEST_SOURCES) -o $(TEST_EXECUTABLE)
+	$(QB64PE) $(QB64FLAGS) $(TEST_SOURCES) -o $(TEST_EXECUTABLE)
 
 # Clean build artifacts
 clean:
