@@ -5800,6 +5800,116 @@ SUB Test_TUI
     Input_ConsumeKeyboardKey
     TUI_SetModalState _FALSE, 0, 0, 0, 0
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "TUI: Gamepad Navigation, Auto-Repeat, and Control Wiring"
+    ' 1. Deadzone and auto-repeat timing
+    TEST_CHECK __Input_ApplyDeadzone(0.1!, 0.2!) = 0!, "Deadzone zeroes small resting drift"
+    TEST_CHECK __Input_ApplyDeadzone(-0.8!, 0.2!) = -0.8!, "Deadzone passes active negative tilt"
+    DIM repNext AS _INTEGER64: repNext = 0
+    TEST_CHECK __Input_EvalNavRepeat(_TRUE, _FALSE, repNext, 1000), "Initial hold fires immediately"
+    TEST_CHECK NOT __Input_EvalNavRepeat(_TRUE, _TRUE, repNext, 1200), "Held before delay does not repeat"
+    TEST_CHECK __Input_EvalNavRepeat(_TRUE, _TRUE, repNext, 1400), "Held past initial delay repeats"
+    TEST_CHECK NOT __Input_EvalNavRepeat(_FALSE, _TRUE, repNext, 1500), "Release resets repeat state"
+    TEST_CHECK repNext = 0, "Release clears next repeat timestamp"
+
+    ' 2. TUI_Begin engages nav focus on gpNavActive
+    __TUI.totalWidgets = 4
+    __TUI.focusedId = 0
+    __TUI.hasNavFocus = _FALSE
+    __Input.gpNavActive = _TRUE
+    __Input.navDown = _TRUE
+    TUI_Begin
+    TEST_CHECK __TUI.hasNavFocus, "TUI_Begin enables hasNavFocus on gamepad nav pulse"
+    TEST_CHECK __TUI.focusedId = 1, "TUI_Begin initializes focusedId from 0 to 1 on gamepad nav"
+    TUI_End
+    Input_ConsumeNav
+
+    ' 3. TUI_Slider adjusts and consumes Input_NavRight/Left
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = 0
+    __Input.navRight = _TRUE
+    DIM gpSl AS SINGLE: gpSl = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!, "VOL")
+    TEST_CHECK gpSl > 0.5!, "TUI_Slider increases via Input_NavRight"
+    TEST_CHECK NOT Input_NavRight, "TUI_Slider consumes Input_NavRight"
+    TUI_End
+
+    ' 4. TUI_ProgressBar adjusts via Input_NavUp and consumes nav
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = 0
+    __Input.navUp = _TRUE
+    DIM gpPb AS LONG: gpPb = TUI_ProgressBar(50, 10, 20, 3!, 10!, "POS:")
+    TEST_CHECK gpPb = 4, "TUI_ProgressBar increments via Input_NavUp"
+    TEST_CHECK NOT Input_NavUp, "TUI_ProgressBar consumes Input_NavUp"
+    TUI_End
+
+    ' 5. TUI_TabBarEx cycles enabled tabs via Input_NavRight (skipping disabled tab)
+    DIM gpTabs(1 TO 4) AS STRING
+    gpTabs(1) = "One": gpTabs(2) = "Two": gpTabs(3) = "Three": gpTabs(4) = "Four"
+    DIM gpTabSel AS LONG: gpTabSel = 1
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = 0
+    __Input.navRight = _TRUE
+    DIM gpTabChg AS _BYTE: gpTabChg = TUI_TabBarEx(10, 5, 0, 0, 0, 0, gpTabs(), 4, gpTabSel, &H02&)
+    TEST_CHECK gpTabChg, "TUI_TabBarEx switches tabs on Input_NavRight"
+    TEST_CHECK gpTabSel = 3, "TUI_TabBarEx skips disabled tab 2 on Input_NavRight"
+    TEST_CHECK NOT Input_NavRight, "TUI_TabBarEx consumes Input_NavRight"
+    TUI_End
+
+    ' 6. TUI_ListViewEx consumes Input_NavDown (no double-step) and activates on navConfirm
+    DIM gpList(1 TO 8) AS STRING
+    DIM gli AS LONG
+    FOR gli = 1 TO 8: gpList(gli) = "Track " + _TOSTR$(gli): NEXT gli
+    DIM gpMask(1 TO 8) AS _BYTE
+    DIM gpOpts AS TUI_ListOptions
+    DIM gpSel AS LONG: gpSel = 1
+    DIM gpScr AS LONG: gpScr = 1
+    DIM gpHScr AS LONG: gpHScr = 1
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = 0
+    __Input.navDown = _TRUE
+    DIM gpLvAct AS LONG: gpLvAct = TUI_ListViewEx(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
+    TEST_CHECK gpSel = 2, "TUI_ListViewEx advances selection via Input_NavDown"
+    TEST_CHECK gpScr = 1, "Embedded scrollbar does not double-step on consumed Input_NavDown"
+    TEST_CHECK NOT Input_NavDown, "TUI_ListViewEx consumes Input_NavDown"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _TRUE
+    __Input.kbdKeyCode = 0
+    __TUI.navConfirm = _TRUE
+    gpLvAct = TUI_ListViewEx(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
+    TEST_CHECK gpLvAct = 2, "TUI_ListViewEx activates selected item via gamepad navConfirm"
+    TEST_CHECK NOT __TUI.navConfirm, "TUI_ListViewEx clears navConfirm after activation"
+    TUI_End
+
+    ' 7. TUI_ModalEnd consumes unhandled nav pulses and button flags
+    TUI_Begin
+    TUI_SetModalState _TRUE, 15, 25, 80, 30
+    TUI_ModalBegin
+    __Input.navDown = _TRUE
+    __TUI.navConfirm = _TRUE
+    __TUI.navSolo = _TRUE
+    TUI_ModalEnd
+    TUI_End
+    TEST_CHECK NOT Input_NavDown, "TUI_ModalEnd consumes unhandled Input_NavDown"
+    TEST_CHECK NOT __TUI.navConfirm, "TUI_ModalEnd clears unhandled navConfirm"
+    TEST_CHECK NOT __TUI.navSolo, "TUI_ModalEnd clears unhandled navSolo"
+    TUI_SetModalState _FALSE, 0, 0, 0, 0
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for Playlist.bi queue management, shuffle, repeat, and M3U support.

@@ -681,8 +681,10 @@ DO
         END SELECT
     END IF
 
-    ' Global Escape handling (close Help modal, stop playback, or exit)
-    IF Input_PeekKeyboardKey = _KEY_ESC THEN
+    ' Global Escape / Gamepad B handling (B closes Help modal; Escape closes Help, stops playback, or exits)
+    IF ShowHelpModal _ANDALSO Input_GetGamepadButtonPressed(GAMEPAD_BUTTON_B, 1) THEN
+        ShowHelpModal = _FALSE
+    ELSEIF Input_PeekKeyboardKey = _KEY_ESC THEN
         Input_ConsumeKeyboardKey
         IF ShowHelpModal THEN
             ShowHelpModal = _FALSE

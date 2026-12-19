@@ -204,6 +204,11 @@ SUB TUI_Begin
     ELSEIF Input_GetGamepadButtonPressed(GAMEPAD_BUTTON_LB, 1) THEN
         __TUI.navPrev = _TRUE
         __TUI.hasNavFocus = _TRUE
+    ELSEIF Input_IsGamepadNavActive THEN
+        __TUI.hasNavFocus = _TRUE
+        IF __TUI.focusedId = 0 _ANDALSO __TUI.totalWidgets > 0 THEN
+            __TUI.focusedId = 1
+        END IF
     END IF
 
     ' Cycle focused widget
@@ -297,6 +302,9 @@ SUB TUI_ModalEnd
         Input_ConsumeMouseButtonClick MOUSE_BUTTON_RIGHT
     END IF
     Input_ConsumeMouseScrollWheel
+    Input_ConsumeNav
+    __TUI.navConfirm = _FALSE
+    __TUI.navSolo = _FALSE
     DIM modalKey AS LONG: modalKey = Input_PeekKeyboardKey
     IF modalKey <> 0 _ANDALSO modalKey <> _KEY_ESC THEN
         Input_ConsumeKeyboardKey
@@ -485,13 +493,14 @@ FUNCTION TUI_ButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisa
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
     IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
         isClicked = _TRUE
+        __TUI.navConfirm = _FALSE
         Input_ConsumeKeyboardKey
     END IF
     DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
 
     ' Button is pressed (sunken) when held down by mouse while hovering, or during keyboard confirmation
     DIM isPressed AS _BYTE
-    isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE (isFocused _ANDALSO __TUI.navConfirm))
+    isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE isClicked)
 
     IF isPressed THEN
         __TUI_DrawButton x, y, w, text, _TRUE, hasFocusRing, TUI_THEME_CTRL_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
@@ -564,12 +573,13 @@ FUNCTION TUI_ToggleButtonColorEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STR
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
     IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
         isClicked = _TRUE
+        __TUI.navConfirm = _FALSE
         Input_ConsumeKeyboardKey
     END IF
     DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
 
     DIM isPressed AS _BYTE
-    isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE (isFocused _ANDALSO __TUI.navConfirm))
+    isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE isClicked)
     DIM showSunken AS _BYTE: showSunken = isPressed _ORELSE isToggled
 
     IF isPressed THEN
@@ -671,9 +681,11 @@ FUNCTION TUI_ChannelBadge%% (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRI
     IF isFocused _ANDALSO __TUI.hasNavFocus THEN
         IF __TUI.navSolo THEN
             outAction = TUI_CHANNEL_ACTION_SOLO
+            __TUI.navSolo = _FALSE
             Input_ConsumeKeyboardKey
         ELSEIF __TUI.navConfirm THEN
             outAction = TUI_CHANNEL_ACTION_MUTE
+            __TUI.navConfirm = _FALSE
             Input_ConsumeKeyboardKey
         END IF
     END IF
@@ -819,10 +831,12 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
                 Input_ConsumeKeyboardKey
             CASE 0
                 IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-                    IF Input_NavLeft THEN
+                    IF Input_NavLeft _ORELSE Input_NavDown THEN
                         targetVal = _MAX(0, CLNG(curVal) - 1)
-                    ELSEIF Input_NavRight THEN
+                        Input_ConsumeNav
+                    ELSEIF Input_NavRight _ORELSE Input_NavUp THEN
                         targetVal = _MIN(CLNG(maxVal), CLNG(curVal) + 1)
+                        Input_ConsumeNav
                     END IF
                 END IF
         END SELECT
@@ -1055,6 +1069,16 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
             CASE _KEY_END, 100201&
                 updatedVal = maxVal
                 Input_ConsumeKeyboardKey
+            CASE 0
+                IF isFocused _ANDALSO __TUI.hasNavFocus THEN
+                    IF Input_NavLeft _ORELSE Input_NavDown THEN
+                        updatedVal = _CLAMP(curVal - stepSize, minVal, maxVal)
+                        Input_ConsumeNav
+                    ELSEIF Input_NavRight _ORELSE Input_NavUp THEN
+                        updatedVal = _CLAMP(curVal + stepSize, minVal, maxVal)
+                        Input_ConsumeNav
+                    END IF
+                END IF
         END SELECT
     END IF
 
@@ -1345,12 +1369,15 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
                         selectedIdx = i
                         changed = _TRUE
                     END IF
+                    __TUI.navConfirm = _FALSE
                     Input_ConsumeKeyboardKey
                 ELSEIF __TUI.hasNavFocus THEN
                     DIM tbKey AS LONG: tbKey = Input_PeekKeyboardKey
                     DIM tbTarget AS LONG: tbTarget = 0
                     DIM tbScan AS LONG
-                    IF tbKey = _KEY_LEFT _ORELSE tbKey = 100204& THEN
+                    DIM tbGoLeft AS _BYTE: tbGoLeft = (tbKey = _KEY_LEFT _ORELSE tbKey = 100204& _ORELSE (tbKey = 0 _ANDALSO Input_NavLeft))
+                    DIM tbGoRight AS _BYTE: tbGoRight = (tbKey = _KEY_RIGHT _ORELSE tbKey = 100206& _ORELSE (tbKey = 0 _ANDALSO Input_NavRight))
+                    IF tbGoLeft THEN
                         FOR tbScan = i - 1 TO 1 STEP -1
                             IF tbScan > 32 _ORELSE (disabledMask AND _SHL(1&, tbScan - 1)) = 0 THEN
                                 tbTarget = tbScan
@@ -1365,8 +1392,8 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
                                 END IF
                             NEXT tbScan
                         END IF
-                        Input_ConsumeKeyboardKey
-                    ELSEIF tbKey = _KEY_RIGHT _ORELSE tbKey = 100206& THEN
+                        IF tbKey <> 0 THEN Input_ConsumeKeyboardKey ELSE Input_ConsumeNav
+                    ELSEIF tbGoRight THEN
                         FOR tbScan = i + 1 TO tabCount
                             IF tbScan > 32 _ORELSE (disabledMask AND _SHL(1&, tbScan - 1)) = 0 THEN
                                 tbTarget = tbScan
@@ -1381,7 +1408,7 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
                                 END IF
                             NEXT tbScan
                         END IF
-                        Input_ConsumeKeyboardKey
+                        IF tbKey <> 0 THEN Input_ConsumeKeyboardKey ELSE Input_ConsumeNav
                     ELSEIF tbKey = _KEY_HOME _ORELSE tbKey = 100207& THEN
                         FOR tbScan = 1 TO tabCount
                             IF tbScan > 32 _ORELSE (disabledMask AND _SHL(1&, tbScan - 1)) = 0 THEN
@@ -1973,8 +2000,10 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
                     IF isBarFocusedV THEN
                         IF Input_NavUp THEN
                             curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
+                            Input_ConsumeNav
                         ELSEIF Input_NavDown THEN
                             curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
+                            Input_ConsumeNav
                         END IF
                     END IF
             END SELECT
@@ -2199,8 +2228,10 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
                     IF isBarFocusedH THEN
                         IF Input_NavLeft _ORELSE Input_NavUp THEN
                             curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
+                            Input_ConsumeNav
                         ELSEIF Input_NavRight _ORELSE Input_NavDown THEN
                             curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
+                            Input_ConsumeNav
                         END IF
                     END IF
             END SELECT
@@ -2464,13 +2495,23 @@ FUNCTION TUI_ListViewEx& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS
                     END IF
                     Input_ConsumeKeyboardKey
                 CASE 0
-                    IF (isListFocused _ORELSE isVScrollFocused) _ANDALSO totalItems > 0 THEN
-                        IF Input_NavUp THEN
-                            selectedIdx = _MAX(1, selectedIdx - 1)
-                            IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
-                        ELSEIF Input_NavDown THEN
-                            selectedIdx = _MIN(totalItems, selectedIdx + 1)
-                            IF selectedIdx >= scrollOffset + h THEN scrollOffset = selectedIdx - h + 1
+                    IF isListFocused _ORELSE isVScrollFocused THEN
+                        IF __TUI.navConfirm THEN
+                            IF selectedIdx >= 1 _ANDALSO selectedIdx <= totalItems THEN
+                                itemActivated = selectedIdx
+                            END IF
+                            __TUI.navConfirm = _FALSE
+                            Input_ConsumeKeyboardKey
+                        ELSEIF totalItems > 0 THEN
+                            IF Input_NavUp THEN
+                                selectedIdx = _MAX(1, selectedIdx - 1)
+                                IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
+                                Input_ConsumeNav
+                            ELSEIF Input_NavDown THEN
+                                selectedIdx = _MIN(totalItems, selectedIdx + 1)
+                                IF selectedIdx >= scrollOffset + h THEN scrollOffset = selectedIdx - h + 1
+                                Input_ConsumeNav
+                            END IF
                         END IF
                     END IF
             END SELECT

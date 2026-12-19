@@ -9,6 +9,7 @@ $INCLUDEONCE
 '$INCLUDE:'Asc.bi'
 '$INCLUDE:'Vector2f.bi'
 '$INCLUDE:'Bounds2f.bi'
+'$INCLUDE:'Time.bi'
 
 ' Standard ASCII Keys
 CONST KEY_SPACE& = _ASC_SPACE
@@ -210,12 +211,19 @@ END TYPE
 
 TYPE __Input_GamepadState
     isConnected AS _BYTE
+    devIdx AS LONG
+    lastAxisCount AS LONG
+    lastBtnCount AS LONG
     stickLX AS SINGLE
     stickLY AS SINGLE
     stickRX AS SINGLE
     stickRY AS SINGLE
+    dpadX AS SINGLE
+    dpadY AS SINGLE
     lastStickLX AS SINGLE
     lastStickLY AS SINGLE
+    rawAxis(1 TO 8) AS SINGLE
+    rawBtn(GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST) AS _BYTE
     btn(GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST) AS __Input_GamepadButtonState
 END TYPE
 
@@ -243,14 +251,38 @@ TYPE __Input
     navCancel AS _BYTE
     navPageUp AS _BYTE
     navPageDown AS _BYTE
+    gpNavActive AS _BYTE
+    gpHeldUp AS _BYTE
+    gpHeldDown AS _BYTE
+    gpHeldLeft AS _BYTE
+    gpHeldRight AS _BYTE
+    gpNextTickUp AS _INTEGER64
+    gpNextTickDown AS _INTEGER64
+    gpNextTickLeft AS _INTEGER64
+    gpNextTickRight AS _INTEGER64
 END TYPE
 
 DIM __Input AS __Input
 
-''' @brief Normalizes raw stick axis (1..254 with center ~127) to [-1.0, 1.0] with deadzone filtering.
-FUNCTION __Input_NormalizeAxis! (rawValue AS INTEGER, deadzone AS SINGLE)
-    DIM norm AS SINGLE: norm = _CLAMP((rawValue - 127.5!) / 126.5!, -1!, 1!)
-    IF ABS(norm) >= deadzone THEN __Input_NormalizeAxis = norm
+''' @brief Applies symmetric deadzone filtering to a normalized axis value in [-1.0, 1.0].
+FUNCTION __Input_ApplyDeadzone! (rawValue AS SINGLE, deadzone AS SINGLE)
+    DIM norm AS SINGLE: norm = _CLAMP(rawValue, -1!, 1!)
+    IF ABS(norm) >= deadzone THEN __Input_ApplyDeadzone = norm
+END FUNCTION
+
+''' @brief Evaluates initial press and held auto-repeat pulses for a directional input.
+FUNCTION __Input_EvalNavRepeat%% (isHeld AS _BYTE, wasHeld AS _BYTE, nextTick AS _INTEGER64, nowTick AS _INTEGER64)
+    IF isHeld THEN
+        IF NOT wasHeld THEN
+            nextTick = nowTick + CLNG(TIME_TICKS_PER_SECOND * 0.35#)
+            __Input_EvalNavRepeat = _TRUE
+        ELSEIF nowTick >= nextTick THEN
+            nextTick = nowTick + CLNG(TIME_TICKS_PER_SECOND * 0.08#)
+            __Input_EvalNavRepeat = _TRUE
+        END IF
+    ELSE
+        nextTick = 0
+    END IF
 END FUNCTION
 
 ''' @brief Updates input manager internals, polling keyboard, mouse, gamepads, and window events.
@@ -261,9 +293,22 @@ SUB Input_Update
     STATIC lastMBDown(MOUSE_BUTTON_FIRST TO MOUSE_BUTTON_LAST) AS _BYTE
     STATIC lastGPDown(1 TO 2, GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST) AS _BYTE
 
-    ' One-time subsystem initialization
+    ' One-time subsystem initialization (enumerate up to 2 [CONTROLLER] devices)
     IF NOT __Input.initialized THEN
-        DIM dummyDev AS LONG: dummyDev = _DEVICES
+        DIM totalDevs AS LONG: totalDevs = _DEVICES
+        DIM foundGP AS LONG: foundGP = 0
+        DIM dIdx AS LONG
+        FOR dIdx = 1 TO totalDevs
+            IF INSTR(_DEVICE$(dIdx), "[CONTROLLER]") > 0 THEN
+                foundGP = foundGP + 1
+                IF foundGP <= 2 THEN
+                    __Input.gp(foundGP).devIdx = dIdx
+                    __Input.gp(foundGP).isConnected = _TRUE
+                    __Input.gp(foundGP).lastAxisCount = _LASTAXIS(dIdx)
+                    __Input.gp(foundGP).lastBtnCount = _LASTBUTTON(dIdx)
+                END IF
+            END IF
+        NEXT dIdx
         __Input.deadzone = GAMEPAD_AXIS_DEADZONE_DEFAULT
         __Input.initialized = _TRUE
     END IF
@@ -313,47 +358,69 @@ SUB Input_Update
     ' Compute mouse delta for the frame
     Vector2f_Subtract __Input.mse.position, __Input.mse.lastPosition, __Input.mse.delta
 
-    ' 4. Poll Game Controllers (Gamepad 1 and 2)
+    ' 4. Poll Game Controllers via _DEVICEINPUT / _AXIS / _BUTTON (preserves held state across frames)
     __Input.isGamepadEvent = _FALSE
     DIM gpIdx AS LONG
     FOR gpIdx = 1 TO 2
-        DIM stickX AS INTEGER, stickY AS INTEGER
-        DIM stick2X AS INTEGER, stick2Y AS INTEGER
+        DIM gpDev AS LONG: gpDev = __Input.gp(gpIdx).devIdx
+        IF gpDev > 0 THEN
+            DIM maxA AS LONG: maxA = _MIN(8, __Input.gp(gpIdx).lastAxisCount)
+            DIM maxB AS LONG: maxB = _MIN(GAMEPAD_BUTTON_LAST, __Input.gp(gpIdx).lastBtnCount)
 
-        stickX = STICK(0, gpIdx)
-        stickY = STICK(1, gpIdx)
-        stick2X = STICK(0, gpIdx + 1)
-        stick2Y = STICK(1, gpIdx + 1)
+            DO WHILE _DEVICEINPUT(gpDev)
+                DIM aIdx AS LONG
+                FOR aIdx = 1 TO maxA
+                    __Input.gp(gpIdx).rawAxis(aIdx) = CSNG(_AXIS(aIdx))
+                NEXT aIdx
+                DIM bIdx AS LONG
+                FOR bIdx = GAMEPAD_BUTTON_FIRST TO maxB
+                    __Input.gp(gpIdx).rawBtn(bIdx) = (_BUTTON(bIdx) <> 0)
+                NEXT bIdx
+            LOOP
 
-        __Input.gp(gpIdx).stickLX = __Input_NormalizeAxis(stickX, __Input.deadzone)
-        __Input.gp(gpIdx).stickLY = __Input_NormalizeAxis(stickY, __Input.deadzone)
-        __Input.gp(gpIdx).stickRX = __Input_NormalizeAxis(stick2X, __Input.deadzone)
-        __Input.gp(gpIdx).stickRY = __Input_NormalizeAxis(stick2Y, __Input.deadzone)
-
-        IF __Input.gp(gpIdx).stickLX <> 0! _ORELSE __Input.gp(gpIdx).stickLY <> 0! _ORELSE __Input.gp(gpIdx).stickRX <> 0! _ORELSE __Input.gp(gpIdx).stickRY <> 0! THEN
-            __Input.isGamepadEvent = _TRUE
-        END IF
-
-        ' Poll buttons 1 to 10
-        DIM b AS LONG
-        FOR b = GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST
-            DIM btnDown AS _BYTE
-            IF gpIdx = 1 THEN
-                btnDown = STRIG((b - 1) * 4 + 1)
+            __Input.gp(gpIdx).stickLX = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(1), __Input.deadzone)
+            __Input.gp(gpIdx).stickLY = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(2), __Input.deadzone)
+            IF __Input.gp(gpIdx).lastAxisCount >= 5 THEN
+                __Input.gp(gpIdx).stickRX = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(4), __Input.deadzone)
+                __Input.gp(gpIdx).stickRY = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(5), __Input.deadzone)
             ELSE
-                btnDown = STRIG((b - 1) * 4 + 3)
+                __Input.gp(gpIdx).stickRX = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(3), __Input.deadzone)
+                __Input.gp(gpIdx).stickRY = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(4), __Input.deadzone)
+            END IF
+            IF __Input.gp(gpIdx).lastAxisCount >= 7 THEN
+                __Input.gp(gpIdx).dpadX = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(6), __Input.deadzone)
+                __Input.gp(gpIdx).dpadY = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(7), __Input.deadzone)
+            ELSE
+                __Input.gp(gpIdx).dpadX = 0!
+                __Input.gp(gpIdx).dpadY = 0!
             END IF
 
-            __Input.gp(gpIdx).btn(b).wasPressed = (btnDown _ANDALSO NOT lastGPDown(gpIdx, b))
-            __Input.gp(gpIdx).btn(b).wasReleased = (NOT btnDown _ANDALSO lastGPDown(gpIdx, b))
-            __Input.gp(gpIdx).btn(b).isDown = btnDown
-
-            IF btnDown _ORELSE __Input.gp(gpIdx).btn(b).wasPressed _ORELSE __Input.gp(gpIdx).btn(b).wasReleased THEN
+            IF __Input.gp(gpIdx).stickLX <> 0! _ORELSE __Input.gp(gpIdx).stickLY <> 0! _ORELSE __Input.gp(gpIdx).stickRX <> 0! _ORELSE __Input.gp(gpIdx).stickRY <> 0! _ORELSE __Input.gp(gpIdx).dpadX <> 0! _ORELSE __Input.gp(gpIdx).dpadY <> 0! THEN
                 __Input.isGamepadEvent = _TRUE
             END IF
 
-            lastGPDown(gpIdx, b) = btnDown
-        NEXT b
+            DIM b AS LONG
+            FOR b = GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST
+                DIM btnDown AS _BYTE: btnDown = __Input.gp(gpIdx).rawBtn(b)
+                __Input.gp(gpIdx).btn(b).wasPressed = (btnDown _ANDALSO NOT lastGPDown(gpIdx, b))
+                __Input.gp(gpIdx).btn(b).wasReleased = (NOT btnDown _ANDALSO lastGPDown(gpIdx, b))
+                __Input.gp(gpIdx).btn(b).isDown = btnDown
+
+                IF btnDown _ORELSE __Input.gp(gpIdx).btn(b).wasPressed _ORELSE __Input.gp(gpIdx).btn(b).wasReleased THEN
+                    __Input.isGamepadEvent = _TRUE
+                END IF
+
+                lastGPDown(gpIdx, b) = btnDown
+            NEXT b
+        ELSE
+            __Input.gp(gpIdx).isConnected = _FALSE
+            __Input.gp(gpIdx).stickLX = 0!
+            __Input.gp(gpIdx).stickLY = 0!
+            __Input.gp(gpIdx).stickRX = 0!
+            __Input.gp(gpIdx).stickRY = 0!
+            __Input.gp(gpIdx).dpadX = 0!
+            __Input.gp(gpIdx).dpadY = 0!
+        END IF
     NEXT gpIdx
 
     ' 5. Poll Window Events
@@ -372,25 +439,41 @@ SUB Input_Update
         __Input.win.shouldClose = _TRUE
     END IF
 
-    ' 6. Synthesize Discrete TUI Navigation Pulses
+    ' 6. Synthesize Discrete TUI Navigation Pulses (Left Stick + D-Pad with held auto-repeat)
     DIM sLX AS SINGLE: sLX = __Input.gp(1).stickLX
     DIM sLY AS SINGLE: sLY = __Input.gp(1).stickLY
-    DIM prevLX AS SINGLE: prevLX = __Input.gp(1).lastStickLX
-    DIM prevLY AS SINGLE: prevLY = __Input.gp(1).lastStickLY
+    DIM dX AS SINGLE: dX = __Input.gp(1).dpadX
+    DIM dY AS SINGLE: dY = __Input.gp(1).dpadY
 
-    DIM gpTiltUp AS _BYTE: gpTiltUp = (sLY < -0.5!) _ANDALSO (prevLY >= -0.5!)
-    DIM gpTiltDown AS _BYTE: gpTiltDown = (sLY > 0.5!) _ANDALSO (prevLY <= 0.5!)
-    DIM gpTiltLeft AS _BYTE: gpTiltLeft = (sLX < -0.5!) _ANDALSO (prevLX >= -0.5!)
-    DIM gpTiltRight AS _BYTE: gpTiltRight = (sLX > 0.5!) _ANDALSO (prevLX <= 0.5!)
+    DIM heldUp AS _BYTE: heldUp = (sLY < -0.5! _ORELSE dY < -0.5!)
+    DIM heldDown AS _BYTE: heldDown = (sLY > 0.5! _ORELSE dY > 0.5!)
+    DIM heldLeft AS _BYTE: heldLeft = (sLX < -0.5! _ORELSE dX < -0.5!)
+    DIM heldRight AS _BYTE: heldRight = (sLX > 0.5! _ORELSE dX > 0.5!)
+    DIM nowTick AS _INTEGER64: nowTick = Time_GetTicks
 
-    __Input.navUp = (__Input.kbdKeyCode = _KEY_UP _ORELSE __Input.kbdKeyCode = 100208& _ORELSE gpTiltUp)
-    __Input.navDown = (__Input.kbdKeyCode = _KEY_DOWN _ORELSE __Input.kbdKeyCode = 100202& _ORELSE gpTiltDown)
-    __Input.navLeft = (__Input.kbdKeyCode = _KEY_LEFT _ORELSE __Input.kbdKeyCode = 100204& _ORELSE gpTiltLeft)
-    __Input.navRight = (__Input.kbdKeyCode = _KEY_RIGHT _ORELSE __Input.kbdKeyCode = 100206& _ORELSE gpTiltRight)
+    DIM gpUp AS _BYTE: gpUp = __Input_EvalNavRepeat(heldUp, __Input.gpHeldUp, __Input.gpNextTickUp, nowTick)
+    DIM gpDown AS _BYTE: gpDown = __Input_EvalNavRepeat(heldDown, __Input.gpHeldDown, __Input.gpNextTickDown, nowTick)
+    DIM gpLeft AS _BYTE: gpLeft = __Input_EvalNavRepeat(heldLeft, __Input.gpHeldLeft, __Input.gpNextTickLeft, nowTick)
+    DIM gpRight AS _BYTE: gpRight = __Input_EvalNavRepeat(heldRight, __Input.gpHeldRight, __Input.gpNextTickRight, nowTick)
+
+    __Input.gpHeldUp = heldUp
+    __Input.gpHeldDown = heldDown
+    __Input.gpHeldLeft = heldLeft
+    __Input.gpHeldRight = heldRight
+
+    DIM gpBtnNav AS _BYTE
+    gpBtnNav = (__Input.gp(1).btn(GAMEPAD_BUTTON_A).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_B).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_Y).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_LB).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_RB).wasPressed)
+    __Input.gpNavActive = (gpUp _ORELSE gpDown _ORELSE gpLeft _ORELSE gpRight _ORELSE gpBtnNav)
+
+    __Input.navUp = (__Input.kbdKeyCode = _KEY_UP _ORELSE __Input.kbdKeyCode = 100208& _ORELSE gpUp)
+    __Input.navDown = (__Input.kbdKeyCode = _KEY_DOWN _ORELSE __Input.kbdKeyCode = 100202& _ORELSE gpDown)
+    __Input.navLeft = (__Input.kbdKeyCode = _KEY_LEFT _ORELSE __Input.kbdKeyCode = 100204& _ORELSE gpLeft)
+    __Input.navRight = (__Input.kbdKeyCode = _KEY_RIGHT _ORELSE __Input.kbdKeyCode = 100206& _ORELSE gpRight)
     __Input.navConfirm = (__Input.kbdKeyCode = KEY_ENTER _ORELSE __Input.kbdKeyCode = 100271& _ORELSE __Input.kbdKeyCode = KEY_SPACE _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_A).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_START).wasPressed)
     __Input.navCancel = (__Input.kbdKeyCode = KEY_ESCAPE _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_B).wasPressed _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_BACK).wasPressed)
-    __Input.navPageUp = (__Input.kbdKeyCode = _KEY_PAGEUP _ORELSE __Input.kbdKeyCode = 100209& _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_LB).wasPressed)
-    __Input.navPageDown = (__Input.kbdKeyCode = _KEY_PAGEDOWN _ORELSE __Input.kbdKeyCode = 100203& _ORELSE __Input.gp(1).btn(GAMEPAD_BUTTON_RB).wasPressed)
+    ' LB/RB are reserved for Tab/Shift+Tab focus cycling in TUI_Begin, not page scrolling
+    __Input.navPageUp = (__Input.kbdKeyCode = _KEY_PAGEUP _ORELSE __Input.kbdKeyCode = 100209&)
+    __Input.navPageDown = (__Input.kbdKeyCode = _KEY_PAGEDOWN _ORELSE __Input.kbdKeyCode = 100203&)
 
     __Input.gp(1).lastStickLX = sLX
     __Input.gp(1).lastStickLY = sLY
@@ -431,7 +514,26 @@ SUB Input_ConsumeKeyboardKey
     __Input.navCancel = _FALSE
     __Input.navPageUp = _FALSE
     __Input.navPageDown = _FALSE
+    __Input.gpNavActive = _FALSE
 END SUB
+
+''' @brief Consumes directional navigation pulses without touching pending keyboard keys.
+SUB Input_ConsumeNav
+    SHARED __Input AS __Input
+    __Input.navUp = _FALSE
+    __Input.navDown = _FALSE
+    __Input.navLeft = _FALSE
+    __Input.navRight = _FALSE
+    __Input.navPageUp = _FALSE
+    __Input.navPageDown = _FALSE
+    __Input.gpNavActive = _FALSE
+END SUB
+
+''' @brief Returns true if gamepad navigation input fired this frame.
+FUNCTION Input_IsGamepadNavActive%%
+    SHARED __Input AS __Input
+    Input_IsGamepadNavActive = __Input.gpNavActive
+END FUNCTION
 
 ''' @brief Checks if a specific key is currently held down.
 FUNCTION Input_IsKeyDown%% (keyCode AS LONG)
