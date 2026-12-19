@@ -17,10 +17,10 @@ Supports classic module formats:
 
 ---
 
-![QB64 MOD Player Screenshot 1](screenshots/screenshot1.png)
-![QB64 MOD Player Screenshot 2](screenshots/screenshot2.png)
-![QB64 MOD Player Screenshot 2](screenshots/screenshot3.png)
-![QB64 MOD Player Screenshot 2](screenshots/screenshot4.png)
+![QB64 MOD Player Screenshot 1](screenshots/screenshot1.gif)
+![QB64 MOD Player Screenshot 2](screenshots/screenshot2.gif)
+![QB64 MOD Player Screenshot 2](screenshots/screenshot3.gif)
+![QB64 MOD Player Screenshot 2](screenshots/screenshot4.gif)
 
 ## Features
 
