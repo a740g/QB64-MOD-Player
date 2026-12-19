@@ -4561,26 +4561,35 @@ SUB Test_TUI
     _DEST sbScr
     _SOURCE sbScr
     _CONTROLCHR OFF
+    _BLINK OFF
 
     ' Vertical scrollbar at (10, 2), h=10, track rows 3..10, offset=1, page=5, total=20 -> thumb rows 3..4
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
     DIM sbvColRet AS LONG: sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
-    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Vertical scrollbar resting thumb is Bright White"
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_REST, "Vertical scrollbar resting thumb is Cyan"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 10!, 3!, __TUI.mousePos
     sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
-    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_CYAN, "Vertical scrollbar hovered thumb turns Cyan"
-    TEST_CHECK (SCREEN(4, 10, 1) AND 15) = TUI_COLOR_CYAN, "Entire vertical scrollbar thumb highlights on hover"
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_HOVER, "Vertical scrollbar hovered thumb brightens to Light Cyan"
+    TEST_CHECK (SCREEN(4, 10, 1) AND 15) = TUI_THEME_FILL_HOVER, "Entire vertical scrollbar thumb highlights on hover"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 10!, 2!, __TUI.mousePos ' Hover up arrow only
     sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
-    TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 7) = TUI_COLOR_CYAN, "Vertical scrollbar hovered arrow has Cyan background"
-    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Vertical scrollbar thumb stays Bright White when hovering arrow"
+    TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 7) = TUI_THEME_CTRL_HOVER_BG, "Vertical scrollbar hovered arrow has Cyan background"
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_REST, "Vertical scrollbar thumb stays Cyan when hovering arrow"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 10!, 2!, __TUI.mousePos ' Press up arrow
+    __TUI.mouseDownL = _TRUE
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Vertical scrollbar pressed arrow turns Yellow"
+    TEST_CHECK (SCREEN(2, 10, 1) AND 15) = TUI_THEME_ACTIVE_TEXT_FG, "Vertical scrollbar pressed arrow glyph is Black"
     TUI_End
 
     TUI_Begin
@@ -4589,28 +4598,28 @@ SUB Test_TUI
     __TUI.activeId = 1
     __TUI.activePart = 4
     sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
-    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_COLOR_YELLOW, "Vertical scrollbar dragged thumb turns Yellow"
+    TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Vertical scrollbar dragged thumb turns Yellow"
     TUI_End
 
     ' Horizontal scrollbar at (20, 15), w=12, track cols 21..30, offset=1, page=5, total=20 -> thumb cols 21..23
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
     DIM sbhColRet AS LONG: sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
-    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Horizontal scrollbar resting thumb is Bright White"
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_REST, "Horizontal scrollbar resting thumb is Cyan"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 21!, 15!, __TUI.mousePos
     sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
-    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_CYAN, "Horizontal scrollbar hovered thumb turns Cyan"
-    TEST_CHECK (SCREEN(15, 22, 1) AND 15) = TUI_COLOR_CYAN, "Entire horizontal scrollbar thumb highlights on hover"
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_HOVER, "Horizontal scrollbar hovered thumb brightens to Light Cyan"
+    TEST_CHECK (SCREEN(15, 22, 1) AND 15) = TUI_THEME_FILL_HOVER, "Entire horizontal scrollbar thumb highlights on hover"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 20!, 15!, __TUI.mousePos ' Hover left arrow only
     sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
-    TEST_CHECK ((SCREEN(15, 20, 1) \ 16) AND 7) = TUI_COLOR_CYAN, "Horizontal scrollbar hovered arrow has Cyan background"
-    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_BRIGHT_WHITE, "Horizontal scrollbar thumb stays Bright White when hovering arrow"
+    TEST_CHECK ((SCREEN(15, 20, 1) \ 16) AND 7) = TUI_THEME_CTRL_HOVER_BG, "Horizontal scrollbar hovered arrow has Cyan background"
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_REST, "Horizontal scrollbar thumb stays Cyan when hovering arrow"
     TUI_End
 
     TUI_Begin
@@ -4619,9 +4628,52 @@ SUB Test_TUI
     __TUI.activeId = 1
     __TUI.activePart = 5
     sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
-    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_COLOR_YELLOW, "Horizontal scrollbar dragged thumb turns Yellow"
+    TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Horizontal scrollbar dragged thumb turns Yellow"
     TUI_End
 
+    ' Standardized control state color checks
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.hasNavFocus = _FALSE
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
+    DIM themePb AS LONG: themePb = TUI_ProgressBar(2, 20, 20, 5!, 20!, "POS:")
+    TEST_CHECK (SCREEN(20, 8, 1) AND 15) = TUI_THEME_FILL_REST, "ProgressBar resting fill is Cyan"
+    TEST_CHECK (SCREEN(20, 24, 1) AND 15) = TUI_THEME_MUTED_ON_CHROME_FG, "ProgressBar unfilled track is legible Black on Gray"
+
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
+    DIM themeSl AS SINGLE: themeSl = TUI_Slider(2, 22, 16, 0.25!, 0!, 1!, "VOL")
+    TEST_CHECK (SCREEN(22, 8, 1) AND 15) = TUI_THEME_FILL_REST, "Slider resting fill is Cyan"
+    TEST_CHECK (SCREEN(22, 17, 1) AND 15) = TUI_THEME_MUTED_ON_CHROME_FG, "Slider unfilled track is legible Black on Gray"
+
+    DIM themeTogRet AS _BYTE
+    themeTogRet = TUI_ToggleButtonEx(40, 2, 10, "OFF", _FALSE, _FALSE)
+    TEST_CHECK (SCREEN(3, 42, 1) AND 15) = TUI_THEME_CTRL_FG, "ToggleButton OFF caption is White (not dim Gray)"
+
+    Vector2f_Set 44!, 7!, __TUI.mousePos ' Hover ON toggle button
+    themeTogRet = TUI_ToggleButtonEx(40, 6, 10, "ON", _TRUE, _FALSE)
+    TEST_CHECK ((SCREEN(7, 44, 1) \ 16) AND 15) = TUI_THEME_ON_HOVER_BG, "Hovered ON ToggleButton brightens to Light Green"
+
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    themeTogRet = TUI_ToggleButtonColorEx(40, 10, 5, "M", _TRUE, _FALSE, TUI_THEME_STATUS_MUTE_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_STATUS_ERR_FG, TUI_THEME_TEXT_BRIGHT_FG)
+    TEST_CHECK ((SCREEN(11, 42, 1) \ 16) AND 15) = TUI_THEME_STATUS_MUTE_BG, "Mute ToggleButton ON uses Red background"
+
+    themeTogRet = TUI_ToggleButtonColorEx(46, 10, 5, "S", _TRUE, _FALSE, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG)
+    TEST_CHECK ((SCREEN(11, 48, 1) \ 16) AND 15) = TUI_THEME_STATUS_WARN_FG, "Solo ToggleButton ON uses Yellow background"
+
+    __TUI.focusedId = __TUI.widgetCount + 1
+    __TUI.hasNavFocus = _FALSE
+    DIM themeBtnRet AS _BYTE: themeBtnRet = TUI_Button(55, 10, 10, "Click")
+    TEST_CHECK SCREEN(10, 55, 0) = 218, "Button does not show double-line focus border when hasNavFocus is false"
+
+    COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
+    DIM themeBadgeAct AS _BYTE
+    DIM themeBadgeRet AS _BYTE: themeBadgeRet = TUI_ChannelBadge(55, 15, 0, "01", _FALSE, _FALSE, themeBadgeAct)
+    TEST_CHECK ((SCREEN(15, 56, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ChannelBadge uses dark pill background inside Cyan header"
+    themeBadgeRet = TUI_ChannelBadge(60, 15, 1, "02", _FALSE, _TRUE, themeBadgeAct)
+    TEST_CHECK ((SCREEN(15, 61, 1) \ 16) AND 15) = TUI_THEME_STATUS_WARN_FG, "Solo ChannelBadge uses Yellow background"
+    TUI_End
+
+    _BLINK ON
     _CONTROLCHR ON
     _SOURCE sbOldSrc
     _DEST sbOldDest

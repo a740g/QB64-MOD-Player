@@ -30,6 +30,44 @@ CONST TUI_COLOR_LIGHT_MAGENTA& = 13&
 CONST TUI_COLOR_YELLOW& = 14&
 CONST TUI_COLOR_BRIGHT_WHITE& = 15&
 
+' Semantic theme palette (single source of truth for all TUI controls)
+CONST TUI_THEME_SURFACE_BG& = TUI_COLOR_BLACK          ' Main canvas / panel interior
+CONST TUI_THEME_CHROME_BG& = TUI_COLOR_GRAY            ' Header / footer status bars
+CONST TUI_THEME_TEXT_FG& = TUI_COLOR_WHITE             ' Standard body & label text
+CONST TUI_THEME_TEXT_BRIGHT_FG& = TUI_COLOR_BRIGHT_WHITE
+CONST TUI_THEME_MUTED_FG& = TUI_COLOR_GRAY             ' Disabled / secondary on BLACK
+CONST TUI_THEME_MUTED_ON_CHROME_FG& = TUI_COLOR_BLACK  ' Disabled / empty trough on GRAY
+CONST TUI_THEME_TRACK_FG& = TUI_COLOR_WHITE            ' Scrollbar tracks, resting steppers & caps
+CONST TUI_THEME_BORDER_HI& = TUI_COLOR_BRIGHT_WHITE    ' Raised 3D top/left highlight
+CONST TUI_THEME_BORDER_LO& = TUI_COLOR_GRAY            ' Raised 3D bottom/right shadow
+
+' Interactive control states
+CONST TUI_THEME_CTRL_BG& = TUI_COLOR_BLUE              ' Resting buttons / toggles / tabs
+CONST TUI_THEME_CTRL_FG& = TUI_COLOR_WHITE             ' Resting control caption
+CONST TUI_THEME_CTRL_HOVER_BG& = TUI_COLOR_CYAN        ' Hover surface (buttons, tabs, steppers, rows)
+CONST TUI_THEME_CTRL_HOVER_FG& = TUI_COLOR_BRIGHT_WHITE
+CONST TUI_THEME_FILL_REST& = TUI_COLOR_CYAN            ' Resting bar fill & scrollbar thumb
+CONST TUI_THEME_FILL_HOVER& = TUI_COLOR_LIGHT_CYAN     ' Brightened hover bar fill & thumb
+CONST TUI_THEME_ACTIVE_ACCENT& = TUI_COLOR_YELLOW      ' Active press / drag highlight
+CONST TUI_THEME_ACTIVE_TEXT_FG& = TUI_COLOR_BLACK      ' High-contrast glyph on YELLOW / LIGHT_*
+CONST TUI_THEME_FOCUS_BG& = TUI_COLOR_BLUE             ' Unified keyboard focus fill
+CONST TUI_THEME_FOCUS_FG& = TUI_COLOR_BRIGHT_WHITE
+
+' Toggle & selection semantics
+CONST TUI_THEME_ON_BG& = TUI_COLOR_GREEN               ' Active toggle (Play, Shuffle)
+CONST TUI_THEME_ON_HOVER_BG& = TUI_COLOR_LIGHT_GREEN   ' Brightened hover for active toggle
+CONST TUI_THEME_SEL_BG& = TUI_COLOR_WHITE              ' Selected list row background
+CONST TUI_THEME_SEL_FG& = TUI_COLOR_BLACK              ' Selected list row text
+CONST TUI_THEME_HEADER_BG& = TUI_COLOR_CYAN            ' Table / column header bar
+CONST TUI_THEME_HEADER_FG& = TUI_COLOR_BLACK
+
+' Shared status / domain colors across all views
+CONST TUI_THEME_STATUS_OK_FG& = TUI_COLOR_LIGHT_GREEN  ' Active sounding / Yes / low VU
+CONST TUI_THEME_STATUS_WARN_FG& = TUI_COLOR_YELLOW     ' Solo / measure / instrument # / warnings
+CONST TUI_THEME_STATUS_ERR_FG& = TUI_COLOR_LIGHT_RED   ' Mute / key-off / peak / flow FX
+CONST TUI_THEME_STATUS_MUTE_BG& = TUI_COLOR_RED        ' Active Mute toggle button surface
+CONST TUI_THEME_DATA_FG& = TUI_COLOR_LIGHT_CYAN        ' Telemetry / vol / pan / rates
+
 ' Channel interaction actions
 CONST TUI_CHANNEL_ACTION_NONE%% = 0%%
 CONST TUI_CHANNEL_ACTION_MUTE%% = 1%%
@@ -227,6 +265,17 @@ SUB TUI_ModalEnd
     __TUI.inModal = _FALSE
 END SUB
 
+''' @brief Returns a legible muted/trough foreground color for the given background surface.
+''' @param bgCol Background color index behind the glyph.
+''' @return TUI_THEME_MUTED_ON_CHROME_FG on gray status bars, TUI_THEME_MUTED_FG otherwise.
+FUNCTION __TUI_MutedFg& (bgCol AS _UNSIGNED LONG)
+    IF bgCol = TUI_THEME_CHROME_BG THEN
+        __TUI_MutedFg = TUI_THEME_MUTED_ON_CHROME_FG
+    ELSE
+        __TUI_MutedFg = TUI_THEME_MUTED_FG
+    END IF
+END FUNCTION
+
 ''' @brief Checks if mouse interaction is blocked by an active modal dialog.
 ''' @return _TRUE if mouse interaction is blocked for the current widget, _FALSE otherwise.
 FUNCTION __TUI_IsInputBlockedByModal%%
@@ -362,7 +411,7 @@ FUNCTION TUI_ButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisa
     SHARED __TUI AS __TUI_Context
 
     IF isDisabled THEN
-        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_COLOR_BLACK, TUI_COLOR_GRAY, TUI_COLOR_GRAY, TUI_COLOR_GRAY
+        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_THEME_SURFACE_BG, TUI_THEME_MUTED_FG, TUI_THEME_MUTED_FG, TUI_THEME_MUTED_FG
         EXIT FUNCTION
     END IF
 
@@ -394,25 +443,26 @@ FUNCTION TUI_ButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisa
         TUI_ConsumeClick
     END IF
 
-    ' Keyboard / Controller focus confirmation
+    ' Keyboard / Controller focus confirmation (visual focus ring gated on hasNavFocus)
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
     IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
         isClicked = _TRUE
         Input_ConsumeKeyboardKey
     END IF
+    DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
 
     ' Button is pressed (sunken) when held down by mouse while hovering, or during keyboard confirmation
     DIM isPressed AS _BYTE
     isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE (isFocused _ANDALSO __TUI.navConfirm))
 
     IF isPressed THEN
-        __TUI_DrawButton x, y, w, text, _TRUE, isFocused, TUI_COLOR_BLUE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        __TUI_DrawButton x, y, w, text, _TRUE, hasFocusRing, TUI_THEME_CTRL_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
     ELSEIF isHovered THEN
-        __TUI_DrawButton x, y, w, text, _FALSE, isFocused, TUI_COLOR_CYAN, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
-    ELSEIF isFocused THEN
-        __TUI_DrawButton x, y, w, text, _FALSE, _TRUE, TUI_COLOR_BLUE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        __TUI_DrawButton x, y, w, text, _FALSE, hasFocusRing, TUI_THEME_CTRL_HOVER_BG, TUI_THEME_CTRL_HOVER_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+    ELSEIF hasFocusRing THEN
+        __TUI_DrawButton x, y, w, text, _FALSE, _TRUE, TUI_THEME_FOCUS_BG, TUI_THEME_FOCUS_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
     ELSE
-        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_COLOR_BLUE, TUI_COLOR_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_THEME_CTRL_BG, TUI_THEME_CTRL_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
     END IF
 
     TUI_ButtonEx = isClicked
@@ -428,19 +478,23 @@ FUNCTION TUI_Button%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING)
     TUI_Button = TUI_ButtonEx(x, y, w, text, _FALSE)
 END FUNCTION
 
-''' @brief Renders an interactive 3-line tall VB-DOS style toggle button with optional disabled state.
+''' @brief Renders an interactive 3-line tall VB-DOS style toggle button with custom active (ON) colors.
 ''' @param x Character column of top-left corner.
 ''' @param y Character row of top-left corner.
 ''' @param w Total button width in characters (including borders).
 ''' @param text The button caption text.
 ''' @param isToggled Current toggle state (_TRUE = active/sunken).
 ''' @param isDisabled _TRUE to render grayed out and disable interaction.
+''' @param onBg Background color while toggled ON.
+''' @param onFg Caption text color while toggled ON.
+''' @param onHoverBg Background color while toggled ON and hovered/pressed.
+''' @param onHoverFg Caption text color while toggled ON and hovered/pressed.
 ''' @return _TRUE if clicked/confirmed to toggle state.
-FUNCTION TUI_ToggleButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE)
+FUNCTION TUI_ToggleButtonColorEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE, onBg AS LONG, onFg AS LONG, onHoverBg AS LONG, onHoverFg AS LONG)
     SHARED __TUI AS __TUI_Context
 
     IF isDisabled THEN
-        __TUI_DrawButton x, y, w, text, isToggled, _FALSE, TUI_COLOR_BLACK, TUI_COLOR_GRAY, TUI_COLOR_GRAY, TUI_COLOR_GRAY
+        __TUI_DrawButton x, y, w, text, isToggled, _FALSE, TUI_THEME_SURFACE_BG, TUI_THEME_MUTED_FG, TUI_THEME_MUTED_FG, TUI_THEME_MUTED_FG
         EXIT FUNCTION
     END IF
 
@@ -474,24 +528,45 @@ FUNCTION TUI_ToggleButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, 
         isClicked = _TRUE
         Input_ConsumeKeyboardKey
     END IF
+    DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
 
     DIM isPressed AS _BYTE
     isPressed = ((__TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO isHovered) _ORELSE (isFocused _ANDALSO __TUI.navConfirm))
     DIM showSunken AS _BYTE: showSunken = isPressed _ORELSE isToggled
 
     IF isPressed THEN
-        __TUI_DrawButton x, y, w, text, _TRUE, isFocused, TUI_COLOR_CYAN, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        IF isToggled THEN
+            __TUI_DrawButton x, y, w, text, _TRUE, hasFocusRing, onHoverBg, onHoverFg, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+        ELSE
+            __TUI_DrawButton x, y, w, text, _TRUE, hasFocusRing, TUI_THEME_CTRL_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+        END IF
     ELSEIF isHovered THEN
-        __TUI_DrawButton x, y, w, text, showSunken, isFocused, TUI_COLOR_CYAN, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        IF isToggled THEN
+            __TUI_DrawButton x, y, w, text, showSunken, hasFocusRing, onHoverBg, onHoverFg, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+        ELSE
+            __TUI_DrawButton x, y, w, text, showSunken, hasFocusRing, TUI_THEME_CTRL_HOVER_BG, TUI_THEME_CTRL_HOVER_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+        END IF
     ELSEIF isToggled THEN
-        __TUI_DrawButton x, y, w, text, _TRUE, isFocused, TUI_COLOR_GREEN, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
-    ELSEIF isFocused THEN
-        __TUI_DrawButton x, y, w, text, _FALSE, _TRUE, TUI_COLOR_BLUE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        __TUI_DrawButton x, y, w, text, _TRUE, hasFocusRing, onBg, onFg, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
+    ELSEIF hasFocusRing THEN
+        __TUI_DrawButton x, y, w, text, _FALSE, _TRUE, TUI_THEME_FOCUS_BG, TUI_THEME_FOCUS_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
     ELSE
-        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_COLOR_BLUE, TUI_COLOR_GRAY, TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        __TUI_DrawButton x, y, w, text, _FALSE, _FALSE, TUI_THEME_CTRL_BG, TUI_THEME_CTRL_FG, TUI_THEME_BORDER_HI, TUI_THEME_ACTIVE_TEXT_FG
     END IF
 
-    TUI_ToggleButtonEx = isClicked
+    TUI_ToggleButtonColorEx = isClicked
+END FUNCTION
+
+''' @brief Renders an interactive 3-line tall VB-DOS style toggle button with optional disabled state.
+''' @param x Character column of top-left corner.
+''' @param y Character row of top-left corner.
+''' @param w Total button width in characters (including borders).
+''' @param text The button caption text.
+''' @param isToggled Current toggle state (_TRUE = active/sunken).
+''' @param isDisabled _TRUE to render grayed out and disable interaction.
+''' @return _TRUE if clicked/confirmed to toggle state.
+FUNCTION TUI_ToggleButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE)
+    TUI_ToggleButtonEx = TUI_ToggleButtonColorEx(x, y, w, text, isToggled, isDisabled, TUI_THEME_ON_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_ON_HOVER_BG, TUI_THEME_ACTIVE_TEXT_FG)
 END FUNCTION
 
 ''' @brief Renders an interactive 3-line tall VB-DOS style toggle button with raised/sunken state.
@@ -576,25 +651,25 @@ FUNCTION TUI_ChannelBadge%% (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRI
         IF LEN(dispText) < 4 THEN dispText = dispText + SPACE$(4 - LEN(dispText))
     END IF
 
-    ' Visual colors
+    ' Visual colors (dark pill surface ensures crisp contrast even inside cyan header rows)
     IF isSoloed THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_LIGHT_MAGENTA
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_STATUS_WARN_FG
     ELSEIF isMuted THEN
-        COLOR TUI_COLOR_LIGHT_RED, origBg
+        COLOR TUI_THEME_STATUS_ERR_FG, TUI_THEME_SURFACE_BG
     ELSEIF isHovered THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSEIF isFocused _ANDALSO __TUI.hasNavFocus THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+        COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
     ELSE
         SELECT CASE RTRIM$(LTRIM$(badgeText))
             CASE "AM"
-                COLOR TUI_COLOR_YELLOW, origBg
+                COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
             CASE "FMm"
-                COLOR TUI_COLOR_LIGHT_MAGENTA, origBg
+                COLOR TUI_COLOR_LIGHT_MAGENTA, TUI_THEME_SURFACE_BG
             CASE "FMd"
-                COLOR TUI_COLOR_LIGHT_RED, origBg
+                COLOR TUI_THEME_STATUS_ERR_FG, TUI_THEME_SURFACE_BG
             CASE ELSE
-                COLOR TUI_COLOR_LIGHT_CYAN, origBg
+                COLOR TUI_THEME_DATA_FG, TUI_THEME_SURFACE_BG
         END SELECT
     END IF
 
@@ -703,11 +778,13 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
     END IF
 
     ' 1. Label text (drawn non-destructively on caller's background)
+    DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
+    DIM mutedFg AS LONG: mutedFg = __TUI_MutedFg(origBg)
     IF labelLen > 0 THEN
-        IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+        IF hasFocusRing THEN
+            COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         ELSEIF isHovered THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+            COLOR TUI_THEME_TEXT_BRIGHT_FG, origBg
         ELSE
             COLOR origFg, origBg
         END IF
@@ -717,23 +794,23 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
     END IF
 
     ' 2. Left vertical edge cap (sunken trough shadow)
-    IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+    IF hasFocusRing THEN
+        COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         _PRINTSTRING (barStart, y), __TUI_GLYPH_DOUBLE_VLINE
     ELSEIF isHovered _ORELSE __TUI.activeId = thisId THEN
-        COLOR TUI_COLOR_CYAN, origBg
+        COLOR TUI_THEME_FILL_HOVER, origBg
         _PRINTSTRING (barStart, y), __TUI_GLYPH_VLINE
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
         _PRINTSTRING (barStart, y), __TUI_GLYPH_VLINE
     END IF
 
     ' 3. Filled track portion (columns 0 to thumbIdx - 1)
     IF thumbIdx > 0 THEN
         IF isHovered _ORELSE __TUI.activeId = thisId THEN
-            COLOR TUI_COLOR_CYAN, origBg
+            COLOR TUI_THEME_FILL_HOVER, origBg
         ELSE
-            COLOR TUI_COLOR_LIGHT_CYAN, origBg
+            COLOR TUI_THEME_FILL_REST, origBg
         END IF
         _PRINTSTRING (barStart + 1, y), STRING$(thumbIdx, __TUI_GLYPH_SOLID)
     END IF
@@ -741,34 +818,34 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
     ' 4. Playhead thumb (at thumbIdx)
     IF maxVal > 0! THEN
         IF __TUI.activeId = thisId THEN
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_YELLOW
+            COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
         ELSEIF isHovered THEN
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+            COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_FILL_HOVER
         ELSE
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_LIGHT_CYAN
+            COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_FILL_REST
         END IF
         _PRINTSTRING (barStart + 1 + thumbIdx, y), __TUI_GLYPH_STOP
     ELSE
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFg, origBg
         _PRINTSTRING (barStart + 1 + thumbIdx, y), __TUI_GLYPH_LIGHT_SHADE
     END IF
 
     ' 5. Unfilled track portion (columns thumbIdx + 1 to innerW - 1)
     DIM remChars AS LONG: remChars = (innerW - 1) - thumbIdx
     IF remChars > 0 THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFg, origBg
         _PRINTSTRING (barStart + 1 + thumbIdx + 1, y), STRING$(remChars, __TUI_GLYPH_LIGHT_SHADE)
     END IF
 
     ' 6. Right vertical edge cap (sunken trough highlight)
-    IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+    IF hasFocusRing THEN
+        COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         _PRINTSTRING (barStart + w - 1, y), __TUI_GLYPH_DOUBLE_VLINE
     ELSEIF isHovered _ORELSE __TUI.activeId = thisId THEN
-        COLOR TUI_COLOR_CYAN, origBg
+        COLOR TUI_THEME_FILL_HOVER, origBg
         _PRINTSTRING (barStart + w - 1, y), __TUI_GLYPH_VLINE
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
         _PRINTSTRING (barStart + w - 1, y), __TUI_GLYPH_VLINE
     END IF
 
@@ -780,13 +857,13 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
         DIM pctVal AS LONG: pctVal = _CLAMP(CLNG(normVal * 100!), 0, 100)
         pctStr = RIGHT$("  " + _TOSTR$(pctVal), 3) + "%"
         IF isHovered THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+            COLOR TUI_THEME_TEXT_BRIGHT_FG, origBg
         ELSE
             COLOR origFg, origBg
         END IF
     ELSE
         pctStr = " ---%"
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFg, origBg
     END IF
     _PRINTSTRING (barStart + w + 1, y), pctStr
 
@@ -916,11 +993,13 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
     thumbIdx = _CLAMP(CLNG(normVal * (innerW - 1)), 0, innerW - 1)
 
     ' 1. Label text (drawn non-destructively on caller's background)
+    DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
+    DIM mutedFg AS LONG: mutedFg = __TUI_MutedFg(origBg)
     IF labelLen > 0 THEN
-        IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+        IF hasFocusRing THEN
+            COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         ELSEIF isHovered THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+            COLOR TUI_THEME_TEXT_BRIGHT_FG, origBg
         ELSE
             COLOR origFg, origBg
         END IF
@@ -933,62 +1012,62 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
     DIM isStepLHover AS _BYTE
     isStepLHover = isHovered _ANDALSO (INT(__TUI.mousePos.x) = xStepL) _ANDALSO (INT(__TUI.mousePos.y) = y)
     IF isStepLHover _ANDALSO (__TUI.mouseDownL _ORELSE (__TUI.activeId = thisId _ANDALSO __TUI.activePart = 1)) THEN
-        COLOR TUI_COLOR_YELLOW, origBg
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
     ELSEIF isStepLHover THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSE
-        COLOR origFg, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (xStepL, y), __TUI_GLYPH_LEFT_ARROW
 
     ' 3. Left Cap (__TUI_GLYPH_VLINE / __TUI_GLYPH_DOUBLE_VLINE) directly adjacent to left stepper
-    IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+    IF hasFocusRing THEN
+        COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         _PRINTSTRING (xStepL + 1, y), __TUI_GLYPH_DOUBLE_VLINE
     ELSEIF isHovered _ORELSE (__TUI.activeId = thisId _ANDALSO (__TUI.activePart = 3 _ORELSE __TUI.activePart = 0)) THEN
-        COLOR TUI_COLOR_CYAN, origBg
+        COLOR TUI_THEME_FILL_HOVER, origBg
         _PRINTSTRING (xStepL + 1, y), __TUI_GLYPH_VLINE
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
         _PRINTSTRING (xStepL + 1, y), __TUI_GLYPH_VLINE
     END IF
 
     ' 4. Filled track portion (columns 0 to thumbIdx - 1)
     IF thumbIdx > 0 THEN
         IF isHovered _ORELSE (__TUI.activeId = thisId _ANDALSO (__TUI.activePart = 3 _ORELSE __TUI.activePart = 0)) THEN
-            COLOR TUI_COLOR_CYAN, origBg
+            COLOR TUI_THEME_FILL_HOVER, origBg
         ELSE
-            COLOR TUI_COLOR_LIGHT_CYAN, origBg
+            COLOR TUI_THEME_FILL_REST, origBg
         END IF
         _PRINTSTRING (xTrack, y), STRING$(thumbIdx, __TUI_GLYPH_SOLID)
     END IF
 
     ' 5. Thumb using __TUI_GLYPH_LEFTRIGHT_ARROW with inverted color of solid progress character
     IF __TUI.activeId = thisId _ANDALSO __TUI.mouseDownL _ANDALSO (__TUI.activePart = 3 _ORELSE __TUI.activePart = 0) THEN
-        COLOR TUI_COLOR_BLACK, TUI_COLOR_YELLOW
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
     ELSEIF isHovered THEN
-        COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_FILL_HOVER
     ELSE
-        COLOR TUI_COLOR_BLACK, TUI_COLOR_LIGHT_CYAN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_FILL_REST
     END IF
     _PRINTSTRING (xTrack + thumbIdx, y), __TUI_GLYPH_LEFTRIGHT_ARROW
 
     ' 6. Unfilled track portion (columns thumbIdx + 1 to innerW - 1)
     DIM remChars AS LONG: remChars = (innerW - 1) - thumbIdx
     IF remChars > 0 THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFg, origBg
         _PRINTSTRING (xTrack + thumbIdx + 1, y), STRING$(remChars, __TUI_GLYPH_LIGHT_SHADE)
     END IF
 
     ' 7. Right Cap (__TUI_GLYPH_VLINE / __TUI_GLYPH_DOUBLE_VLINE) directly adjacent to right stepper
-    IF isFocused _ANDALSO __TUI.hasNavFocus THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_MAGENTA
+    IF hasFocusRing THEN
+        COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
         _PRINTSTRING (xStepR - 1, y), __TUI_GLYPH_DOUBLE_VLINE
     ELSEIF isHovered _ORELSE (__TUI.activeId = thisId _ANDALSO (__TUI.activePart = 3 _ORELSE __TUI.activePart = 0)) THEN
-        COLOR TUI_COLOR_CYAN, origBg
+        COLOR TUI_THEME_FILL_HOVER, origBg
         _PRINTSTRING (xStepR - 1, y), __TUI_GLYPH_VLINE
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
         _PRINTSTRING (xStepR - 1, y), __TUI_GLYPH_VLINE
     END IF
 
@@ -996,11 +1075,11 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
     DIM isStepRHover AS _BYTE
     isStepRHover = isHovered _ANDALSO (INT(__TUI.mousePos.x) = xStepR) _ANDALSO (INT(__TUI.mousePos.y) = y)
     IF isStepRHover _ANDALSO (__TUI.mouseDownL _ORELSE (__TUI.activeId = thisId _ANDALSO __TUI.activePart = 2)) THEN
-        COLOR TUI_COLOR_YELLOW, origBg
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
     ELSEIF isStepRHover THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSE
-        COLOR origFg, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (xStepR, y), __TUI_GLYPH_RIGHT_ARROW
 
@@ -1010,7 +1089,7 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
     DIM pctVal AS LONG: pctVal = CLNG(normVal * 100!)
     DIM pctStr AS STRING: pctStr = RIGHT$("  " + _TOSTR$(pctVal), 3) + "%"
     IF isHovered THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+        COLOR TUI_THEME_TEXT_BRIGHT_FG, origBg
     ELSE
         COLOR origFg, origBg
     END IF
@@ -1042,7 +1121,7 @@ SUB TUI_PanelEx (x AS LONG, y AS LONG, w AS LONG, h AS LONG, title AS STRING, is
 
     DIM panelBg AS LONG
     IF isOpaque THEN
-        panelBg = TUI_COLOR_BLACK
+        panelBg = TUI_THEME_SURFACE_BG
     ELSE
         panelBg = origBg
     END IF
@@ -1069,29 +1148,29 @@ SUB TUI_PanelEx (x AS LONG, y AS LONG, w AS LONG, h AS LONG, title AS STRING, is
     IF isOpaque THEN fillStr = SPACE$(innerW)
 
     ' Top border
-    COLOR TUI_COLOR_BRIGHT_WHITE, panelBg
+    COLOR TUI_THEME_BORDER_HI, panelBg
     _PRINTSTRING (x, y), CHR$(chTL) + topBar
-    COLOR TUI_COLOR_GRAY, panelBg
+    COLOR TUI_THEME_BORDER_LO, panelBg
     _PRINTSTRING (x + w - 1, y), CHR$(chTR)
 
     ' Side borders and interior
     DIM row AS LONG
     FOR row = 1 TO innerH
         IF isOpaque THEN
-            COLOR TUI_COLOR_BRIGHT_WHITE, panelBg
+            COLOR TUI_THEME_BORDER_HI, panelBg
             _PRINTSTRING (x, y + row), vChar + fillStr
         ELSE
-            COLOR TUI_COLOR_BRIGHT_WHITE, panelBg
+            COLOR TUI_THEME_BORDER_HI, panelBg
             _PRINTSTRING (x, y + row), vChar
         END IF
-        COLOR TUI_COLOR_GRAY, panelBg
+        COLOR TUI_THEME_BORDER_LO, panelBg
         _PRINTSTRING (x + w - 1, y + row), vChar
     NEXT row
 
     ' Bottom border
-    COLOR TUI_COLOR_BRIGHT_WHITE, panelBg
+    COLOR TUI_THEME_BORDER_HI, panelBg
     _PRINTSTRING (x, y + h - 1), CHR$(chBL)
-    COLOR TUI_COLOR_GRAY, panelBg
+    COLOR TUI_THEME_BORDER_LO, panelBg
     _PRINTSTRING (x + 1, y + h - 1), botBar + CHR$(chBR)
 
     COLOR origFg, origBg
@@ -1147,9 +1226,9 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
         END IF
 
         IF isTabDisabled THEN
-            ' Render disabled tab (flat single-line border in dark gray, gray text on black, matching disabled buttons)
+            ' Render disabled tab (flat single-line border in muted gray on surface background)
             DIM hLineDis AS STRING: hLineDis = STRING$(innerW, __TUI_GLYPH_HLINE)
-            COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+            COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
             _PRINTSTRING (curX, y), __TUI_GLYPH_CORNER_TL + hLineDis + __TUI_GLYPH_CORNER_TR
             _PRINTSTRING (curX, y + 1), __TUI_GLYPH_VLINE + " " + tabText + " " + __TUI_GLYPH_VLINE
         ELSE
@@ -1189,25 +1268,27 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
                 Input_ConsumeKeyboardKey
             END IF
 
+            DIM hasFocusRing AS _BYTE: hasFocusRing = (isFocused _ANDALSO __TUI.hasNavFocus)
+
             ' Tab color scheme:
-            ' Inactive: Blue background, White text, Bright White border
-            ' Selected/Focused: Blue background, Bright White text, Bright White double-line border
-            ' Hovered: Cyan background, Bright White text, Bright White border
+            ' Inactive: Blue background, White text, single-line border
+            ' Selected / Focused (nav focus): Blue background, Bright White text, double-line border
+            ' Hovered: Cyan background, Bright White text
             DIM bgCol AS LONG, fgCol AS LONG
             IF isHovered THEN
-                bgCol = TUI_COLOR_CYAN
-                fgCol = TUI_COLOR_BRIGHT_WHITE
-            ELSEIF isSelected _ORELSE isFocused THEN
-                bgCol = TUI_COLOR_BLUE
-                fgCol = TUI_COLOR_BRIGHT_WHITE
+                bgCol = TUI_THEME_CTRL_HOVER_BG
+                fgCol = TUI_THEME_CTRL_HOVER_FG
+            ELSEIF isSelected _ORELSE hasFocusRing THEN
+                bgCol = TUI_THEME_CTRL_BG
+                fgCol = TUI_THEME_TEXT_BRIGHT_FG
             ELSE
-                bgCol = TUI_COLOR_BLUE
-                fgCol = TUI_COLOR_WHITE
+                bgCol = TUI_THEME_CTRL_BG
+                fgCol = TUI_THEME_CTRL_FG
             END IF
 
-            ' Line characters: selected tab uses double lines, unselected uses single lines
+            ' Line characters: selected or keyboard-focused tab uses double lines, others use single lines
             DIM chTL AS STRING, chTR AS STRING, chH AS STRING, chV AS STRING
-            IF isSelected THEN
+            IF isSelected _ORELSE hasFocusRing THEN
                 chTL = __TUI_GLYPH_CORNER_DBL_TL
                 chTR = __TUI_GLYPH_CORNER_DBL_TR
                 chH = __TUI_GLYPH_HLINE_DBL
@@ -1221,12 +1302,12 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
 
             DIM hLine AS STRING: hLine = STRING$(innerW, chH)
 
-            ' Row y: Top border (Bright White border on tab background)
-            COLOR TUI_COLOR_BRIGHT_WHITE, bgCol
+            ' Row y: Top border
+            COLOR TUI_THEME_BORDER_HI, bgCol
             _PRINTSTRING (curX, y), chTL + hLine + chTR
 
-            ' Row y + 1: Body (Bright White side borders, text in fgCol on tab background)
-            COLOR TUI_COLOR_BRIGHT_WHITE, bgCol
+            ' Row y + 1: Body
+            COLOR TUI_THEME_BORDER_HI, bgCol
             _PRINTSTRING (curX, y + 1), chV
             _PRINTSTRING (curX + tabW - 1, y + 1), chV
             COLOR fgCol, bgCol
@@ -1282,13 +1363,13 @@ FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, box
 
         DIM boxFgCol AS LONG
         IF allTabsDisabled THEN
-            boxFgCol = TUI_COLOR_GRAY
+            boxFgCol = TUI_THEME_MUTED_FG
         ELSE
-            boxFgCol = TUI_COLOR_BRIGHT_WHITE
+            boxFgCol = TUI_THEME_BORDER_HI
         END IF
 
-        ' 1. Top border in boxFgCol on Black
-        COLOR boxFgCol, TUI_COLOR_BLACK
+        ' 1. Top border in boxFgCol on surface background
+        COLOR boxFgCol, TUI_THEME_SURFACE_BG
         _PRINTSTRING (boxX1, boxY1), topRowStr
 
         ' 2. Vertical side borders (Rows boxY1 + 1 to boxY2 - 1) in boxFgCol on Black
@@ -1380,23 +1461,23 @@ SUB TUI_VUMeter (x AS LONG, y AS LONG, h AS LONG, level AS SINGLE, peak AS SINGL
         ' Color graduation: lower 60% green, middle 25% yellow, top 15% red
         DIM fgCol AS LONG
         IF isMuted THEN
-            fgCol = TUI_COLOR_GRAY
+            fgCol = TUI_THEME_MUTED_FG
         ELSEIF r < CLNG(h * 0.15!) THEN
-            fgCol = TUI_COLOR_LIGHT_RED
+            fgCol = TUI_THEME_STATUS_ERR_FG
         ELSEIF r < CLNG(h * 0.40!) THEN
-            fgCol = TUI_COLOR_YELLOW
+            fgCol = TUI_THEME_STATUS_WARN_FG
         ELSE
-            fgCol = TUI_COLOR_LIGHT_GREEN
+            fgCol = TUI_THEME_STATUS_OK_FG
         END IF
 
-        COLOR fgCol, TUI_COLOR_BLACK
+        COLOR fgCol, TUI_THEME_SURFACE_BG
 
         IF rowFromBot < filledRows THEN
             _PRINTSTRING (x, drawY), __TUI_GLYPH_SOLID ' solid block
         ELSEIF rowFromBot = peakRow _ANDALSO nPeak > 0.05! THEN
             _PRINTSTRING (x, drawY), __TUI_GLYPH_PEAK_DOT ' top half block peak dot
         ELSE
-            COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+            COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
             _PRINTSTRING (x, drawY), __TUI_GLYPH_INACTIVE_DOT ' inactive dot
         END IF
     NEXT r
@@ -1790,13 +1871,22 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
     END IF
 
     ' Rendering
+    DIM mutedFgV AS LONG: mutedFgV = __TUI_MutedFg(origBg)
+    DIM isBarFocusedV AS _BYTE: isBarFocusedV = (__TUI.focusedId = thisId _ANDALSO __TUI.hasNavFocus)
+    DIM isUpHover AS _BYTE: isUpHover = (NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.y) = y)
+    DIM isDownHover AS _BYTE: isDownHover = (NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.y) = y + h - 1)
+
     ' Up Arrow
-    IF NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.y) = y THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+    IF isUpHover _ANDALSO __TUI.mouseDownL THEN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
+    ELSEIF isUpHover THEN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSEIF isDisabled THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFgV, origBg
+    ELSEIF isBarFocusedV THEN
+        COLOR TUI_THEME_FILL_HOVER, origBg
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (x, y), __TUI_GLYPH_UP_ARROW
 
@@ -1812,30 +1902,34 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
         DIM drawY AS LONG: drawY = y + 1 + t
         IF NOT isDisabled _ANDALSO t >= thumbStart _ANDALSO t < thumbStart + thumbLen THEN
             IF __TUI.activeId = thisId _ANDALSO __TUI.activePart = 4 _ANDALSO __TUI.mouseDownL THEN
-                COLOR TUI_COLOR_YELLOW, origBg
+                COLOR TUI_THEME_ACTIVE_ACCENT, origBg
             ELSEIF isThumbHovered THEN
-                COLOR TUI_COLOR_CYAN, origBg
+                COLOR TUI_THEME_FILL_HOVER, origBg
             ELSE
-                COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+                COLOR TUI_THEME_FILL_REST, origBg
             END IF
             _PRINTSTRING (x, drawY), __TUI_GLYPH_SOLID
         ELSE
             IF isDisabled THEN
-                COLOR TUI_COLOR_GRAY, origBg
+                COLOR mutedFgV, origBg
             ELSE
-                COLOR TUI_COLOR_WHITE, origBg
+                COLOR TUI_THEME_TRACK_FG, origBg
             END IF
             _PRINTSTRING (x, drawY), __TUI_GLYPH_VLINE
         END IF
     NEXT t
 
     ' Down Arrow
-    IF NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.y) = y + h - 1 THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+    IF isDownHover _ANDALSO __TUI.mouseDownL THEN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
+    ELSEIF isDownHover THEN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSEIF isDisabled THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFgV, origBg
+    ELSEIF isBarFocusedV THEN
+        COLOR TUI_THEME_FILL_HOVER, origBg
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (x, y + h - 1), __TUI_GLYPH_DOWN_ARROW
 
@@ -1986,13 +2080,22 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
     END IF
 
     ' Rendering
+    DIM mutedFgH AS LONG: mutedFgH = __TUI_MutedFg(origBg)
+    DIM isBarFocusedH AS _BYTE: isBarFocusedH = (__TUI.focusedId = thisId _ANDALSO __TUI.hasNavFocus)
+    DIM isLeftHover AS _BYTE: isLeftHover = (NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.x) = x)
+    DIM isRightHover AS _BYTE: isRightHover = (NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.x) = x + w - 1)
+
     ' Left Arrow
-    IF NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.x) = x THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+    IF isLeftHover _ANDALSO __TUI.mouseDownL THEN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
+    ELSEIF isLeftHover THEN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSEIF isDisabled THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFgH, origBg
+    ELSEIF isBarFocusedH THEN
+        COLOR TUI_THEME_FILL_HOVER, origBg
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (x, y), __TUI_GLYPH_LEFT_ARROW
 
@@ -2008,30 +2111,34 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
         DIM drawX AS LONG: drawX = x + 1 + t
         IF NOT isDisabled _ANDALSO t >= thumbStart _ANDALSO t < thumbStart + thumbLen THEN
             IF __TUI.activeId = thisId _ANDALSO __TUI.activePart = 5 _ANDALSO __TUI.mouseDownL THEN
-                COLOR TUI_COLOR_YELLOW, origBg
+                COLOR TUI_THEME_ACTIVE_ACCENT, origBg
             ELSEIF isThumbHovered THEN
-                COLOR TUI_COLOR_CYAN, origBg
+                COLOR TUI_THEME_FILL_HOVER, origBg
             ELSE
-                COLOR TUI_COLOR_BRIGHT_WHITE, origBg
+                COLOR TUI_THEME_FILL_REST, origBg
             END IF
             _PRINTSTRING (drawX, y), __TUI_GLYPH_SOLID
         ELSE
             IF isDisabled THEN
-                COLOR TUI_COLOR_GRAY, origBg
+                COLOR mutedFgH, origBg
             ELSE
-                COLOR TUI_COLOR_WHITE, origBg
+                COLOR TUI_THEME_TRACK_FG, origBg
             END IF
             _PRINTSTRING (drawX, y), __TUI_GLYPH_HLINE
         END IF
     NEXT t
 
     ' Right Arrow
-    IF NOT isDisabled _ANDALSO isBarHovered _ANDALSO INT(__TUI.mousePos.x) = x + w - 1 THEN
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+    IF isRightHover _ANDALSO __TUI.mouseDownL THEN
+        COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ACTIVE_ACCENT
+    ELSEIF isRightHover THEN
+        COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
     ELSEIF isDisabled THEN
-        COLOR TUI_COLOR_GRAY, origBg
+        COLOR mutedFgH, origBg
+    ELSEIF isBarFocusedH THEN
+        COLOR TUI_THEME_FILL_HOVER, origBg
     ELSE
-        COLOR TUI_COLOR_WHITE, origBg
+        COLOR TUI_THEME_TRACK_FG, origBg
     END IF
     _PRINTSTRING (x + w - 1, y), __TUI_GLYPH_RIGHT_ARROW
 
@@ -2187,17 +2294,17 @@ FUNCTION TUI_ScrollListEx& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() 
                 TUI_ConsumeClick
             END IF
 
-            IF isSelected THEN
-                COLOR TUI_COLOR_BLACK, TUI_COLOR_WHITE
-            ELSEIF isRowHovered THEN
-                COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+            IF isRowHovered THEN
+                COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
+            ELSEIF isSelected THEN
+                COLOR TUI_THEME_SEL_FG, TUI_THEME_SEL_BG
             ELSE
-                COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+                COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
             END IF
 
             _PRINTSTRING (x, drawY), itemStr
         ELSE
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_BLACK
+            COLOR TUI_THEME_SURFACE_BG, TUI_THEME_SURFACE_BG
             _PRINTSTRING (x, drawY), SPACE$(textW)
         END IF
     NEXT r

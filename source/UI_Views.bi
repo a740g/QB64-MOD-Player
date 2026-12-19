@@ -141,7 +141,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     DIM action AS _BYTE
 
     ' Row 1: Full-width Dark Gray Top Bar (Subtype, Song Title, and Telemetry)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (1, 1), SPACE$(UI_SCREEN_WIDTH)
 
     ' 4-character module subtype badge (columns 2 to 7)
@@ -153,7 +153,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     ELSE
         subTypeStr = "----"
     END IF
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLUE
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CTRL_BG
     _PRINTSTRING (2, 1), " " + subTypeStr + " "
 
     ' Song title (columns 9 to 98, max 90 chars)
@@ -161,16 +161,16 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     IF player.song.isPlaying THEN
         titleStr = player.song.caption
         IF LEN(titleStr) = 0 THEN titleStr = "[Untitled Module]"
-        COLOR TUI_COLOR_YELLOW, TUI_COLOR_GRAY
+        COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_CHROME_BG
     ELSE
         titleStr = "No module loaded. Drag and drop a module file or click File/Folder..."
-        COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+        COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     END IF
     IF LEN(titleStr) > 90 THEN titleStr = LEFT$(titleStr, 90)
     _PRINTSTRING (9, 1), titleStr
 
     ' Divider space (cols 99..100)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (99, 1), "  "
 
     ' Telemetry: BPM, SPD, VOC, BUF (columns 101 to 143)
@@ -191,31 +191,31 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
         bufValStr = "---ms"
     END IF
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (101, 1), "BPM:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (105, 1), " " + bpmValStr
     _PRINTSTRING (109, 1), "  "
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (111, 1), "SPD:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (115, 1), " " + spdValStr
     _PRINTSTRING (118, 1), "  "
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (120, 1), "VOC:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (124, 1), " " + vocValStr
     _PRINTSTRING (132, 1), "  "
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (134, 1), "BUF:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (138, 1), " " + bufValStr
 
     ' Row 2: Full-width Dark Gray Top Bar (Scrubber, Order/Pattern/Row Counters, and Volume)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (1, 2), SPACE$(UI_SCREEN_WIDTH)
 
     DIM curOrd AS LONG: curOrd = _IIF(player.song.isPlaying, player.song.orderPosition, 0)
@@ -232,7 +232,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
         smoothOrd = 0!
     END IF
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     DIM scrubResult AS LONG
     scrubResult = TUI_ProgressBar(2, 2, 63, smoothOrd, CSNG(maxOrd), "POS:")
     IF scrubResult >= 0 _ANDALSO player.song.isPlaying THEN
@@ -241,7 +241,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     END IF
 
     ' Divider space (cols 75..76)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (75, 2), "  "
 
     ' Position Counters: ORD: xxx/yyy, PAT: xxx/yyy, ROW: xxx/yyy (columns 77 to 116)
@@ -266,29 +266,29 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
         maxRowVal = -1
     END IF
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (77, 2), "ORD:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (81, 2), " " + __UI_Format3(ordVal) + "/" + __UI_Format3(maxOrdVal)
     _PRINTSTRING (89, 2), "  "
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (91, 2), "PAT:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (95, 2), " " + __UI_Format3(patVal) + "/" + __UI_Format3(maxPatVal)
     _PRINTSTRING (103, 2), "  "
 
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (105, 2), "ROW:"
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (109, 2), " " + __UI_Format3(rowVal) + "/" + __UI_Format3(maxRowVal)
 
     ' Divider space (cols 117..118)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (117, 2), "  "
 
     ' Interactive Master Volume Slider (cols 119..143)
-    COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+    COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
     DIM curVol AS SINGLE: curVol = SoftSynth_GetMasterVolume(player.synth)
     DIM newVol AS SINGLE
     newVol = TUI_Slider(119, 2, 16, curVol, 0!, SOFTSYNTH_MASTER_VOLUME_MAX, "VOL")
@@ -296,7 +296,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
         SoftSynth_SetMasterVolume player.synth, newVol
     END IF
 
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
 
     ' Rows 3 to 5: 3D Transport & Quick Action Toolbar
     DIM isSongPlaying AS _BYTE: isSongPlaying = player.song.isPlaying
@@ -479,9 +479,9 @@ FUNCTION UI_DrawFooter% (player AS MODPlayer)
     SHARED __TUI AS __TUI_Context
 
     ' Row 89: Mini VU Meter Ribbon across all song channels (full-width Dark Gray ribbon)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (1, 89), SPACE$(UI_SCREEN_WIDTH)
-    COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_GRAY
+    COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_CHROME_BG
     _PRINTSTRING (2, 89), "CH:"
 
     DIM maxChans AS LONG: maxChans = _IIF(player.song.isPlaying, player.song.channels, 0)
@@ -498,11 +498,11 @@ FUNCTION UI_DrawFooter% (player AS MODPlayer)
 
         ' Channel number badge
         IF isMuted THEN
-            COLOR TUI_COLOR_LIGHT_RED, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_ERR_FG, TUI_THEME_CHROME_BG
         ELSEIF isSoloed THEN
-            COLOR TUI_COLOR_YELLOW, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_CHROME_BG
         ELSE
-            COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
+            COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
         END IF
 
         DIM chStr AS STRING: chStr = _TOSTR$(c + 1)
@@ -511,19 +511,19 @@ FUNCTION UI_DrawFooter% (player AS MODPlayer)
 
         ' 1-character mini activity indicator
         IF isMuted THEN
-            COLOR TUI_COLOR_LIGHT_RED, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_ERR_FG, TUI_THEME_CHROME_BG
             _PRINTSTRING (chX + 2, 89), "x"
         ELSEIF vVol > 0.65! THEN
-            COLOR TUI_COLOR_LIGHT_RED, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_ERR_FG, TUI_THEME_CHROME_BG
             _PRINTSTRING (chX + 2, 89), __UI_GLYPH_SOLID
         ELSEIF vVol > 0.25! THEN
-            COLOR TUI_COLOR_YELLOW, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_CHROME_BG
             _PRINTSTRING (chX + 2, 89), __UI_GLYPH_HALF_BLOCK
         ELSEIF vVol > 0.05! THEN
-            COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_GRAY
+            COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_CHROME_BG
             _PRINTSTRING (chX + 2, 89), __UI_GLYPH_INACTIVE_DOT
         ELSE
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_GRAY
+            COLOR TUI_THEME_MUTED_ON_CHROME_FG, TUI_THEME_CHROME_BG
             _PRINTSTRING (chX + 2, 89), " "
         END IF
     NEXT c
@@ -643,7 +643,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     DIM endDivX AS LONG: endDivX = matrixX + matrixW - 1
 
     ' Pattern Header Row (row 12)
-    COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+    COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (matrixX, 12), SPACE$(matrixW)
     _PRINTSTRING (matrixX, 12), "  PAT:ROW  "
 
@@ -653,7 +653,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         DIM divX AS LONG: divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
         DIM chBadgeX AS LONG: chBadgeX = divX + 2
 
-        COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+        COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
         _PRINTSTRING (divX, 12), __UI_GLYPH_VLINE
 
         DIM chSub AS STRING: chSub = MODPlayer_GetChannelSubtypeCaption(player, ch)
@@ -673,10 +673,10 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             END IF
         END IF
 
-        COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+        COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
         _PRINTSTRING (chBadgeX + 4, 12), " S# FX OP"
     NEXT vc
-    COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+    COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (endDivX, 12), __UI_GLYPH_VLINE
 
     ' Pattern data matrix: rows 13 to 86 (74 rows visible!)
@@ -926,20 +926,20 @@ SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
         DIM chLabel AS STRING: chLabel = _TOSTR$(c + 1)
         IF LEN(chLabel) < 2 THEN chLabel = "0" + chLabel
         DIM hdrStr AS STRING: hdrStr = "[" + chLabel + "]"
-        COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_BLACK
+        COLOR TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx + _MAX(0, (5 - LEN(hdrStr)) \ 2), MIXER_TOP_Y), hdrStr
 
         ' Subtype Badge (row 14)
         DIM bText AS STRING: bText = LEFT$(MODPlayer_GetChannelSubtypeCaption(player, c), 5)
-        COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+        COLOR TUI_THEME_DATA_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx + _MAX(0, (5 - LEN(bText)) \ 2), MIXER_TOP_Y + 1), bText
 
-        ' Interactive Mute / Solo buttons (rows 16-21; width 5 shows "M!"/"S!" without truncation)
-        IF TUI_Button(sx, 16, 5, _IIF(isMuted, "M!", "M")) THEN
+        ' Interactive Mute / Solo semantic toggle buttons (rows 16-21)
+        IF TUI_ToggleButtonColorEx(sx, 16, 5, "M", isMuted, _FALSE, TUI_THEME_STATUS_MUTE_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_STATUS_ERR_FG, TUI_THEME_TEXT_BRIGHT_FG) THEN
             MODPlayer_ToggleChannelMute player, c
         END IF
 
-        IF TUI_Button(sx, 19, 5, _IIF(isSoloed, "S!", "S")) THEN
+        IF TUI_ToggleButtonColorEx(sx, 19, 5, "S", isSoloed, _FALSE, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG) THEN
             MODPlayer_SoloChannel player, c
         END IF
 
@@ -947,9 +947,9 @@ SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
         DIM vVol AS SINGLE: vVol = SoftSynth_GetVoiceVolume(player.synth, c)
         TUI_VUMeter sx + 2, MIXER_VU_Y, MIXER_VU_H, vVol, vVol * 1.1!, isMuted
 
-        ' Volume readout (row 79, fixed width V:  0..V:100)
+        ' Volume readout (row 79, fixed width V:  0..V:100, matches Tracker VOL/PAN)
         DIM vPct AS LONG: vPct = _CLAMP(CLNG(vVol * 100!), 0, 100)
-        COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+        COLOR TUI_THEME_DATA_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx, 79), "V:" + RIGHT$("   " + _TOSTR$(vPct), 3)
 
         ' Pan readout (row 81, fixed width L100..MID..R100)
@@ -963,17 +963,17 @@ SUB UI_RenderMixer (player AS MODPlayer, chanOffset AS LONG)
         ELSE
             panStr = " MID "
         END IF
-        COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+        COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx, 81), panStr
 
         ' Last Note (row 83, centered)
         DIM lastN AS LONG: lastN = player.channel(c).note
-        COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+        COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx + 1, 83), UI_GetNoteName(lastN)
 
-        ' Sample # (row 85, fixed width I:  0..I:999)
+        ' Sample # (row 85, fixed width I:  0..I:999, matches Tracker S#)
         DIM instNum AS LONG: instNum = _CLAMP(player.channel(c).instrument, 0, 999)
-        COLOR TUI_COLOR_LIGHT_RED, TUI_COLOR_BLACK
+        COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (sx, 85), "I:" + RIGHT$("   " + _TOSTR$(instNum), 3)
     NEXT vc
 END SUB
@@ -1047,7 +1047,7 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
     ' Exact 87-char column header matching row layout: 3 + 1 + 54 + 1 + 3 + 1 + 6 + 1 + 7 + 1 + 4 + 1 + 3 + 1
     DIM instHdr AS STRING
     instHdr = " #  " + "NAME" + SPACE$(INST_NAME_W - 4) + " VOL  C2SPD     LEN LOOP TYP "
-    COLOR TUI_COLOR_BLACK, TUI_COLOR_CYAN
+    COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (INST_TEXT_X, 12), instHdr
 
     DIM maxRows AS LONG: maxRows = 73
@@ -1096,18 +1096,31 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
                 CASE ELSE: iType = "PCM"
             END SELECT
 
+            DIM rowB AS Bounds2f
+            Bounds2f_Set INST_TEXT_X, drawY, INST_SCROLL_X - 0.001!, drawY + 0.999!, rowB
+            DIM isRowHovered AS _BYTE
+            IF NOT __TUI_IsInputBlockedByModal THEN
+                isRowHovered = Bounds2f_ContainsPoint(rowB, __TUI.mousePos) _ANDALSO __TUI.activeId = 0
+            END IF
+
             DIM isSel AS _BYTE: isSel = (instIdx = selectedInst)
             DIM isActive AS _BYTE: isActive = isInstActive(instIdx - 1)
-            IF isSel THEN
+            IF isRowHovered THEN
                 IF isActive THEN
-                    COLOR TUI_COLOR_GREEN, TUI_COLOR_BRIGHT_WHITE
+                    COLOR TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_ON_HOVER_BG
                 ELSE
-                    COLOR TUI_COLOR_BLACK, TUI_COLOR_BRIGHT_WHITE
+                    COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
+                END IF
+            ELSEIF isSel THEN
+                IF isActive THEN
+                    COLOR TUI_COLOR_GREEN, TUI_THEME_SEL_BG
+                ELSE
+                    COLOR TUI_THEME_SEL_FG, TUI_THEME_SEL_BG
                 END IF
             ELSEIF isActive THEN
-                COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+                COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
             ELSE
-                COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+                COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
             END IF
 
             DIM numStr AS STRING: numStr = RIGHT$("00" + _TOSTR$(instIdx), 3)
@@ -1116,9 +1129,7 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
             _PRINTSTRING (INST_TEXT_X, drawY), LEFT$(rowStr, INST_TEXT_W)
 
             ' Mouse click row selection
-            DIM rowB AS Bounds2f
-            Bounds2f_Set INST_TEXT_X, drawY, INST_SCROLL_X - 0.001!, drawY + 0.999!, rowB
-            IF __TUI.activeId = 0 _ANDALSO TUI_IsMouseClickedInBounds(rowB) THEN
+            IF isRowHovered _ANDALSO TUI_IsMouseClickedInBounds(rowB) THEN
                 selectedInst = instIdx
                 TUI_ConsumeClick
             END IF
@@ -1287,17 +1298,25 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
                 TUI_ConsumeClick
             END IF
 
-            IF isSelected THEN
-                COLOR TUI_COLOR_BLACK, TUI_COLOR_WHITE
-            ELSEIF isRowHovered THEN
-                COLOR TUI_COLOR_BRIGHT_WHITE, TUI_COLOR_CYAN
+            IF isRowHovered THEN
+                COLOR TUI_THEME_CTRL_HOVER_FG, TUI_THEME_CTRL_HOVER_BG
+                _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
+            ELSEIF isSelected THEN
+                COLOR TUI_THEME_SEL_FG, TUI_THEME_SEL_BG
+                _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
             ELSE
-                COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+                IF itemIdx = pl.currentIndex THEN
+                    COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
+                    _PRINTSTRING (PL_LIST_X, drawY), mark
+                    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+                    _PRINTSTRING (PL_LIST_X + LEN(mark), drawY), RIGHT$(pfx, LEN(pfx) - LEN(mark)) + visName
+                ELSE
+                    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+                    _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
+                END IF
             END IF
-
-            _PRINTSTRING (PL_LIST_X, drawY), pfx + visName
         ELSE
-            COLOR TUI_COLOR_BLACK, TUI_COLOR_BLACK
+            COLOR TUI_THEME_SURFACE_BG, TUI_THEME_SURFACE_BG
             _PRINTSTRING (PL_LIST_X, drawY), SPACE$(PL_TEXT_W)
         END IF
     NEXT r
@@ -1332,7 +1351,7 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     END IF
 
     ' Corner junction cell at (112, 84)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    COLOR TUI_THEME_TRACK_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (PL_VSCROLL_X, PL_HSCROLL_Y), __TUI_GLYPH_CORNER_BR
 
     IF activated > 0 THEN
@@ -1400,11 +1419,11 @@ FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset
     END IF
 
     ' Queue statistics anchored cleanly near the bottom of the panel (rows 79 to 84)
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (QM_BTN_X, 77), STRING$(QM_BTN_W, __UI_GLYPH_HLINE)
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+    COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (QM_BTN_X, 79), "Queue Statistics:"
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (QM_BTN_X, 81), "Total Tracks:  " + _TOSTR$(pl.count)
     _PRINTSTRING (QM_BTN_X, 83), "Current Index: " + _TOSTR$(pl.currentIndex)
 
@@ -1418,9 +1437,9 @@ END FUNCTION
 ''' @param value Value text drawn in valCol.
 ''' @param valCol Foreground color for the value text.
 SUB __UI_PrintSpecKV (x AS LONG, y AS LONG, label AS STRING, value AS STRING, valCol AS _UNSIGNED LONG)
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (x, y), label
-    COLOR valCol, TUI_COLOR_BLACK
+    COLOR valCol, TUI_THEME_SURFACE_BG
     _PRINTSTRING (x + LEN(label), y), value
 END SUB
 
@@ -1431,13 +1450,13 @@ END SUB
 ''' @param flag Boolean flag state.
 ''' @param valOffset Column offset from x where "Yes"/"No " begins.
 SUB __UI_PrintSpecFlag (x AS LONG, y AS LONG, label AS STRING, flag AS _BYTE, valOffset AS LONG)
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (x, y), label
     IF flag THEN
-        COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+        COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (x + valOffset, y), "Yes"
     ELSE
-        COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+        COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
         _PRINTSTRING (x + valOffset, y), "No "
     END IF
 END SUB
@@ -1644,7 +1663,7 @@ SUB UI_RenderSongInfo (player AS MODPlayer, commentScroll AS LONG)
     msgHScroll = TUI_ScrollBarHEx(SI_MSG_X, SI_MSG_HSCROLL_Y, SI_MSG_TEXT_W, msgHScroll, SI_MSG_TEXT_W, effMaxLineLen, SI_MSG_Y, SI_MSG_VIS_ROWS + 1)
 
     ' Corner junction cell at (140, 84)
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    COLOR TUI_THEME_TRACK_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (SI_MSG_VSCROLL_X, SI_MSG_HSCROLL_Y), __TUI_GLYPH_CORNER_BR
 END SUB
 
