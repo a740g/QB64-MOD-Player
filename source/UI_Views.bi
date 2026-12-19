@@ -710,9 +710,10 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     FOR vc = 0 TO visCount - 1
         ch = chanOffset + vc
         cellX = 14 + vc * 16
-        DIM vV AS LONG: vV = CLNG(SoftSynth_GetVoiceVolume(player.synth, ch) * 100!)
-        DIM vB AS LONG: vB = CLNG(SoftSynth_GetVoiceBalance(player.synth, ch) * 100!)
-        DIM vpStr AS STRING: vpStr = "V:" + _TOSTR$(vV) + " P:" + _TOSTR$(vB)
+        DIM vV AS LONG: vV = _CLAMP(CLNG(SoftSynth_GetVoiceVolume(player.synth, ch) * 100!), 0, 100)
+        DIM vB AS LONG: vB = _CLAMP(CLNG(SoftSynth_GetVoiceBalance(player.synth, ch) * 100!), -100, 100)
+        DIM vpStr AS STRING
+        vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + " P:" + RIGHT$("    " + _TOSTR$(vB), 4)
         IF LEN(vpStr) < 14 THEN vpStr = vpStr + SPACE$(14 - LEN(vpStr))
         COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
         _PRINTSTRING (cellX, 87), " " + vpStr
