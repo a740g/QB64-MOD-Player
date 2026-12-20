@@ -76,12 +76,12 @@ END FUNCTION
 
 ''' @brief Scrapes modarchive.org for a random module download URL.
 ''' @return Direct module download URL string.
-FUNCTION ModArchive_GetRandomFileName$
+FUNCTION App_GetModArchiveRandomFileName () AS STRING
     DIM buffer AS STRING: buffer = File_LoadFromURL("https://modarchive.org/index.php?request=view_random")
     DIM bufPos AS LONG: bufPos = INSTR(buffer, "https://api.modarchive.org/downloads.php?moduleid=")
 
     IF bufPos > 0 THEN
-        ModArchive_GetRandomFileName = MID$(buffer, bufPos, INSTR(bufPos, buffer, _CHR_QUOTE) - bufPos)
+        App_GetModArchiveRandomFileName = MID$(buffer, bufPos, INSTR(bufPos, buffer, _CHR_QUOTE) - bufPos)
     END IF
 END FUNCTION
 
@@ -169,7 +169,7 @@ SUB App_PlayTrack (trackIdx AS LONG)
 END SUB
 
 ''' @brief Advances to next track in the playlist.
-SUB App_PlayNextTrack
+SUB App_PlayNextTrack ()
     SHARED GlobalPlaylist AS Playlist
 
     DIM nextIdx AS LONG: nextIdx = Playlist_GetNext(GlobalPlaylist)
@@ -181,7 +181,7 @@ SUB App_PlayNextTrack
 END SUB
 
 ''' @brief Retreats to previous track in the playlist, skipping backward past unloadable entries.
-SUB App_PlayPrevTrack
+SUB App_PlayPrevTrack ()
     SHARED GlobalPlaylist AS Playlist
 
     DIM prevIdx AS LONG: prevIdx = Playlist_GetPrevious(GlobalPlaylist)
@@ -212,7 +212,7 @@ SUB App_PlayPrevTrack
 END SUB
 
 ''' @brief Stops playback and resets title.
-SUB App_StopPlayback
+SUB App_StopPlayback ()
     SHARED Player AS MODPlayer
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
@@ -228,7 +228,7 @@ END SUB
 ''' @brief Handles F1-F12 hotkey events and status bar mouse clicks.
 ''' @param k Key index: 1-10 (F1-F10), 30 (F11), 31 (F12).
 ''' @brief Cycles playlist repeat mode (None -> All -> Song -> None).
-SUB App_CycleRepeatMode
+SUB App_CycleRepeatMode ()
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
 
@@ -411,10 +411,10 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
 END SUB
 
 ''' @brief Fetches and streams a random tune from modarchive.org.
-SUB App_PlayModArchiveRandom
+SUB App_PlayModArchiveRandom ()
     SHARED GlobalPlaylist AS Playlist
     _TITLE "Contacting ModArchive for random module..."
-    DIM url AS STRING: url = ModArchive_GetRandomFileName$
+    DIM url AS STRING: url = App_GetModArchiveRandomFileName
     DIM ext AS STRING: ext = LCASE$(Pathname_GetFileExtension(url))
 
     IF ext = ".mod" _ORELSE ext = ".mtm" _ORELSE ext = ".s3m" _ORELSE ext = ".far" _ORELSE ext = ".stm" _ORELSE ext = ".669" _ORELSE ext = ".rad" _ORELSE ext = ".ult" _ORELSE ext = ".mdl" _ORELSE ext = ".amf" _ORELSE ext = ".stk" _ORELSE ext = ".m15" THEN
@@ -427,7 +427,7 @@ SUB App_PlayModArchiveRandom
 END SUB
 
 ''' @brief Processes files dropped onto the window via drag & drop.
-SUB App_ProcessDroppedFiles
+SUB App_ProcessDroppedFiles ()
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
 
@@ -456,7 +456,7 @@ SUB App_ProcessDroppedFiles
 END SUB
 
 ''' @brief Processes initial command-line arguments.
-SUB App_ProcessCommandLine
+SUB App_ProcessCommandLine ()
     SHARED GlobalPlaylist AS Playlist
     IF _COMMANDCOUNT > 0 THEN
         IF COMMAND$(1) = "/?" _ORELSE COMMAND$(1) = "-?" THEN
@@ -476,7 +476,7 @@ SUB App_ProcessCommandLine
 END SUB
 
 ''' @brief Initializes application state, UI, and event handlers.
-SUB App_Initialize
+SUB App_Initialize ()
     SHARED GlobalPlaylist AS Playlist
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
