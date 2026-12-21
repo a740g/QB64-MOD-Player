@@ -10,7 +10,9 @@ $LET TEST_CONSOLE_ONLY = TRUE
 
 '$INCLUDE:'../source/Time.bi'
 '$INCLUDE:'../source/File.bi'
+'$INCLUDE:'../source/Online.bi'
 '$INCLUDE:'../source/ModArchive.bi'
+'$INCLUDE:'../source/ModLand.bi'
 '$INCLUDE:'../source/StringFile.bi'
 '$INCLUDE:'../source/AudioConv.bi'
 '$INCLUDE:'../source/SoftSynth.bi'
@@ -6456,8 +6458,19 @@ SUB Test_Pathname
     IF _DIREXISTS(testDir) THEN RMDIR testDir
 END SUB
 
-''' @brief Tests for ModArchive.bi URL extraction, display naming, and format filtering helpers.
-SUB Test_ModArchive
+''' @brief Tests for Online.bi, ModArchive.bi, and ModLand.bi helpers.
+SUB Test_Online
+    TEST_CASE_BEGIN "Online: DisplayName, DecodeURL, and IsSupportedURL"
+    TEST_CHECK Online_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod") = "hollywood_-_mp.mod", "Uses #fragment filename when present"
+    TEST_CHECK Online_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=12345") = "12345", "Falls back to moduleid when no #fragment"
+    TEST_CHECK Online_GetDisplayName("https://ftp.modland.com/pub/modules/Protracker/4-Mat/4-mat%27s%20madness.mod") = "4-mat's madness.mod", "Decodes percent-encoded ModLand filename"
+    TEST_CHECK Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=1#test.MOD"), "Accepts .MOD (case-insensitive)"
+    TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Digitrakker/A/song.mdl"), "Accepts .mdl"
+    TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=4#test.xm"), "Rejects .xm"
+    TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=5#test.it"), "Rejects .it"
+    TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=6"), "Rejects URL without extension"
+    TEST_CASE_END
+
     TEST_CASE_BEGIN "ModArchive: ExtractDownloadURL edge cases"
     DIM htmlDouble AS STRING
     htmlDouble = "<a href=" + CHR$(34) + "https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod" + CHR$(34) + ">Download</a>"
@@ -6476,17 +6489,43 @@ SUB Test_ModArchive
     TEST_CHECK ModArchive_ExtractDownloadURL(htmlAmp) = "https://api.modarchive.org/downloads.php?moduleid=7&foo=1#a.mod", "Unescapes &amp; entity"
 
     TEST_CHECK ModArchive_ExtractDownloadURL("<html>no link here</html>") = "", "Returns empty string when no download URL exists"
+    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=2#test.s3m"), "Delegate accepts .s3m"
+    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=3#demo.amf") = "demo.amf", "Delegate display name matches"
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "ModArchive: DisplayName and IsSupportedURL"
-    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod") = "hollywood_-_mp.mod", "Uses #fragment filename when present"
-    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=12345") = "12345", "Falls back to moduleid when no #fragment"
-    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=1#test.MOD"), "Accepts .MOD (case-insensitive)"
-    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=2#test.s3m"), "Accepts .s3m"
-    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=3#test.amf"), "Accepts .amf"
-    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=4#test.xm"), "Rejects .xm"
-    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=5#test.it"), "Rejects .it"
-    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=6"), "Rejects URL without extension"
+    TEST_CASE_BEGIN "ModLand: Directory/file parsing, list indexing, and companion detection"
+    TEST_CHECK ModLand_GetFormatDir(1) = "Protracker/", "Format 1 is Protracker/"
+    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "DSMI%20Compact/", "Last format is DSMI%20Compact/"
+    TEST_CHECK ModLand_GetFormatDir(99) = "", "Out-of-range format index returns empty"
+
+    DIM mlDirHtml AS STRING
+    mlDirHtml = "<a href=" + CHR$(34) + "?C=N;O=A" + CHR$(34) + ">Name</a>"
+    mlDirHtml = mlDirHtml + "<a href=" + CHR$(34) + "../" + CHR$(34) + ">Parent</a>"
+    mlDirHtml = mlDirHtml + "<a href=" + CHR$(34) + "/pub/" + CHR$(34) + ">Root</a>"
+    mlDirHtml = mlDirHtml + "<a href=" + CHR$(34) + "4-Mat/" + CHR$(34) + ">4-Mat/</a>"
+    mlDirHtml = mlDirHtml + "<a href='Backlash/'>Backlash/</a>"
+    mlDirHtml = mlDirHtml + "<a href=" + CHR$(34) + "readme.txt" + CHR$(34) + ">readme.txt</a>"
+    DIM mlCount AS LONG
+    DIM mlDirs AS STRING: mlDirs = ModLand_ExtractDirectoryLinks(mlDirHtml, mlCount)
+    TEST_CHECK mlCount = 2, "Extracts exactly 2 artist directories"
+    TEST_CHECK ModLand_GetListEntry(mlDirs, 1) = "4-Mat/", "First directory is 4-Mat/"
+    TEST_CHECK ModLand_GetListEntry(mlDirs, 2) = "Backlash/", "Second directory is Backlash/"
+    TEST_CHECK ModLand_GetListEntry(mlDirs, 3) = "", "Out-of-range entry returns empty"
+
+    DIM mlFileHtml AS STRING
+    mlFileHtml = "<a href=" + CHR$(34) + "../" + CHR$(34) + ">Parent</a>"
+    mlFileHtml = mlFileHtml + "<a href=" + CHR$(34) + "subdir/" + CHR$(34) + ">subdir/</a>"
+    mlFileHtml = mlFileHtml + "<a href=" + CHR$(34) + "war%20hawk.st1.3.mod" + CHR$(34) + ">mod</a>"
+    mlFileHtml = mlFileHtml + "<a href=" + CHR$(34) + "war%20hawk.st1.3.mod.nt" + CHR$(34) + ">nt</a>"
+    mlFileHtml = mlFileHtml + "<a href=" + CHR$(34) + "song.mod.as" + CHR$(34) + ">as</a>"
+    mlFileHtml = mlFileHtml + "<a href=" + CHR$(34) + "cool&amp;fun.s3m" + CHR$(34) + ">s3m</a>"
+    DIM mlFiles AS STRING: mlFiles = ModLand_ExtractFileLinks(mlFileHtml, mlCount)
+    TEST_CHECK mlCount = 2, "Skips dirs and .nt/.as companions"
+    TEST_CHECK ModLand_GetListEntry(mlFiles, 1) = "war%20hawk.st1.3.mod", "First file is war%20hawk.st1.3.mod"
+    TEST_CHECK ModLand_GetListEntry(mlFiles, 2) = "cool&fun.s3m", "Unescapes &amp; in file link"
+
+    TEST_CHECK ModLand_NeedsCompanion("https://ftp.modland.com/pub/modules/Startrekker%20AM/Backlash/war%20hawk.st1.3.mod"), "Detects percent-encoded Startrekker AM URL"
+    TEST_CHECK_FALSE ModLand_NeedsCompanion("https://ftp.modland.com/pub/modules/Protracker/4-Mat/1978.mod"), "Does not request companion for Protracker URL"
     TEST_CASE_END
 END SUB
 
@@ -6939,7 +6978,7 @@ Test_MODPlayer_ChannelMuteSolo
 Test_TUI
 Test_Playlist
 Test_Pathname
-Test_ModArchive
+Test_Online
 Test_UI_Views
 
 TEST_END_ALL

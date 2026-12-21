@@ -6,10 +6,9 @@
 $INCLUDEONCE
 
 '$INCLUDE:'Asc.bi'
-'$INCLUDE:'Pathname.bi'
+'$INCLUDE:'Online.bi'
 
 CONST MODARCHIVE_RANDOM_URL = "https://modarchive.org/index.php?request=view_random"
-CONST MODARCHIVE_MAX_RETRIES& = 20&
 
 ''' @brief Extracts the direct module download URL from a ModArchive HTML page.
 ''' @param html Raw HTML content returned by modarchive.org.
@@ -51,23 +50,12 @@ END FUNCTION
 ''' @param url Download URL string (e.g. https://api.modarchive.org/downloads.php?moduleid=12345#song.mod).
 ''' @return Sanitized filename string.
 FUNCTION ModArchive_GetDisplayName (url AS STRING) AS STRING
-    DIM hashPos AS LONG: hashPos = _INSTRREV(url, "#")
-    IF hashPos > 0 _ANDALSO hashPos < LEN(url) THEN
-        ModArchive_GetDisplayName = Pathname_Sanitize(MID$(url, hashPos + 1))
-        EXIT FUNCTION
-    END IF
-
-    DIM saveFileName AS STRING: saveFileName = Pathname_GetFileName(url)
-    ModArchive_GetDisplayName = Pathname_Sanitize(MID$(saveFileName, INSTR(saveFileName, "=") + 1))
+    ModArchive_GetDisplayName = Online_GetDisplayName(url)
 END FUNCTION
 
 ''' @brief Checks whether a URL's file extension matches a supported tracker format.
 ''' @param url Download URL string (typically ending with #filename.ext).
 ''' @return _TRUE if the extension is supported by MODPlayer loaders, _FALSE otherwise.
 FUNCTION ModArchive_IsSupportedURL (url AS STRING) AS _BYTE
-    DIM ext AS STRING: ext = LCASE$(Pathname_GetFileExtension(url))
-    SELECT CASE ext
-        CASE ".mod", ".mtm", ".s3m", ".far", ".stm", ".669", ".rad", ".ult", ".mdl", ".amf", ".stk", ".m15"
-            ModArchive_IsSupportedURL = _TRUE
-    END SELECT
+    ModArchive_IsSupportedURL = Online_IsSupportedURL(url)
 END FUNCTION

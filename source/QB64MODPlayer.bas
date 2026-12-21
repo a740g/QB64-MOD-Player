@@ -16,8 +16,8 @@ $VERSIONINFO:OriginalFilename='QB64MODPlayer.exe'
 $VERSIONINFO:ProductName='QB64 MOD Player'
 $VERSIONINFO:Web='https://github.com/a740g'
 $VERSIONINFO:Comments='https://github.com/a740g'
-$VERSIONINFO:FILEVERSION#=3,2,1,0
-$VERSIONINFO:PRODUCTVERSION#=3,2,1,0
+$VERSIONINFO:FILEVERSION#=3,3,0,0
+$VERSIONINFO:PRODUCTVERSION#=3,3,0,0
 $EXEICON:'./QB64MODPlayer.ico'
 
 _DEFINE A-Z AS LONG
@@ -34,7 +34,9 @@ $COLOR:0
 '$INCLUDE:'Math.bi'
 '$INCLUDE:'Pathname.bi'
 '$INCLUDE:'File.bi'
+'$INCLUDE:'Online.bi'
 '$INCLUDE:'ModArchive.bi'
+'$INCLUDE:'ModLand.bi'
 '$INCLUDE:'Vector2f.bi'
 '$INCLUDE:'Bounds2f.bi'
 '$INCLUDE:'Vector3f.bi'
@@ -62,7 +64,8 @@ DIM SelectedPlaylistItem AS LONG
 DIM PlaylistScrollOffset AS LONG
 DIM CommentScrollOffset AS LONG
 DIM ShowHelpModal AS _BYTE
-DIM ModArchiveMode AS _BYTE
+DIM OnlineMode AS _BYTE
+DIM OnlineModLand AS ModLandCache
 DIM QuitRequested AS _BYTE
 DIM Bg AS Background
 DIM Player AS MODPlayer
@@ -72,7 +75,7 @@ DIM AnalyzerL AS AudioAnalyzer, AnalyzerR AS AudioAnalyzer
 ''' @param url Download URL string.
 ''' @return Sanitized filename string.
 FUNCTION App_GetSaveFileName$ (url AS STRING)
-    App_GetSaveFileName = ModArchive_GetDisplayName(url)
+    App_GetSaveFileName = Online_GetDisplayName(url)
 END FUNCTION
 
 ''' @brief Scrapes modarchive.org for a random module download URL.
@@ -123,7 +126,13 @@ FUNCTION App_LoadAndPlayTrack%% (trackIdx AS LONG)
         success = MODPlayer_LoadFromDisk(Player, filePath)
     ELSE
         DIM buffer AS STRING: buffer = File_Load(filePath)
-        success = MODPlayer_LoadFromMemory(Player, buffer)
+        IF LEN(buffer) > 0 THEN
+            DIM compBuf AS STRING
+            IF ModLand_NeedsCompanion(filePath) THEN
+                compBuf = ModLand_FetchCompanionBuffer(filePath)
+            END IF
+            success = MODPlayer_LoadWithCompanion(Player, buffer, compBuf)
+        END IF
     END IF
 
     IF success THEN
@@ -179,16 +188,16 @@ SUB App_PlayTrack (trackIdx AS LONG)
     END IF
 END SUB
 
-''' @brief Advances to next track in the playlist, or fetches the next random ModArchive module when radio mode is active.
+''' @brief Advances to next track in the playlist, or fetches the next random online module when Online mode is active.
 SUB App_PlayNextTrack ()
     SHARED GlobalPlaylist AS Playlist
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
 
     DIM nextIdx AS LONG: nextIdx = Playlist_GetNext(GlobalPlaylist)
     IF nextIdx > 0 THEN
         App_PlayTrack nextIdx
-    ELSEIF ModArchiveMode THEN
-        DIM ignored AS _BYTE: ignored = App_PlayModArchiveRandom
+    ELSEIF OnlineMode THEN
+        DIM ignored AS _BYTE: ignored = App_PlayOnlineRandom
     ELSE
         App_StopPlayback
     END IF
@@ -231,9 +240,9 @@ SUB App_StopPlayback ()
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
     SHARED ResumeView AS INTEGER
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
 
-    ModArchiveMode = _FALSE
+    OnlineMode = _FALSE
     UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
     IF Player.song.isPlaying THEN MODPlayer_Stop Player
     Background_SetRandomMode Bg
@@ -345,7 +354,7 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
     SHARED Player AS MODPlayer
     SHARED SelectedPlaylistItem AS LONG
     SHARED PlaylistScrollOffset AS LONG
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
 
     DIM ofdList AS STRING
     ofdList = _OPENFILEDIALOG$(APP_NAME, , APP_TRACKER_FILE_PATTERNS, "Music Tracker Files", _TRUE)
@@ -363,7 +372,7 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
     IF validCount = 0 THEN EXIT SUB
 
     IF clearAndPlay THEN
-        ModArchiveMode = _FALSE
+        OnlineMode = _FALSE
         Playlist_Clear GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
@@ -394,7 +403,7 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     SHARED Player AS MODPlayer
     SHARED SelectedPlaylistItem AS LONG
     SHARED PlaylistScrollOffset AS LONG
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
 
     DIM folderPath AS STRING
     folderPath = _SELECTFOLDERDIALOG$("Select folder containing module music:")
@@ -407,7 +416,7 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     IF count = 0 THEN EXIT SUB
 
     IF clearAndPlay THEN
-        ModArchiveMode = _FALSE
+        OnlineMode = _FALSE
         Playlist_Clear GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
@@ -430,9 +439,82 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     END IF
 END SUB
 
-''' @brief Fetches, validates, queues, and plays a random supported module from modarchive.org, retrying on unsupported formats or failures.
+''' @brief Picks a random supported module URL from ModLand, caching each format's artist list in RAM.
+''' @param attempt Current 1-based retry number for window title progress display.
+''' @return Direct download URL string, or empty string if fetch failed.
+FUNCTION App_GetModLandRandomURL (attempt AS LONG) AS STRING
+    SHARED OnlineModLand AS ModLandCache
+
+    DIM fmtIdx AS LONG: fmtIdx = 1 + INT(RND * MODLAND_FORMAT_COUNT)
+    DIM fmtDir AS STRING: fmtDir = ModLand_GetFormatDir(fmtIdx)
+    IF LEN(fmtDir) = 0 THEN EXIT FUNCTION
+
+    DIM fmtLabel AS STRING: fmtLabel = Online_DecodeURL(LEFT$(fmtDir, LEN(fmtDir) - 1))
+
+    IF NOT OnlineModLand.loaded(fmtIdx) THEN
+        _TITLE "Online [ModLand] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Indexing " + fmtLabel + "..."
+        DIM idxHtml AS STRING: idxHtml = File_LoadFromURL(MODLAND_BASE_URL + fmtDir)
+        IF LEN(idxHtml) = 0 THEN EXIT FUNCTION
+
+        DIM aCount AS LONG
+        DIM aList AS STRING: aList = ModLand_ExtractDirectoryLinks(idxHtml, aCount)
+        IF aCount <= 0 THEN EXIT FUNCTION
+
+        OnlineModLand.artistLinks(fmtIdx) = aList
+        OnlineModLand.artistCount(fmtIdx) = aCount
+        OnlineModLand.loaded(fmtIdx) = _TRUE
+    END IF
+
+    IF OnlineModLand.artistCount(fmtIdx) <= 0 THEN EXIT FUNCTION
+
+    DIM artistIdx AS LONG: artistIdx = 1 + INT(RND * OnlineModLand.artistCount(fmtIdx))
+    DIM artistDir AS STRING: artistDir = ModLand_GetListEntry(OnlineModLand.artistLinks(fmtIdx), artistIdx)
+    IF LEN(artistDir) = 0 THEN EXIT FUNCTION
+
+    DIM dirUrl AS STRING: dirUrl = MODLAND_BASE_URL + fmtDir + artistDir
+    _TITLE "Online [ModLand] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Browsing " + fmtLabel + "..."
+    DIM dirHtml AS STRING: dirHtml = File_LoadFromURL(dirUrl)
+    IF LEN(dirHtml) = 0 THEN EXIT FUNCTION
+
+    DIM fCount AS LONG
+    DIM fList AS STRING: fList = ModLand_ExtractFileLinks(dirHtml, fCount)
+
+    ' Handle an occasional extra nesting level (capped at depth 2)
+    IF fCount = 0 THEN
+        DIM subCount AS LONG
+        DIM subList AS STRING: subList = ModLand_ExtractDirectoryLinks(dirHtml, subCount)
+        IF subCount > 0 THEN
+            DIM subDir AS STRING: subDir = ModLand_GetListEntry(subList, 1 + INT(RND * subCount))
+            IF LEN(subDir) > 0 THEN
+                dirUrl = dirUrl + subDir
+                dirHtml = File_LoadFromURL(dirUrl)
+                IF LEN(dirHtml) > 0 THEN
+                    fList = ModLand_ExtractFileLinks(dirHtml, fCount)
+                END IF
+            END IF
+        END IF
+    END IF
+
+    IF fCount <= 0 THEN EXIT FUNCTION
+
+    DIM startFile AS LONG: startFile = 1 + INT(RND * fCount)
+    DIM offsetIdx AS LONG
+    FOR offsetIdx = 0 TO fCount - 1
+        DIM pickIdx AS LONG: pickIdx = 1 + ((startFile - 1 + offsetIdx) MOD fCount)
+        DIM fName AS STRING: fName = ModLand_GetListEntry(fList, pickIdx)
+        IF LEN(fName) = 0 THEN _CONTINUE
+
+        DIM candUrl AS STRING: candUrl = dirUrl + fName
+        IF Online_IsSupportedURL(candUrl) _ANDALSO NOT App_PlaylistContainsPath(candUrl) THEN
+            App_GetModLandRandomURL = candUrl
+            EXIT FUNCTION
+        END IF
+    NEXT offsetIdx
+END FUNCTION
+
+''' @brief Fetches, validates, queues, and plays a random supported module from ModArchive or ModLand entirely in memory.
 ''' @return _TRUE if a supported module was loaded and playback started, _FALSE otherwise.
-FUNCTION App_PlayModArchiveRandom () AS _BYTE
+FUNCTION App_PlayOnlineRandom () AS _BYTE
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
     SHARED CurrentView AS INTEGER
@@ -442,53 +524,80 @@ FUNCTION App_PlayModArchiveRandom () AS _BYTE
     SHARED SelectedInstrument AS LONG
     SHARED InstrumentScrollOffset AS LONG
     SHARED CommentScrollOffset AS LONG
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
     SHARED QuitRequested AS _BYTE
 
-    ModArchiveMode = _TRUE
+    OnlineMode = _TRUE
 
     DIM attempt AS LONG
     DIM skippedUnsupported AS LONG
     DIM failedLoads AS LONG
+    DIM modArchErrors AS LONG
+    DIM modLandErrors AS LONG
 
-    FOR attempt = 1 TO MODARCHIVE_MAX_RETRIES
+    FOR attempt = 1 TO ONLINE_MAX_RETRIES
         IF _EXIT THEN
             QuitRequested = _TRUE
             EXIT FUNCTION
         END IF
         IF _KEYHIT = _KEY_ESC THEN
-            ModArchiveMode = _FALSE
+            OnlineMode = _FALSE
             IF NOT Player.song.isPlaying THEN _TITLE APP_NAME + _CHR_SPACE + _OS$
             EXIT FUNCTION
         END IF
 
-        _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Fetching random module..."
-        DIM url AS STRING: url = App_GetModArchiveRandomFileName
+        ' Randomize between ModArchive (0) and ModLand (1), falling back if one repeatedly fails
+        DIM sourceIdx AS LONG: sourceIdx = INT(RND * 2)
+        IF modArchErrors >= 3 _ANDALSO modLandErrors < 3 THEN
+            sourceIdx = 1
+        ELSEIF modLandErrors >= 3 _ANDALSO modArchErrors < 3 THEN
+            sourceIdx = 0
+        END IF
+
+        DIM srcName AS STRING
+        DIM url AS STRING
+        IF sourceIdx = 0 THEN
+            srcName = "ModArchive"
+            _TITLE "Online [" + srcName + "] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Fetching random module..."
+            url = App_GetModArchiveRandomFileName
+        ELSE
+            srcName = "ModLand"
+            url = App_GetModLandRandomURL(attempt)
+        END IF
+
         IF LEN(url) = 0 THEN
             failedLoads = failedLoads + 1
+            IF sourceIdx = 0 THEN modArchErrors = modArchErrors + 1 ELSE modLandErrors = modLandErrors + 1
             _CONTINUE
         END IF
 
         IF App_PlaylistContainsPath(url) THEN _CONTINUE
 
-        IF NOT ModArchive_IsSupportedURL(url) THEN
+        IF NOT Online_IsSupportedURL(url) THEN
             skippedUnsupported = skippedUnsupported + 1
-            _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Skipping " + Pathname_GetFileExtension(url) + "..."
+            _TITLE "Online [" + srcName + "] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Skipping " + Pathname_GetFileExtension(url) + "..."
             _CONTINUE
         END IF
 
-        DIM dispName AS STRING: dispName = ModArchive_GetDisplayName(url)
-        _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Downloading " + dispName + "..."
+        DIM dispName AS STRING: dispName = Online_GetDisplayName(url)
+        _TITLE "Online [" + srcName + "] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Downloading " + dispName + "..."
         DIM buffer AS STRING: buffer = File_LoadFromURL(url)
         IF LEN(buffer) = 0 THEN
             failedLoads = failedLoads + 1
+            IF sourceIdx = 0 THEN modArchErrors = modArchErrors + 1 ELSE modLandErrors = modLandErrors + 1
             _CONTINUE
+        END IF
+
+        DIM compBuf AS STRING: compBuf = _STR_EMPTY
+        IF ModLand_NeedsCompanion(url) THEN
+            _TITLE "Online [" + srcName + "] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Fetching companion for " + dispName + "..."
+            compBuf = ModLand_FetchCompanionBuffer(url)
         END IF
 
         UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
         IF Player.song.isPlaying THEN MODPlayer_Stop Player
 
-        IF MODPlayer_LoadFromMemory(Player, buffer) THEN
+        IF MODPlayer_LoadWithCompanion(Player, buffer, compBuf) THEN
             Playlist_Add GlobalPlaylist, url
             GlobalPlaylist.entries(GlobalPlaylist.count).fileName = dispName
             GlobalPlaylist.currentIndex = GlobalPlaylist.count
@@ -504,15 +613,16 @@ FUNCTION App_PlayModArchiveRandom () AS _BYTE
             UI_ApplyPlaybackView _TRUE, CurrentView, ResumeView
 
             _TITLE dispName + " - " + APP_NAME
-            App_PlayModArchiveRandom = _TRUE
+            App_PlayOnlineRandom = _TRUE
             EXIT FUNCTION
         END IF
 
         failedLoads = failedLoads + 1
+        IF sourceIdx = 0 THEN modArchErrors = modArchErrors + 1 ELSE modLandErrors = modLandErrors + 1
     NEXT attempt
 
     App_StopPlayback
-    _MESSAGEBOX APP_NAME, "Could not load a supported module from ModArchive after " + _TOSTR$(MODARCHIVE_MAX_RETRIES) + " attempts (unsupported: " + _TOSTR$(skippedUnsupported) + ", errors: " + _TOSTR$(failedLoads) + ").", "warning"
+    _MESSAGEBOX APP_NAME, "Could not load a supported module online after " + _TOSTR$(ONLINE_MAX_RETRIES) + " attempts (unsupported: " + _TOSTR$(skippedUnsupported) + ", errors: " + _TOSTR$(failedLoads) + ").", "warning"
 END FUNCTION
 
 ''' @brief Processes files dropped onto the window via drag & drop.
@@ -578,7 +688,7 @@ SUB App_Initialize ()
     SHARED PlaylistScrollOffset AS LONG
     SHARED CommentScrollOffset AS LONG
     SHARED ShowHelpModal AS _BYTE
-    SHARED ModArchiveMode AS _BYTE
+    SHARED OnlineMode AS _BYTE
     SHARED QuitRequested AS _BYTE
 
     WIDTH UI_SCREEN_WIDTH, UI_SCREEN_HEIGHT
@@ -608,7 +718,7 @@ SUB App_Initialize ()
     PlaylistScrollOffset = 1
     CommentScrollOffset = 1
     ShowHelpModal = _FALSE
-    ModArchiveMode = _FALSE
+    OnlineMode = _FALSE
     QuitRequested = _FALSE
     File_SetDownloaderProperties 120, 30
 
@@ -762,8 +872,8 @@ DO
             CASE UI_ACTION_QUIT: EXIT DO
             CASE UI_ACTION_OPEN_FILE: App_OpenFileDialog _TRUE
             CASE UI_ACTION_OPEN_FOLDER: App_OpenFolderDialog _TRUE
-            CASE UI_ACTION_MODARCHIVE
-                DIM modArchOk AS _BYTE: modArchOk = App_PlayModArchiveRandom
+            CASE UI_ACTION_ONLINE
+                DIM onlineOk AS _BYTE: onlineOk = App_PlayOnlineRandom
             CASE UI_ACTION_PREV_TRACK: App_PlayPrevTrack
             CASE UI_ACTION_NEXT_TRACK: App_PlayNextTrack
             CASE UI_ACTION_STOP: App_StopPlayback

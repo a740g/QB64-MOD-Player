@@ -42,7 +42,7 @@ CONST UI_ACTION_NONE%% = 0%%
 CONST UI_ACTION_QUIT%% = 1%%
 CONST UI_ACTION_OPEN_FILE%% = 2%%
 CONST UI_ACTION_OPEN_FOLDER%% = 3%%
-CONST UI_ACTION_MODARCHIVE%% = 4%%
+CONST UI_ACTION_ONLINE%% = 4%%
 CONST UI_ACTION_PREV_TRACK%% = 5%%
 CONST UI_ACTION_NEXT_TRACK%% = 6%%
 CONST UI_ACTION_STOP%% = 7%%
@@ -374,7 +374,7 @@ FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS IN
     IF TUI_Button(bx, 3, 13, __UI_GLYPH_NOTE + " Folder...") THEN action = UI_ACTION_OPEN_FOLDER
     bx = bx + 14
 
-    IF TUI_Button(bx, 3, 12, __UI_GLYPH_STAR + " ModArch") THEN action = UI_ACTION_MODARCHIVE
+    IF TUI_Button(bx, 3, 12, __UI_GLYPH_STAR + " Online") THEN action = UI_ACTION_ONLINE
     bx = bx + 12 + 2
 
     ' Group 4: System (Cols 124..143)
@@ -1717,7 +1717,7 @@ SUB UI_RenderHelpModal (showHelpModal AS _BYTE)
     _PRINTSTRING (18, 44), "Loading Files & Command Line:"
     COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (20, 45), "File... / Folder...   Browse files or recursive folder via toolbar or Playlist (F5)"
-    _PRINTSTRING (20, 46), "ModArch               Click '" + __UI_GLYPH_STAR + " ModArch' on toolbar to stream a random module online"
+    _PRINTSTRING (20, 46), "Online Radio          Click '" + __UI_GLYPH_STAR + " Online' on toolbar to stream from ModArchive & ModLand"
     _PRINTSTRING (20, 47), "M3U Playlists         Use 'Save M3U Playlist' / 'Load M3U Playlist' in Playlist (F5)"
     _PRINTSTRING (20, 48), "Command Line (CLI)    QB64MODPlayer.exe [file1 file2 ... | /?]"
 
