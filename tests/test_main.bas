@@ -2280,6 +2280,85 @@ SUB Test_MDLLoader
     TEST_CHECK fxEff = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND fxOp = 3, "fx2 E83 -> FX_MDL_SAMPLE_STATUS 3"
     TEST_CASE_END
 
+    TEST_CASE_BEGIN "MDLLoader: Silent-channel global volume and panning slides"
+    DIM pMdlSeq AS MODPlayer
+    DIM mdlPass AS LONG, mdlTick AS LONG, mdlSample AS _UNSIGNED LONG
+    DIM mdlOrd0Peak AS SINGLE, mdlStartPan AS LONG
+    FOR mdlPass = 0 TO 1
+        IF mdlPass = 1 THEN
+            TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/In Corinne's Eyes 1.amf"), "Load In Corinne's Eyes 1.amf before MDL"
+            MODPlayer_Play pMdlSeq
+            FOR mdlTick = 1 TO 60
+                IF pMdlSeq.song.tick >= pMdlSeq.song.speed + pMdlSeq.song.rowTickDelay THEN
+                    pMdlSeq.song.tick = 0
+                    pMdlSeq.song.tickPattern = pMdlSeq.order(pMdlSeq.song.orderPosition)
+                    pMdlSeq.song.tickPatternRow = pMdlSeq.song.patternRow
+                    pMdlSeq.song.rowTickDelay = 0
+                    __MODPlayer_UpdateRow pMdlSeq
+                    pMdlSeq.song.patternRow = pMdlSeq.song.patternRow + 1
+                ELSE
+                    __MODPlayer_UpdateTick pMdlSeq
+                END IF
+                pMdlSeq.song.tick = pMdlSeq.song.tick + 1
+            NEXT mdlTick
+            MODPlayer_Stop pMdlSeq
+        END IF
+
+        TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/The Mindblowing Music.mdl"), "Load The Mindblowing Music.mdl"
+        MODPlayer_Play pMdlSeq
+        mdlOrd0Peak = 0!
+        FOR mdlTick = 1 TO 200
+            IF pMdlSeq.song.orderPosition <> 0 THEN EXIT FOR
+            IF pMdlSeq.song.tick >= pMdlSeq.song.speed + pMdlSeq.song.rowTickDelay THEN
+                pMdlSeq.song.tick = 0
+                IF pMdlSeq.song.patternDelay = 0 THEN
+                    pMdlSeq.song.tickPattern = pMdlSeq.order(pMdlSeq.song.orderPosition)
+                    pMdlSeq.song.tickPatternRow = pMdlSeq.song.patternRow
+                    pMdlSeq.song.rowTickDelay = 0
+                    __MODPlayer_UpdateRow pMdlSeq
+                    pMdlSeq.song.patternRow = pMdlSeq.song.patternRow + 1
+                    IF pMdlSeq.song.patternRow >= pMdlSeq.pattern(pMdlSeq.song.tickPattern).rows THEN
+                        pMdlSeq.song.patternRow = 0
+                        pMdlSeq.song.orderPosition = pMdlSeq.song.orderPosition + 1
+                    END IF
+                ELSE
+                    pMdlSeq.song.patternDelay = pMdlSeq.song.patternDelay - 1
+                    pMdlSeq.song.rowTickDelay = 0
+                END IF
+            ELSE
+                __MODPlayer_UpdateTick pMdlSeq
+            END IF
+            SoftSynth_Render pMdlSeq.synth, pMdlSeq.song.framesPerTick
+            FOR mdlSample = 0 TO pMdlSeq.song.framesPerTick * 2 - 1
+                IF ABS(pMdlSeq.synth.soundBuffer(mdlSample)) > mdlOrd0Peak THEN mdlOrd0Peak = ABS(pMdlSeq.synth.soundBuffer(mdlSample))
+            NEXT mdlSample
+            pMdlSeq.song.tick = pMdlSeq.song.tick + 1
+        NEXT mdlTick
+
+        IF mdlPass = 0 THEN
+            TEST_CHECK pMdlSeq.song.globalVolume = 64, "Fresh MDL EAx slides globalVolume from 0 to 64 on silent channel 0"
+            TEST_CHECK mdlOrd0Peak > 0.05!, "Fresh MDL Order 0 renders audible audio"
+        ELSE
+            TEST_CHECK pMdlSeq.song.globalVolume = 64, "MDL after AMF EAx slides globalVolume from 0 to 64 on silent channel 0"
+            TEST_CHECK mdlOrd0Peak > 0.05!, "MDL after AMF Order 0 renders audible audio"
+        END IF
+
+        ' Verify silent-channel panning slide (E2x) also runs when period = 0 in MDL
+        pMdlSeq.channel(0).period = 0
+        pMdlSeq.channel(0).panning = 128
+        mdlStartPan = pMdlSeq.channel(0).panning
+        pMdlSeq.song.tickPattern = 0
+        pMdlSeq.song.tickPatternRow = 0
+        pMdlSeq.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PANNING_FINE_SLIDE
+        pMdlSeq.pattern(0).note(0, 0).operand = &H02
+        pMdlSeq.pattern(0).note(0, 0).effect2 = 0
+        pMdlSeq.pattern(0).note(0, 0).operand2 = 0
+        __MODPlayer_UpdateTick pMdlSeq
+        TEST_CHECK pMdlSeq.channel(0).panning > mdlStartPan, "MDL E2x pans right on silent channel"
+    NEXT mdlPass
+    MODPlayer_Finalize pMdlSeq
+    TEST_CASE_END
+
     TEST_CASE_BEGIN "MDLLoader: Reject incompatible formats and invalid headers"
     DIM pFail AS MODPlayer
     TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/Enigma.mod"), "MDLLoader rejects MOD"

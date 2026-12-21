@@ -13,7 +13,7 @@ A curated collection of format specifications, player tutorials, audio mixing gu
   - [Composer 669 (.669)](#composer-669-669)
   - [Farandole Composer (.far)](#farandole-composer-far)
   - [Scream Tracker 2 (.stm)](#scream-tracker-2-stm)
-  - [Reality Adlib Tracker (.rad)](#reality-adlib-tracker-rad)
+  - [Reality Adlib Tracker v1.0 (.rad)](#reality-adlib-tracker-v10-rad)
   - [UltraTracker (.ult)](#ultratracker-ult)
   - [Digitrakker (.mdl)](#digitrakker-mdl)
   - [Advanced Music Format (.amf)](#advanced-music-format-amf)
@@ -70,7 +70,9 @@ A curated collection of format specifications, player tutorials, audio mixing gu
 - [STM Effects Reference](references/stm-effects.txt) by *Future Crew*
 - [STMIK 1.1 Specification](references/STMIK%20v1.1%20%28.stx%29.txt) by *Claudio Matsuoka (Extended Module Player)*
 
-### Reality Adlib Tracker (.rad)
+### Reality Adlib Tracker v1.0 (.rad)
+
+> Only RAD v1.0 is supported by QB64 MOD Player.
 
 - [Reality AdLib Tracker File Format](references/Reality%20AdLib%20Tracker%20%28.rad%29.txt) by *Reality (from FileFormats List)*
 - [RAD Format Documentation](references/RAD.DOC) by *Shayde, Rogue & Void (Reality)*

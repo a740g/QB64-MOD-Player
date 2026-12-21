@@ -24,7 +24,7 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [Scream Tracker 2 Loader (`STMLoader.bi`)](#scream-tracker-2-loader-stmloaderbi)
   - [Farandole Composer Loader (`FARLoader.bi`)](#farandole-composer-loader-farloaderbi)
   - [Composer 669 Loader (`C669Loader.bi`)](#composer-669-loader-c669loaderbi)
-  - [Reality Adlib Tracker Loader (`RADLoader.bi`)](#reality-adlib-tracker-loader-radloaderbi)
+  - [Reality Adlib Tracker v1.0 Loader (`RADLoader.bi`)](#reality-adlib-tracker-v10-loader-radloaderbi)
   - [UltraTracker Loader (`ULTLoader.bi`)](#ultratracker-loader-ultloaderbi)
   - [Digitrakker Loader (`MDLLoader.bi`)](#digitrakker-loader-mdlloaderbi)
   - [Advanced Music Format Loader (`AMFLoader.bi`)](#advanced-music-format-loader-amfloaderbi)
@@ -77,7 +77,7 @@ CONST MODPLAYER_FORMAT_S3M~%  = 3~% ' Scream Tracker 3 (.S3M)
 CONST MODPLAYER_FORMAT_669~%  = 4~% ' Composer 669 / Extended 669 (.669)
 CONST MODPLAYER_FORMAT_MTM~%  = 5~% ' MultiTracker Module (.MTM)
 CONST MODPLAYER_FORMAT_FAR~%  = 6~% ' Farandole Composer (.FAR)
-CONST MODPLAYER_FORMAT_RAD~%  = 7~% ' Reality Adlib Tracker (.RAD)
+CONST MODPLAYER_FORMAT_RAD~%  = 7~% ' Reality Adlib Tracker v1.0 only (.RAD)
 CONST MODPLAYER_FORMAT_ULT~%  = 8~% ' UltraTracker (.ULT)
 CONST MODPLAYER_FORMAT_MDL~%  = 9~% ' Digitrakker (.MDL)
 CONST MODPLAYER_FORMAT_AMF~%  = 10~% ' Advanced Music Format (.AMF / DSMI / Asylum)
@@ -151,7 +151,7 @@ FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
 
 - **Description**: Loads and parses a tracker module file from disk.
   Automatically identifies the file format across all registered loaders
-  (FAR, S3M, MTM, STM, 669, RAD, ULT, MDL, AMF, MOD), auto-detects any
+  (FAR, S3M, MTM, STM, 669, RAD v1.0, ULT, MDL, AMF, MOD), auto-detects any
   StarTrekker companion instrument files (`.mod.nt`, `.nt`, `.as`), and
   delegates parsing to the appropriate format loader.
 - **Parameters**:
@@ -166,7 +166,7 @@ FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
 - **Description**: Parses a tracker module from an in-memory binary string.
-  Automatically tries registered loaders (FAR, S3M, MTM, STM, 669, RAD, ULT,
+  Automatically tries registered loaders (FAR, S3M, MTM, STM, 669, RAD v1.0, ULT,
   MDL, AMF, MOD) in sequence.
 - **Parameters**:
   - `player`: Target MOD player instance.
@@ -585,14 +585,14 @@ FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
   - `buffer`: In-memory binary representation of the module file.
 - **Returns**: `_TRUE` on successful parse; `_FALSE` if incompatible or invalid.
 
-### Reality Adlib Tracker Loader (`RADLoader.bi`)
+### Reality Adlib Tracker v1.0 Loader (`RADLoader.bi`)
 
 ```vb
 FUNCTION RADLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
 FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
-- **Supported Formats**: Reality Adlib Tracker v1.0 (`RAD by REALiTY!!`, version `0x10`) modules with
+- **Supported Formats**: Reality Adlib Tracker v1.0 only (`RAD by REALiTY!!`, version `0x10`) modules with
   song subtype `"RAD1"`, 9 OPL2 melody channels, 64 rows per pattern, up to 31 HSC 2-operator instruments, order lists
   up to 128 entries, slow-timer (~18.2 Hz) and standard (50 Hz) timing, and standard effects
   (portamento up/down, tone portamento, volume slide 1..99, set volume, pattern break, set speed).

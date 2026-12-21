@@ -3185,6 +3185,23 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
                         IF player.channel(nChannel).period > 0 THEN __MODPlayer_DoVibrato player, nChannel, _TRUE
                 END SELECT
             END IF
+        ELSE
+            ' Global volume and panning slides also apply on silent channels (e.g., MDL EAx/EBx, E1x/E2x).
+            FOR effSlot = 0 TO 1
+                IF effSlot = 1 THEN
+                    IF nEffect2 = 0 _ANDALSO nOperand2 = 0 THEN EXIT FOR
+                    nEffect = nEffect2
+                    nOperand = nOperand2
+                END IF
+
+                SELECT CASE nEffect
+                    CASE __MODPLAYER_FX_PANNING_FINE_SLIDE
+                        __MODPlayer_DoS3MPanningSlide player, nChannel, nOperand, _FALSE
+
+                    CASE __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+                        __MODPlayer_DoS3MGlobalVolumeSlide player, nChannel, nOperand, _FALSE
+                END SELECT
+            NEXT effSlot
         END IF
 
         IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO player.channel(nChannel).period > 0 _ANDALSO NOT player.channel(nChannel).noteDelayPending THEN
