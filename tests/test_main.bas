@@ -6499,6 +6499,12 @@ SUB Test_Online
     TEST_CHECK Online_IsSupportedURL("https://example.com/song.amd"), "Accepts .amd"
     TEST_CHECK Online_IsSupportedURL("https://example.com/song.gdm"), "Accepts .gdm"
     TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Epic%20Megagames%20MASI/A/song.psm"), "Accepts .psm"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.st26"), "Accepts .st26"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.ice"), "Accepts .ice"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.wow"), "Accepts .wow"
+    TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/SoundFX/A/song.sfx"), "Accepts .sfx"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.sa2"), "Accepts .sa2"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.sat"), "Accepts .sat"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=4#test.xm"), "Rejects .xm"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=5#test.it"), "Rejects .it"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=6"), "Rejects URL without extension"
@@ -6533,7 +6539,10 @@ SUB Test_Online
     TEST_CHECK ModLand_GetFormatDir(21) = "Ad%20Lib/AMusic/", "Format 21 is AMusic"
     TEST_CHECK ModLand_GetFormatDir(22) = "Digital%20Sound%20Interface%20Kit%20RIFF/", "Format 22 is DSIK RIFF"
     TEST_CHECK ModLand_GetFormatDir(23) = "Dynamic%20Studio%20Professional/", "Format 23 is Dynamic Studio"
-    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "General%20DigiMusic/", "Last format is General%20DigiMusic/"
+    TEST_CHECK ModLand_GetFormatDir(24) = "General%20DigiMusic/", "Format 24 is General%20DigiMusic/"
+    TEST_CHECK ModLand_GetFormatDir(25) = "SoundFX/", "Format 25 is SoundFX/"
+    TEST_CHECK ModLand_GetFormatDir(26) = "Ad%20Lib/Surprise%21%20AdLib%20Tracker/", "Format 26 is Surprise! AdLib Tracker"
+    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "Ad%20Lib/Surprise%21%20AdLib%20Tracker%202.0/", "Last format is Surprise! AdLib Tracker 2.0"
     TEST_CHECK ModLand_GetFormatDir(99) = "", "Out-of-range format index returns empty"
 
     DIM mlDirHtml AS STRING
@@ -6957,7 +6966,7 @@ SUB Test_UI_Views
     TUI_End
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "UI_Views: Format names for all 18 formats"
+    TEST_CASE_BEGIN "UI_Views: Format names for all 21 formats"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_STX) = "STX", "Format name STX"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_OKT) = "OKT", "Format name OKT"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_DSM) = "DSM", "Format name DSM"
@@ -6966,6 +6975,9 @@ SUB Test_UI_Views
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_AMD) = "AMD", "Format name AMD"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_GDM) = "GDM", "Format name GDM"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_PSM) = "PSM", "Format name PSM"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_ST26) = "ST26", "Format name ST26"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_SFX) = "SFX", "Format name SFX"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_SA2) = "SA2", "Format name SA2"
     TEST_CASE_END
 END SUB
 
@@ -7361,6 +7373,150 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.pattern(p.order(0)).note(0, 1).volume = 52, "PSM16 volume 52 preserved without +1 bias"
     TEST_CHECK p.channel(0).defaultPanning = 187, "PSM16 pan 4 inverts to right (11 * 17 = 187)"
     TEST_CHECK p.channel(1).defaultPanning = 68, "PSM16 pan 11 inverts to left (4 * 17 = 68)"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "Tier1NewLoaders: Synthetic ST26/ICE, SFX, SA2, WOW & rejection"
+    DIM badBuf AS STRING: badBuf = STRING$(200, "Z")
+    TEST_CHECK_FALSE ST26Loader_LoadFromMemory(p, badBuf), "ST26 rejects garbage"
+    TEST_CHECK_FALSE SFXLoader_LoadFromMemory(p, badBuf), "SFX rejects garbage"
+    TEST_CHECK_FALSE SA2Loader_LoadFromMemory(p, badBuf), "SA2 rejects garbage"
+
+    ' Synthetic IT10 (Ice Tracker) with Ice Speed F63 and F30 -> speed 3
+    DIM st26Hdr AS STRING: st26Hdr = "IceTest" + STRING$(13, 0)
+    DIM st26Ins AS STRING: st26Ins = STRING$(31 * 30, 0)
+    ' Inst 1 length = 4 words (8 bytes), vol = 40
+    ASC(st26Ins, 23) = 0: ASC(st26Ins, 24) = 4: ASC(st26Ins, 26) = 40
+    DIM st26Ord AS STRING: st26Ord = CHR$(1) + CHR$(1) + STRING$(512, 0) ' songLen=1, numTrk=1, track 0 x4
+    DIM st26Trk AS STRING: st26Trk = STRING$(256, 0)
+    ' Row 0 ch 0: period 428 (&H01AC), inst 1, effect F63 (Ice Speed 6/3)
+    ASC(st26Trk, 1) = &H01: ASC(st26Trk, 2) = &HAC: ASC(st26Trk, 3) = &H1F: ASC(st26Trk, 4) = &H63
+    ' Row 1 ch 0: effect F30 (must convert to speed 3, not BPM 48)
+    ASC(st26Trk, 5) = 0: ASC(st26Trk, 6) = 0: ASC(st26Trk, 7) = &H0F: ASC(st26Trk, 8) = &H30
+    DIM st26Buf AS STRING: st26Buf = st26Hdr + st26Ins + st26Ord + "IT10" + st26Trk + STRING$(8, 64)
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, st26Buf), "Load synthetic IT10"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_ST26 AND p.song.subtype = "IT10", "IT10 format/subtype"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_ICE_SPEED AND p.pattern(0).note(0, 0).operand = &H63, "IT10 F63 -> ICE_SPEED"
+    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_SPEED AND p.pattern(0).note(1, 0).operand = 3, "IT10 F30 -> SPEED 3"
+    MODPlayer_Play p
+    p.song.tickPattern = 0: p.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.song.speed = 6 AND p.song.iceSpeed1 = 6 AND p.song.iceSpeed2 = 3, "Ice Speed row 0 sets speed 6 and caches 6/3"
+    p.song.iceSpeedToggle = NOT p.song.iceSpeedToggle
+    TEST_CHECK p.song.iceSpeedToggle = _TRUE, "Ice Speed parity toggles for next row"
+    p.song.tickPatternRow = 1
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.song.speed = 3 AND p.song.iceSpeed2 = 0, "F30 overrides speed to 3 and clears Ice Speed"
+    MODPlayer_Finalize p
+
+    ' Synthetic SFX v1.3 (15 samples) with 5xx/6xx/7xx/8xx effects
+    DIM sfxBuf AS STRING
+    sfxBuf = MKL$(0) ' placeholder overwritten below
+    sfxBuf = CHR$(0) + CHR$(0) + CHR$(0) + CHR$(8) + STRING$(14 * 4, 0) ' insSize(0)=8 BE
+    sfxBuf = sfxBuf + "SONG" + CHR$(&H38) + CHR$(&H85) + STRING$(14, 0) ' delay = 14469 -> BPM ~122
+    DIM sfxIns AS STRING: sfxIns = STRING$(15 * 30, 0)
+    ASC(sfxIns, 26) = 40 ' inst 1 default vol = 40
+    sfxBuf = sfxBuf + sfxIns + CHR$(1) + CHR$(0) + STRING$(128, 0) ' songLen=1, restart=0, orders=0
+    DIM sfxPat AS STRING: sfxPat = STRING$(1024, 0)
+    ' Row 0 ch 0: period 428, inst 1, fx 5 op 10 (+10 vol -> 50)
+    ASC(sfxPat, 1) = &H01: ASC(sfxPat, 2) = &HAC: ASC(sfxPat, 3) = &H15: ASC(sfxPat, 4) = 10
+    ' Row 1 ch 0: fx 6 op 15 (-15 vol -> 25)
+    ASC(sfxPat, 17) = 0: ASC(sfxPat, 18) = 0: ASC(sfxPat, 19) = &H06: ASC(sfxPat, 20) = 15
+    ' Row 2 ch 0: fx 7 op 20 (period + 20)
+    ASC(sfxPat, 33) = 0: ASC(sfxPat, 34) = 0: ASC(sfxPat, 35) = &H07: ASC(sfxPat, 36) = 20
+    ' Row 3 ch 0: fx 8 op 10 (period - 10)
+    ASC(sfxPat, 49) = 0: ASC(sfxPat, 50) = 0: ASC(sfxPat, 51) = &H08: ASC(sfxPat, 52) = 10
+    sfxBuf = sfxBuf + sfxPat + STRING$(8, 32)
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, sfxBuf), "Load synthetic SFX v1.3"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SFX AND p.song.subtype = "SFX1", "SFX1 format/subtype"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SFX_VOL_ADD, "SFX 5xx mapped"
+    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_SFX_VOL_SUB, "SFX 6xx mapped"
+    TEST_CHECK p.pattern(0).note(2, 0).effect = __MODPLAYER_FX_SFX_PITCH_ADD, "SFX 7xx mapped"
+    TEST_CHECK p.pattern(0).note(3, 0).effect = __MODPLAYER_FX_SFX_PITCH_SUB, "SFX 8xx mapped"
+    MODPlayer_Play p
+    p.song.tickPattern = 0: p.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.channel(0).volume = 50, "SFX 5xx sets inst vol 40 + 10 = 50"
+    p.song.tickPatternRow = 1
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.channel(0).volume = 25, "SFX 6xx sets inst vol 40 - 15 = 25"
+    DIM sfxBasePer AS LONG: sfxBasePer = p.channel(0).period
+    p.song.tickPatternRow = 2
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.channel(0).portamentoTo = sfxBasePer + 20, "SFX 7xx targets base period + 20"
+    __MODPlayer_UpdateTick p
+    TEST_CHECK p.channel(0).period = sfxBasePer + 2, "SFX 7xx slides by 2 period units/tick"
+    MODPlayer_Finalize p
+
+    ' Synthetic SA2 v9 verifying active channel mask preservation and hex->BCD pattern break
+    DIM sa2Buf AS STRING
+    sa2Buf = "SAdT" + CHR$(9) + STRING$(31 * 15, 0) + STRING$(29 * 17, 0) + STRING$(3, 0) + STRING$(128, 0)
+    sa2Buf = sa2Buf + MKI$(1) + CHR$(1) + CHR$(0) + MKI$(125) ' nop=1, len=1, rst=0, bpm=125
+    sa2Buf = sa2Buf + STRING$(512, 0) ' arplist + arpcmd
+    DIM sa2TO AS STRING: sa2TO = STRING$(576, 0): ASC(sa2TO, 1) = 1
+    sa2Buf = sa2Buf + sa2TO + MKI$(&H8000) ' only channel 0 active
+    DIM sa2Trk AS STRING: sa2Trk = STRING$(192, 0)
+    ' Row 0: note=48, inst=1, fx=13 (pattern break), param=0x10 (16 decimal -> BCD 0x16)
+    ASC(sa2Trk, 1) = 96: ASC(sa2Trk, 2) = &H1D: ASC(sa2Trk, 3) = &H10
+    sa2Buf = sa2Buf + sa2Trk
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, sa2Buf), "Load synthetic SA2 v9"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT9", "SA2 v9 format/subtype"
+    TEST_CHECK p.channel(0).isMuted = _FALSE AND p.channel(1).isMuted = _TRUE, "SA2 v9 active channel mask applied"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PATTERN_BREAK AND p.pattern(0).note(0, 0).operand = &H16, "SA2 D10 hex->BCD &H16"
+    MODPlayer_Play p
+    TEST_CHECK p.channel(0).isMuted = _FALSE AND p.channel(1).isMuted = _TRUE, "SA2 v9 active mask preserved on Play"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "Tier1NewLoaders: Real sample files load across ST26, WOW, SFX, SA2/SAT"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/st26/doitnow.mod"), "Load doitnow.mod (ST26)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_ST26 AND p.song.subtype = "ST26", "ST26 format/subtype"
+    TEST_CHECK p.song.channels = 4 AND p.song.orders = 67 AND p.song.patterns = 67, "ST26 geometry"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/st26/interactive.mod"), "Load interactive.mod (ST26)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_ST26, "ST26 interactive format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/st26/astralwarp.mod"), "Load astralwarp.mod (ST26)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_ST26, "ST26 astralwarp format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/wow/acidfunk.wow"), "Load acidfunk.wow (WOW 8-ch)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_MOD AND p.song.subtype = "WOW ", "WOW subtype"
+    TEST_CHECK p.song.channels = 8 AND p.song.orders = 21 AND p.song.patterns = 15, "WOW 8-ch geometry"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sfx/silverstone.sfx"), "Load silverstone.sfx"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SFX AND p.song.subtype = "SFX1", "SFX silverstone subtype"
+    TEST_CHECK p.song.channels = 4 AND p.song.orders = 9 AND p.song.patterns = 8, "SFX silverstone geometry"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sfx/smooth criminal.sfx"), "Load smooth criminal.sfx"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SFX AND p.song.subtype = "SFX1", "SFX smooth criminal subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sfx/heavy-metal.sfx"), "Load heavy-metal.sfx"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SFX AND p.song.subtype = "SFX1", "SFX heavy-metal subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sa2/alpha.sa2"), "Load alpha.sa2 (v9)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT9", "SA2 alpha SAT9"
+    TEST_CHECK p.song.channels = 9 AND p.song.orders = 15 AND p.song.patterns = 15, "SA2 alpha geometry"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sa2/amanita.sa2"), "Load amanita.sa2 (v8)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT8", "SA2 amanita SAT8"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sa2/behind the walls.sa2"), "Load behind the walls.sa2 (v9)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT9", "SA2 behind the walls SAT9"
+    TEST_CHECK p.song.caption = "Behind the ... walls", "SA2 quoted title extraction"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/sa2/dealers.sat"), "Load dealers.sat (v1)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT1", "SA2 dealers SAT1"
+    TEST_CHECK p.song.defaultBPM = 125, "SA2 v1 CPS 50 converts to 125 BPM"
     MODPlayer_Finalize p
     TEST_CASE_END
 END SUB

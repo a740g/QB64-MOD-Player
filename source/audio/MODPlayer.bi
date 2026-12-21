@@ -30,6 +30,9 @@ CONST MODPLAYER_FORMAT_HSC~% = 15~%
 CONST MODPLAYER_FORMAT_AMD~% = 16~%
 CONST MODPLAYER_FORMAT_GDM~% = 17~%
 CONST MODPLAYER_FORMAT_PSM~% = 18~%
+CONST MODPLAYER_FORMAT_ST26~% = 19~%
+CONST MODPLAYER_FORMAT_SFX~% = 20~%
+CONST MODPLAYER_FORMAT_SA2~% = 21~%
 
 CONST __MODPLAYER_NOTE_NONE~%% = 132~%% ' Note will be set to this when there is nothing
 CONST __MODPLAYER_NOTE_KEY_OFF~%% = 133~%% ' We'll use this in a future version
@@ -146,6 +149,12 @@ CONST __MODPLAYER_FX_FM_FINE_VOL_DOWN~%% = 65~%% ' AMD E5x: fine volume down
 CONST __MODPLAYER_FX_FM_FINE_SLIDE_UP~%% = 66~%% ' AMD E6x: row-tick pitch slide up
 CONST __MODPLAYER_FX_FM_FINE_SLIDE_DOWN~%% = 67~%% ' AMD E7x: row-tick pitch slide down
 CONST __MODPLAYER_FX_HSC_FADE_IN~%% = 68~%% ' HSC 03: fade main volume in over 32 rows
+CONST __MODPLAYER_FX_ICE_SPEED~%% = 69~%% ' ST26/Ice Tracker Fxy: alternating even/odd row speed
+CONST __MODPLAYER_FX_SFX_VOL_ADD~%% = 70~%% ' SoundFX 5xx: inst volume + xx
+CONST __MODPLAYER_FX_SFX_VOL_SUB~%% = 71~%% ' SoundFX 6xx: inst volume - xx
+CONST __MODPLAYER_FX_SFX_PITCH_ADD~%% = 72~%% ' SoundFX 7xx: slide period to base + xx
+CONST __MODPLAYER_FX_SFX_PITCH_SUB~%% = 73~%% ' SoundFX 8xx: slide period to base - xx
+CONST __MODPLAYER_FX_SA2_VOL_SET~%% = 74~%% ' SA2 Cxx: set both carrier & modulator volume (0..63)
 CONST __MODPLAYER_MAX_ENV_POINTS~%% = 15~%% ' Maximum envelope nodes per Digitrakker envelope
 CONST __MODPLAYER_MAX_ENVELOPES~%% = 64~%% ' Maximum envelopes per type (VE/PE/FE)
 
@@ -219,6 +228,8 @@ TYPE __MODPlayerInstrument
     mdlVibDepth AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato depth (0-255)
     mdlVibSweep AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato sweep (0-255)
     mdlVibForm AS _UNSIGNED _BYTE ' Digitrakker auto-vibrato waveform (0=sine, 1=ramp, 2=square)
+    sa2ArpStart AS _UNSIGNED _BYTE ' SA2 special arpeggio list start index (0 = disabled)
+    sa2ArpSpeed AS _UNSIGNED _BYTE ' SA2 special arpeggio tick speed
 END TYPE
 
 TYPE __MODPlayerChannel
@@ -321,6 +332,8 @@ TYPE __MODPlayerChannel
     fmVolMod AS _BYTE ' Explicit HSC/AMD modulator attenuation override (0..63), or -1 if default
     fmVolCar AS _BYTE ' Explicit HSC/AMD carrier attenuation override (0..63), or -1 if default
     fmFeedback AS _BYTE ' Explicit HSC feedback override (0..7), or -1 if instrument default
+    sa2ArpPos AS _UNSIGNED _BYTE ' SA2 active arpeggio list position
+    sa2ArpSpdCnt AS _UNSIGNED _BYTE ' SA2 active arpeggio tick countdown
 END TYPE
 
 TYPE __MODPlayerSong
@@ -369,6 +382,10 @@ TYPE __MODPlayerSong
     usePTMVolTable AS _BYTE ' Apply PolyTracker non-linear output volume table
     oplRegBD AS _UNSIGNED _BYTE ' Cached OPL2 register 0xBD state (tremolo/vibrato depth + rhythm bits)
     hscFadeRow AS _UNSIGNED _BYTE ' HSC 03 fade-in row counter (0 = inactive, 1..32 = ramping)
+    iceSpeed1 AS _UNSIGNED _BYTE ' ST26/Ice Tracker alternating even-row speed (0 = disabled)
+    iceSpeed2 AS _UNSIGNED _BYTE ' ST26/Ice Tracker alternating odd-row speed (0 = disabled)
+    iceSpeedToggle AS _BYTE ' ST26/Ice Tracker current parity flag
+    sa2HasSpecialArp AS _BYTE ' True when SA2 module includes special arpeggio tables
     isStereo AS _BYTE ' true if song uses stereo panning, false for mono
     pcmMasterGain AS SINGLE ' S3M master volume and channel attenuation multiplier for PCM channels
     fmMasterGain AS SINGLE ' OPL FM mixer gain multiplier (attenuated for mono)
@@ -386,6 +403,8 @@ TYPE MODPlayer
     _DYNAMIC mdlPanEnv(0 TO 0) AS __MODPlayerEnvelope
     _DYNAMIC mdlFrqEnv(0 TO 0) AS __MODPlayerEnvelope
     mdlHasEnvelopes AS _BYTE
+    sa2ArpList(0 TO 255) AS _UNSIGNED _BYTE
+    sa2ArpCmd(0 TO 255) AS _UNSIGNED _BYTE
     initialized AS _BYTE
 END TYPE
 

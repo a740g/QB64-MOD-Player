@@ -4,7 +4,7 @@ A high-performance tracker music player and library written in [QB64-PE](https:/
 
 Supports classic module formats:
 
-- **MOD**: ProTracker, SoundTracker, StarTrekker (1 to 99 channels, AM synth)
+- **MOD**: ProTracker, SoundTracker, StarTrekker, Mod's Grave (`.WOW` 8-ch) (1 to 99 channels, AM synth)
 - **S3M**: Scream Tracker 3 (digital audio + OPL2 FM)
 - **MTM**: MultiTracker
 - **669**: Composer 669
@@ -22,6 +22,9 @@ Supports classic module formats:
 - **AMD**: AMusic Adlib Tracker (OPL2 FM)
 - **GDM**: General Digital Music v1.0
 - **PSM**: Epic MegaGames MASI / Sinaria / MASI 16
+- **ST26**: Soundtracker v2.6 / Ice Tracker (`.ST26`, `.ICE`)
+- **SFX**: SoundFX v1.3 / v2.0 (`.SFX`)
+- **SA2**: Surprise! AdLib Tracker v1-v9 (`.SA2`, `.SAT`, OPL2 FM)
 
 ---
 

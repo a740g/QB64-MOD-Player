@@ -128,6 +128,29 @@ FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
         CASE "FEST", "FIST", "LARD", "M!K!", "M&K!", "M.K.", "N.T.", "NSMS", "PATT"
             player.song.channels = 4
             player.song.instruments = 31
+            ' Detect Mod's Grave 8-channel WOW files (M.K. signature, restart=0, 8-ch exact size)
+            IF player.song.subtype = "M.K." _ANDALSO StringFile_GetSize(memFile) >= 1084 _ANDALSO ASC(buffer, 952) = 0 THEN
+                DIM wowMaybe AS _BYTE: wowMaybe = _TRUE
+                DIM wowSmpTotal AS _UNSIGNED LONG: wowSmpTotal = 0
+                DIM wowIdx AS LONG
+                FOR wowIdx = 0 TO 30
+                    DIM wowFt AS _UNSIGNED _BYTE: wowFt = ASC(buffer, 20 + wowIdx * 30 + 25)
+                    DIM wowVol AS _UNSIGNED _BYTE: wowVol = ASC(buffer, 20 + wowIdx * 30 + 26)
+                    IF wowFt <> 0 _ORELSE (wowVol <> 64 _ANDALSO wowVol <> 0) THEN wowMaybe = _FALSE
+                    wowSmpTotal = wowSmpTotal + (CLNG(ASC(buffer, 20 + wowIdx * 30 + 23)) * 256& + CLNG(ASC(buffer, 20 + wowIdx * 30 + 24))) * 2&
+                NEXT wowIdx
+                IF wowMaybe THEN
+                    DIM wowMaxPat AS LONG: wowMaxPat = 0
+                    FOR wowIdx = 0 TO 127
+                        DIM wowOrd AS _UNSIGNED _BYTE: wowOrd = ASC(buffer, 953 + wowIdx)
+                        IF wowOrd > wowMaxPat THEN wowMaxPat = wowOrd
+                    NEXT wowIdx
+                    IF (1084& + CLNG(wowMaxPat + 1) * 2048& + wowSmpTotal) = (StringFile_GetSize(memFile) AND &HFFFFFFFE~&) THEN
+                        player.song.channels = 8
+                        player.song.subtype = "WOW "
+                    END IF
+                END IF
+            END IF
         CASE "OCTA", "OKTA"
             player.song.channels = 8
             player.song.instruments = 31

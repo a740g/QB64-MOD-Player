@@ -16,8 +16,8 @@ $VERSIONINFO:OriginalFilename='QB64MODPlayer.exe'
 $VERSIONINFO:ProductName='QB64 MOD Player'
 $VERSIONINFO:Web='https://github.com/a740g'
 $VERSIONINFO:Comments='https://github.com/a740g'
-$VERSIONINFO:FILEVERSION#=3,4,2,0
-$VERSIONINFO:PRODUCTVERSION#=3,4,2,0
+$VERSIONINFO:FILEVERSION#=3,5,0,0
+$VERSIONINFO:PRODUCTVERSION#=3,5,0,0
 $EXEICON:'./QB64MODPlayer.ico'
 
 _DEFINE A-Z AS LONG
@@ -50,7 +50,7 @@ $COLOR:0
 
 CONST APP_NAME = "QB64 MOD Player"
 CONST APP_FRAME_RATE& = 60&
-CONST APP_TRACKER_FILE_PATTERNS = "*.mod|*.MOD|*.Mod|*.mtm|*.MTM|*.Mtm|*.s3m|*.S3M|*.S3m|*.far|*.FAR|*.Far|*.stm|*.STM|*.Stm|*.669|*.rad|*.RAD|*.Rad|*.ult|*.ULT|*.Ult|*.mdl|*.MDL|*.Mdl|*.amf|*.AMF|*.Amf|*.stk|*.STK|*.Stk|*.m15|*.M15|*.stx|*.STX|*.Stx|*.okt|*.OKT|*.Okt|*.okta|*.OKTA|*.Okta|*.dsm|*.DSM|*.Dsm|*.ptm|*.PTM|*.Ptm|*.hsc|*.HSC|*.Hsc|*.amd|*.AMD|*.Amd|*.gdm|*.GDM|*.Gdm|*.psm|*.PSM|*.Psm"
+CONST APP_TRACKER_FILE_PATTERNS = "*.mod|*.MOD|*.Mod|*.mtm|*.MTM|*.Mtm|*.s3m|*.S3M|*.S3m|*.far|*.FAR|*.Far|*.stm|*.STM|*.Stm|*.669|*.rad|*.RAD|*.Rad|*.ult|*.ULT|*.Ult|*.mdl|*.MDL|*.Mdl|*.amf|*.AMF|*.Amf|*.stk|*.STK|*.Stk|*.m15|*.M15|*.stx|*.STX|*.Stx|*.okt|*.OKT|*.Okt|*.okta|*.OKTA|*.Okta|*.dsm|*.DSM|*.Dsm|*.ptm|*.PTM|*.Ptm|*.hsc|*.HSC|*.Hsc|*.amd|*.AMD|*.Amd|*.gdm|*.GDM|*.Gdm|*.psm|*.PSM|*.Psm|*.st26|*.ST26|*.ice|*.ICE|*.Ice|*.wow|*.WOW|*.Wow|*.sfx|*.SFX|*.Sfx|*.sa2|*.SA2|*.Sa2|*.sat|*.SAT|*.Sat"
 
 ' Global state variables
 DIM GlobalPlaylist AS Playlist

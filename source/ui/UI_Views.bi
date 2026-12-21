@@ -119,6 +119,9 @@ FUNCTION UI_GetFormatName$ (fmt AS _UNSIGNED INTEGER)
         CASE MODPLAYER_FORMAT_AMD: UI_GetFormatName = "AMD"
         CASE MODPLAYER_FORMAT_GDM: UI_GetFormatName = "GDM"
         CASE MODPLAYER_FORMAT_PSM: UI_GetFormatName = "PSM"
+        CASE MODPLAYER_FORMAT_ST26: UI_GetFormatName = "ST26"
+        CASE MODPLAYER_FORMAT_SFX: UI_GetFormatName = "SFX"
+        CASE MODPLAYER_FORMAT_SA2: UI_GetFormatName = "SA2"
         CASE ELSE: UI_GetFormatName = "???"
     END SELECT
 END FUNCTION

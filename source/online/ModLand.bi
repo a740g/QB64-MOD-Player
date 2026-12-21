@@ -10,7 +10,7 @@ $INCLUDEONCE
 '$INCLUDE:'Online.bi'
 
 CONST MODLAND_BASE_URL = "https://ftp.modland.com/pub/modules/"
-CONST MODLAND_FORMAT_COUNT& = 24&
+CONST MODLAND_FORMAT_COUNT& = 27&
 
 TYPE ModLandCache
     loaded(1 TO MODLAND_FORMAT_COUNT) AS _BYTE
@@ -47,6 +47,9 @@ FUNCTION ModLand_GetFormatDir (idx AS LONG) AS STRING
         CASE 22: ModLand_GetFormatDir = "Digital%20Sound%20Interface%20Kit%20RIFF/"
         CASE 23: ModLand_GetFormatDir = "Dynamic%20Studio%20Professional/"
         CASE 24: ModLand_GetFormatDir = "General%20DigiMusic/"
+        CASE 25: ModLand_GetFormatDir = "SoundFX/"
+        CASE 26: ModLand_GetFormatDir = "Ad%20Lib/Surprise%21%20AdLib%20Tracker/"
+        CASE 27: ModLand_GetFormatDir = "Ad%20Lib/Surprise%21%20AdLib%20Tracker%202.0/"
     END SELECT
 END FUNCTION
 

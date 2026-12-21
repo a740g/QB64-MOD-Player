@@ -36,6 +36,9 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [AMusic Adlib Tracker Loader (`AMDLoader.bi`)](#amusic-adlib-tracker-loader-amdloaderbi)
   - [General Digital Music Loader (`GDMLoader.bi`)](#general-digital-music-loader-gdmloaderbi)
   - [Epic MegaGames MASI Loader (`PSMLoader.bi`)](#epic-megagames-masi-loader-psmloaderbi)
+  - [Soundtracker v2.6 / Ice Tracker Loader (`ST26Loader.bi`)](#soundtracker-v26--ice-tracker-loader-st26loaderbi)
+  - [SoundFX Loader (`SFXLoader.bi`)](#soundfx-loader-sfxloaderbi)
+  - [Surprise! AdLib Tracker Loader (`SA2Loader.bi`)](#surprise-adlib-tracker-loader-sa2loaderbi)
 - [Software Synthesizer API (`SoftSynth.bi`)](#software-synthesizer-api-softsynthbi)
   - [Constants](#softsynth-constants)
   - [Types](#softsynth-types)
@@ -97,6 +100,9 @@ CONST MODPLAYER_FORMAT_HSC~%  = 15~% ' HSC-Tracker OPL2 (.HSC)
 CONST MODPLAYER_FORMAT_AMD~%  = 16~% ' AMusic Adlib Tracker OPL2 (.AMD)
 CONST MODPLAYER_FORMAT_GDM~%  = 17~% ' General Digital Music v1.0 (.GDM)
 CONST MODPLAYER_FORMAT_PSM~%  = 18~% ' Epic MegaGames MASI / Sinaria / MASI 16 (.PSM)
+CONST MODPLAYER_FORMAT_ST26~% = 19~% ' Soundtracker v2.6 / Ice Tracker (.ST26 / .ICE)
+CONST MODPLAYER_FORMAT_SFX~%  = 20~% ' SoundFX v1.3 / v2.0 (.SFX)
+CONST MODPLAYER_FORMAT_SA2~%  = 21~% ' Surprise! AdLib Tracker v1-v9 (.SA2 / .SAT)
 ```
 
 ### MODPlayer Types
@@ -168,7 +174,8 @@ FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
 - **Description**: Loads and parses a tracker module file from disk.
   Automatically identifies the file format across all registered loaders
   (FAR, S3M, MTM, STX, STM, 669, RAD v1.0, ULT, MDL, AMF, OKT, DSM, PTM, GDM,
-  PSM, AMD, MOD, and HSC strictly last), auto-detects any
+  PSM, AMD, ST26, SFX, SA2, MOD including Mod's Grave `.WOW`, and HSC strictly
+  last), auto-detects any
   StarTrekker companion instrument files (`.mod.nt`, `.nt`, `.as`), and
   delegates parsing to the appropriate format loader.
 - **Parameters**:
@@ -184,7 +191,8 @@ FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 
 - **Description**: Parses a tracker module from an in-memory binary string.
   Automatically tries registered loaders (FAR, S3M, MTM, STX, STM, 669,
-  RAD v1.0, ULT, MDL, AMF, OKT, DSM, PTM, GDM, PSM, AMD, MOD, HSC) in sequence.
+  RAD v1.0, ULT, MDL, AMF, OKT, DSM, PTM, GDM, PSM, AMD, ST26, SFX, SA2, MOD,
+  HSC) in sequence.
 - **Parameters**:
   - `player`: Target MOD player instance.
   - `buffer`: In-memory binary representation of the module file.
@@ -739,6 +747,33 @@ FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
 - **Supported Formats**: Both IFF `"PSM "` (Epic MegaGames MASI & Sinaria, with 4x Epic effect scaling and `fxp >> 4` fix for `0x10`) and classic `"PSM\xFE"` (MASI 16 with sample deduplication, bidirectional loops, and dual-effect commands `16`/`17`/`22`/`23`) `.PSM` modules using 8-bit delta PCM.
+
+### Soundtracker v2.6 / Ice Tracker Loader (`ST26Loader.bi`)
+
+```vb
+FUNCTION ST26Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION ST26Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Soundtracker v2.6 (`MTN\0`) and Ice Tracker (`IT10`) 4-channel modules with independent per-channel 64-row track orders and alternating even/odd row Ice Speed (`Fxy` with both nibbles non-zero; `Fx0` treated as speed `x`).
+
+### SoundFX Loader (`SFXLoader.bi`)
+
+```vb
+FUNCTION SFXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION SFXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Amiga SoundFX v1.3 (15 samples) and v2.0 (31 samples) 4-channel `.SFX` modules with `delay`-derived BPM, byte loop starts / word loop lengths, and native `5xx`/`6xx` instrument-relative volume offset and `7xx`/`8xx` 2-unit/tick period slides.
+
+### Surprise! AdLib Tracker Loader (`SA2Loader.bi`)
+
+```vb
+FUNCTION SA2Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION SA2Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Surprise! AdLib Tracker (`SAdT`) versions 1 through 9 (`.SA2`, `.SAT`) 9-channel OPL2 FM modules, supporting v1-v6 5-byte patterns with CPS-to-BPM conversion, v7 3-byte interleaved patterns, v8/v9 track-major patterns with `trackord` table, v9 active channel mask, quoted title extraction, special arpeggio list/commands, and carrier/modulator volume control (`Cxx`).
 
 ---
 

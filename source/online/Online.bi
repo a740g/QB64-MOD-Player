@@ -36,7 +36,7 @@ END FUNCTION
 FUNCTION Online_IsSupportedURL (url AS STRING) AS _BYTE
     DIM ext AS STRING: ext = LCASE$(Pathname_GetFileExtension(url))
     SELECT CASE ext
-        CASE ".mod", ".mtm", ".s3m", ".far", ".stm", ".669", ".rad", ".ult", ".mdl", ".amf", ".stk", ".m15", ".stx", ".okt", ".okta", ".dsm", ".ptm", ".hsc", ".amd", ".gdm", ".psm"
+        CASE ".mod", ".mtm", ".s3m", ".far", ".stm", ".669", ".rad", ".ult", ".mdl", ".amf", ".stk", ".m15", ".stx", ".okt", ".okta", ".dsm", ".ptm", ".hsc", ".amd", ".gdm", ".psm", ".st26", ".ice", ".wow", ".sfx", ".sa2", ".sat"
             Online_IsSupportedURL = _TRUE
     END SELECT
 END FUNCTION
