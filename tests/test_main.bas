@@ -272,6 +272,53 @@ SUB Test_SoftSynth
 
     SoftSynth_Finalize synthBidi
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "SoftSynth: Linear pan law and direct linear interpolation"
+    DIM synthLin AS SoftSynth
+    TEST_REQUIRE SoftSynth_Initialize(synthLin), "Initialize synthLin"
+    SoftSynth_SetTotalVoices synthLin, 1
+
+    ' Verify linear pan law gains at hard left, center, mid-right, and hard right
+    SoftSynth_SetVoiceBalance synthLin, 0, -1.0!
+    TEST_CHECK ABS(synthLin.voices(0).leftGain - 1.0!) < 0.0001! AND ABS(synthLin.voices(0).rightGain - 0.0!) < 0.0001!, "Hard left pan gains = (1.0, 0.0)"
+    SoftSynth_SetVoiceBalance synthLin, 0, 0.0!
+    TEST_CHECK ABS(synthLin.voices(0).leftGain - 0.5!) < 0.0001! AND ABS(synthLin.voices(0).rightGain - 0.5!) < 0.0001!, "Center pan gains = (0.5, 0.5)"
+    SoftSynth_SetVoiceBalance synthLin, 0, 0.5!
+    TEST_CHECK ABS(synthLin.voices(0).leftGain - 0.25!) < 0.0001! AND ABS(synthLin.voices(0).rightGain - 0.75!) < 0.0001!, "Pan +0.5 gains = (0.25, 0.75)"
+    SoftSynth_SetVoiceBalance synthLin, 0, 1.0!
+    TEST_CHECK ABS(synthLin.voices(0).leftGain - 0.0!) < 0.0001! AND ABS(synthLin.voices(0).rightGain - 1.0!) < 0.0001!, "Hard right pan gains = (0.0, 1.0)"
+
+    ' Load 4 float frames: 0.0, 0.4, 0.8, 0.0
+    DIM linRaw AS STRING: linRaw = MKS$(0.0!) + MKS$(0.4!) + MKS$(0.8!) + MKS$(0.0!)
+    SoftSynth_LoadSound synthLin, 0, linRaw, 4, 1
+    SoftSynth_SetVoiceBalance synthLin, 0, 0.0!
+    SoftSynth_SetVoiceVolume synthLin, 0, 1.0!
+
+    ' Half-speed forward: positions 0.0, 0.5, 1.0, 1.5 -> 0.0, 0.2, 0.4, 0.6 (scaled by 0.5 center pan)
+    SoftSynth_SetVoiceFrequency synthLin, 0, SoftSynth_GetSampleRate(synthLin) \ 2
+    SoftSynth_PlayVoice synthLin, 0, 0, 0, SOFTSYNTH_VOICE_PLAY_FORWARD, 0, 4
+    SoftSynth_Render synthLin, 4
+    TEST_CHECK ABS(synthLin.soundBuffer(0) - 0.0!) < 0.001!, "Frame 0 (pos 0.0) = 0.0"
+    TEST_CHECK ABS(synthLin.soundBuffer(2) - 0.1!) < 0.001!, "Frame 1 (pos 0.5) interpolates directly to 0.2 * 0.5"
+    TEST_CHECK ABS(synthLin.soundBuffer(4) - 0.2!) < 0.001!, "Frame 2 (pos 1.0) = 0.4 * 0.5"
+    TEST_CHECK ABS(synthLin.soundBuffer(6) - 0.3!) < 0.001!, "Frame 3 (pos 1.5) interpolates directly to 0.6 * 0.5"
+    TEST_CHECK ABS(synthLin.soundBuffer(2) - synthLin.soundBuffer(3)) < 0.0001!, "Center pan produces equal L/R output"
+
+    ' Pitch > 1.0 (2.5x): positions 0.0 -> 2.5 (between frames 2 and 3, NOT 0 and 2)
+    SoftSynth_SetVoiceFrequency synthLin, 0, CLNG(CSNG(SoftSynth_GetSampleRate(synthLin)) * 2.5!)
+    SoftSynth_PlayVoice synthLin, 0, 0, 0, SOFTSYNTH_VOICE_PLAY_FORWARD, 0, 4
+    SoftSynth_Render synthLin, 2
+    TEST_CHECK ABS(synthLin.soundBuffer(2) - 0.2!) < 0.01!, "Pitch > 1.0 interpolates adjacent frames (2 and 3)"
+
+    ' Forward loop seam wraps s1 to loopStart (frame 0 = 0.0) when interpolating between frame 2 (0.8) and loop end (3)
+    SoftSynth_SetVoiceFrequency synthLin, 0, SoftSynth_GetSampleRate(synthLin) \ 2
+    SoftSynth_PlayVoice synthLin, 0, 0, 2, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, 0, 3
+    SoftSynth_Render synthLin, 2
+    TEST_CHECK ABS(synthLin.soundBuffer(0) - 0.4!) < 0.001!, "Loop pos 2.0 = 0.8 * 0.5"
+    TEST_CHECK ABS(synthLin.soundBuffer(2) - 0.2!) < 0.01!, "Loop pos 2.5 wraps s1 to loopStart (0.4 * 0.5)"
+
+    SoftSynth_Finalize synthLin
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for StringFile.bi in-memory file I/O operations.
@@ -1862,7 +1909,7 @@ SUB Test_ULTLoader
     SoftSynth_Render revSynth, 100
     DIM revFirst AS SINGLE: revFirst = revSynth.soundBuffer(0)
     DIM revLast AS SINGLE: revLast = revSynth.soundBuffer(99 * 2)
-    TEST_CHECK revFirst > 0.4! AND revLast < -0.4!, "Reverse ramp renders high-to-low"
+    TEST_CHECK revFirst > 0.35! AND revLast < -0.35!, "Reverse ramp renders high-to-low"
     DIM revMono AS _BYTE: revMono = _TRUE
     FOR rIdx = 1 TO 99
         IF revSynth.soundBuffer(rIdx * 2) >= revSynth.soundBuffer((rIdx - 1) * 2) THEN revMono = _FALSE

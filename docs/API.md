@@ -847,7 +847,7 @@ SUB SoftSynth_SetVoiceFrequency (ctx AS SoftSynth, voice AS _UNSIGNED LONG, freq
 <!-- markdownlint-enable MD013 -->
 
 - **Panning**: Voice balance ranges from `-1.0` (hard left) to `+1.0` (hard
-  right), using constant-power (-3 dB) cosine/sine pan laws.
+  right), using a linear (-6 dB center) pan law.
 - **Volume**: Volumes range from `0.0` (silent) to `1.0` (maximum amplitude).
 
 ---
