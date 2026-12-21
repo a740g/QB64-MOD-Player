@@ -150,6 +150,9 @@ TYPE __TUI_Context
     wheelAccumVId AS LONG ' Widget ID owning wheelAccumV
     wheelAccumH AS DOUBLE ' Sub-step wheel accumulator for TUI_ScrollBarHEx
     wheelAccumHId AS LONG ' Widget ID owning wheelAccumH
+    thumbDragOffset AS LONG ' Cell offset from thumb start where drag began
+    thumbDragStartPos AS LONG ' Mouse coordinate (row or col) where thumb drag began
+    thumbDragStartOffset AS LONG ' Scroll offset where thumb drag began
 END TYPE
 
 DIM __TUI AS __TUI_Context
@@ -189,6 +192,9 @@ SUB TUI_Begin
     IF NOT __TUI.mouseDownL _ANDALSO NOT __TUI.mouseClickedL THEN
         __TUI.activeId = 0
         __TUI.activePart = 0
+        __TUI.thumbDragOffset = 0
+        __TUI.thumbDragStartPos = 0
+        __TUI.thumbDragStartOffset = 0
     END IF
 
     ' Poll navigation keys and gamepad controls without consuming prematurely
@@ -2068,6 +2074,9 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
                     curOffset = _CLAMP(curOffset + pageStep, 1, maxOffset)
                 ELSE
                     __TUI.activePart = __TUI_PART_THUMB_V
+                    __TUI.thumbDragOffset = clickRelY - thumbStart
+                    __TUI.thumbDragStartPos = pY
+                    __TUI.thumbDragStartOffset = curOffset
                 END IF
             END IF
         END IF
@@ -2076,12 +2085,17 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
         IF __TUI.activeId = thisId THEN
             IF __TUI.activePart = __TUI_PART_THUMB_V _ANDALSO (__TUI.mouseDownL _ORELSE __TUI.mouseClickedL) THEN
                 IF travelLen > 0 THEN
-                    DIM mRelY AS LONG: mRelY = INT(__TUI.mousePos.y) - (y + 1)
-                    DIM dragRatio AS SINGLE
-                    dragRatio = (CSNG(mRelY) - CSNG(thumbLen \ 2)) / CSNG(travelLen)
-                    dragRatio = _CLAMP(dragRatio, 0!, 1!)
-                    curOffset = 1 + CLNG(dragRatio * CSNG(maxOffset - 1))
-                    curOffset = _CLAMP(curOffset, 1, maxOffset)
+                    DIM mY AS LONG: mY = INT(__TUI.mousePos.y)
+                    IF mY = __TUI.thumbDragStartPos THEN
+                        curOffset = __TUI.thumbDragStartOffset
+                    ELSE
+                        DIM mRelY AS LONG: mRelY = mY - (y + 1)
+                        DIM dragRatio AS DOUBLE
+                        dragRatio = CDBL(mRelY - __TUI.thumbDragOffset) / CDBL(travelLen)
+                        dragRatio = _CLAMP(dragRatio, 0#, 1#)
+                        curOffset = 1 + CLNG(dragRatio * CDBL(maxOffset - 1))
+                        curOffset = _CLAMP(curOffset, 1, maxOffset)
+                    END IF
                 END IF
             END IF
             IF __TUI.mouseClickedL THEN
@@ -2302,6 +2316,9 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
                     curOffset = _CLAMP(curOffset + pageStep, 1, maxOffset)
                 ELSE
                     __TUI.activePart = __TUI_PART_THUMB_H
+                    __TUI.thumbDragOffset = clickRelX - thumbStart
+                    __TUI.thumbDragStartPos = pX
+                    __TUI.thumbDragStartOffset = curOffset
                 END IF
             END IF
         END IF
@@ -2310,12 +2327,17 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
         IF __TUI.activeId = thisId THEN
             IF __TUI.activePart = __TUI_PART_THUMB_H _ANDALSO (__TUI.mouseDownL _ORELSE __TUI.mouseClickedL) THEN
                 IF travelLen > 0 THEN
-                    DIM mRelX AS LONG: mRelX = INT(__TUI.mousePos.x) - (x + 1)
-                    DIM dragRatio AS SINGLE
-                    dragRatio = (CSNG(mRelX) - CSNG(thumbLen \ 2)) / CSNG(travelLen)
-                    dragRatio = _CLAMP(dragRatio, 0!, 1!)
-                    curOffset = 1 + CLNG(dragRatio * CSNG(maxOffset - 1))
-                    curOffset = _CLAMP(curOffset, 1, maxOffset)
+                    DIM mX AS LONG: mX = INT(__TUI.mousePos.x)
+                    IF mX = __TUI.thumbDragStartPos THEN
+                        curOffset = __TUI.thumbDragStartOffset
+                    ELSE
+                        DIM mRelX AS LONG: mRelX = mX - (x + 1)
+                        DIM dragRatio AS DOUBLE
+                        dragRatio = CDBL(mRelX - __TUI.thumbDragOffset) / CDBL(travelLen)
+                        dragRatio = _CLAMP(dragRatio, 0#, 1#)
+                        curOffset = 1 + CLNG(dragRatio * CDBL(maxOffset - 1))
+                        curOffset = _CLAMP(curOffset, 1, maxOffset)
+                    END IF
                 END IF
             END IF
             IF __TUI.mouseClickedL THEN

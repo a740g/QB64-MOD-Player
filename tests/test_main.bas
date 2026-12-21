@@ -5417,6 +5417,27 @@ SUB Test_TUI
     DIM sbvDrag AS LONG: sbvDrag = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
     TEST_CHECK sbvDrag = 16, "TUI_ScrollBarV forgiving drag advances to maxOffset (16) despite horizontal drift"
     TUI_End
+    __TUI.activeId = 0
+    __TUI.activePart = 0
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+
+    ' 6b. Grabbing near the end of a long vertical thumb must not jump on press
+    ' y=5, h=22 (trackLen=20), pageSize=15, totalSize=20 -> maxOffset=6, thumbLen=15, travelLen=5, thumbStart=0 at offset=1
+    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _TRUE
+    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _TRUE
+    TUI_Begin
+    Vector2f_Set 10!, 19!, __TUI.mousePos ' Near bottom of long thumb (clickRelY=13, thumbStart=0)
+    DIM sbvGrab AS LONG: sbvGrab = TUI_ScrollBarV(10, 5, 22, 1, 15, 20)
+    TEST_CHECK sbvGrab = 1, "TUI_ScrollBarV pressing near bottom of long thumb does not jump offset"
+    TUI_End
+    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _FALSE
+    TUI_Begin
+    Vector2f_Set 10!, 20!, __TUI.mousePos ' Move down 1 cell relative to grab point
+    sbvGrab = TUI_ScrollBarV(10, 5, 22, sbvGrab, 15, 20)
+    TEST_CHECK sbvGrab = 2, "TUI_ScrollBarV dragging down 1 cell advances offset from 1 to 2"
+    TUI_End
+    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _FALSE
 
     ' 7. Keyboard navigation when hovered
     TUI_Begin
@@ -5512,6 +5533,27 @@ SUB Test_TUI
     DIM sbhDrag AS LONG: sbhDrag = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
     TEST_CHECK sbhDrag = 25, "TUI_ScrollBarH forgiving drag advances to maxOffset (25) despite vertical drift"
     TUI_End
+    __TUI.activeId = 0
+    __TUI.activePart = 0
+    __TUI.mousePressedL = _FALSE
+    __TUI.mouseDownL = _FALSE
+
+    ' 6b. Grabbing near the right edge of a long horizontal thumb must not jump on press
+    ' x=10, w=22 (trackLen=20), pageSize=15, totalSize=20 -> maxOffset=6, thumbLen=15, travelLen=5, thumbStart=0 at offset=1
+    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _TRUE
+    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _TRUE
+    TUI_Begin
+    Vector2f_Set 24!, 5!, __TUI.mousePos ' Near right end of long thumb (clickRelX=13, thumbStart=0)
+    DIM sbhGrab AS LONG: sbhGrab = TUI_ScrollBarH(10, 5, 22, 1, 15, 20)
+    TEST_CHECK sbhGrab = 1, "TUI_ScrollBarH pressing near right end of long thumb does not jump offset"
+    TUI_End
+    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _FALSE
+    TUI_Begin
+    Vector2f_Set 25!, 5!, __TUI.mousePos ' Move right 1 cell relative to grab point
+    sbhGrab = TUI_ScrollBarH(10, 5, 22, sbhGrab, 15, 20)
+    TEST_CHECK sbhGrab = 2, "TUI_ScrollBarH dragging right 1 cell advances offset from 1 to 2"
+    TUI_End
+    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _FALSE
 
     ' 7. Keyboard navigation when hovered
     TUI_Begin
