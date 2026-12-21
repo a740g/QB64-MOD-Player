@@ -13,7 +13,7 @@ $INCLUDEONCE
 ''' @brief Generates looped audio waveform samples for a StarTrekker AM instrument.
 ''' @param waveform Waveform type (0 = Sine, 1 = Sawtooth, 2 = Square, 3 = Noise).
 ''' @return Waveform audio sample data string.
-FUNCTION __MODPlayer_GenerateAMWaveform$ (waveform AS _UNSIGNED _BYTE)
+FUNCTION __MODPlayer_GenerateAMWaveform (waveform AS _UNSIGNED _BYTE) AS STRING
     DIM k AS LONG
 
     SELECT CASE waveform
@@ -94,7 +94,7 @@ END SUB
 ''' @param buffer Binary string containing the MOD module data.
 ''' @param companionBuffer Binary string containing companion data (.mod.nt / .as) or empty string.
 ''' @return _TRUE if the module was successfully parsed, _FALSE otherwise.
-FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, companionBuffer AS STRING)
+FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, companionBuffer AS STRING) AS _BYTE
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
 
     ' Attempt to open the file
@@ -517,7 +517,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer Binary string containing the MOD module data.
 ''' @return _TRUE if the module was successfully parsed, _FALSE otherwise.
-FUNCTION MODLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MODLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     MODLoader_LoadFromMemory = MODLoader_LoadWithCompanion(player, buffer, _STR_EMPTY)
 END FUNCTION
 
@@ -525,7 +525,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path or URL to load.
 ''' @return _TRUE if the module was loaded, _FALSE otherwise.
-FUNCTION MODLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION MODLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     IF NOT _FILEEXISTS(fileName) THEN EXIT FUNCTION
 
     DIM modBuf AS STRING: modBuf = File_Load(fileName)

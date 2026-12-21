@@ -23,7 +23,7 @@ CONST __STXLOADER_CHANNELS = 4
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the STX file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION STXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 64 THEN EXIT FUNCTION
 
     DIM magic1 AS STRING: magic1 = MID$(buffer, 21, 8)
@@ -325,7 +325,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path of the STX module.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION STXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION STXLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buf AS STRING: buf = File_Load(fileName)
     IF LEN(buf) = 0 THEN EXIT FUNCTION
     STXLoader_LoadFromDisk = STXLoader_LoadFromMemory(player, buf)

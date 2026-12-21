@@ -78,7 +78,7 @@ Include headers:
 
 #### Format Constants
 
-Format identifiers stored in `player.song.format` and returned by `MODPlayer_GetFormat~%`:
+Format identifiers stored in `player.song.format` and returned by `MODPlayer_GetFormat`:
 
 ```vb
 CONST MODPLAYER_FORMAT_NONE~% = 0~% ' Uninitialized / unknown format
@@ -127,10 +127,10 @@ END TYPE
 
 ### MODPlayer Lifecycle Management
 
-#### `MODPlayer_Initialize%%`
+#### `MODPlayer_Initialize`
 
 ```vb
-FUNCTION MODPlayer_Initialize%% (player AS MODPlayer)
+FUNCTION MODPlayer_Initialize (player AS MODPlayer) AS _BYTE
 ```
 
 - **Description**: Initializes an instance of the MOD player, ensuring shared
@@ -151,10 +151,10 @@ SUB MODPlayer_Finalize (player AS MODPlayer)
 - **Parameters**:
   - `player`: Target MOD player instance.
 
-#### `MODPlayer_IsInitialized%%`
+#### `MODPlayer_IsInitialized`
 
 ```vb
-FUNCTION MODPlayer_IsInitialized%% (player AS MODPlayer)
+FUNCTION MODPlayer_IsInitialized (player AS MODPlayer) AS _BYTE
 ```
 
 - **Parameters**:
@@ -165,10 +165,10 @@ FUNCTION MODPlayer_IsInitialized%% (player AS MODPlayer)
 
 ### Module Loading (Unified Dispatcher)
 
-#### `MODPlayer_LoadFromDisk%%`
+#### `MODPlayer_LoadFromDisk`
 
 ```vb
-FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION MODPlayer_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
 ```
 
 - **Description**: Loads and parses a tracker module file from disk.
@@ -183,10 +183,10 @@ FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
   - `fileName`: Path to the module file.
 - **Returns**: `_TRUE` (-1) if successfully loaded; `_FALSE` (0) otherwise.
 
-#### `MODPlayer_LoadFromMemory%%`
+#### `MODPlayer_LoadFromMemory`
 
 ```vb
-FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MODPlayer_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Description**: Parses a tracker module from an in-memory binary string.
@@ -198,11 +198,11 @@ FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
   - `buffer`: In-memory binary representation of the module file.
 - **Returns**: `_TRUE` (-1) on success; `_FALSE` (0) on failure.
 
-#### `MODPlayer_LoadWithCompanion%%`
+#### `MODPlayer_LoadWithCompanion`
 
 ```vb
-FUNCTION MODPlayer_LoadWithCompanion%% (player AS MODPlayer, _
-    buffer AS STRING, companionBuffer AS STRING)
+FUNCTION MODPlayer_LoadWithCompanion (player AS MODPlayer, _
+    buffer AS STRING, companionBuffer AS STRING) AS _BYTE
 ```
 
 - **Description**: Parses a tracker module from an in-memory binary string with
@@ -249,20 +249,20 @@ SUB MODPlayer_Pause (player AS MODPlayer, state AS _BYTE)
   - `player`: Target MOD player instance.
   - `state`: Pass `_TRUE` to pause playback, or `_FALSE` to unpause.
 
-#### `MODPlayer_IsPlaying%%`
+#### `MODPlayer_IsPlaying`
 
 ```vb
-FUNCTION MODPlayer_IsPlaying%% (player AS MODPlayer)
+FUNCTION MODPlayer_IsPlaying (player AS MODPlayer) AS _BYTE
 ```
 
 - **Parameters**:
   - `player`: Target MOD player instance.
 - **Returns**: `_TRUE` if playback is currently active; `_FALSE` otherwise.
 
-#### `MODPlayer_IsPaused%%`
+#### `MODPlayer_IsPaused`
 
 ```vb
-FUNCTION MODPlayer_IsPaused%% (player AS MODPlayer)
+FUNCTION MODPlayer_IsPaused (player AS MODPlayer) AS _BYTE
 ```
 
 - **Parameters**:
@@ -281,10 +281,10 @@ SUB MODPlayer_Loop (player AS MODPlayer, state AS _BYTE)
   - `player`: Target MOD player instance.
   - `state`: `_TRUE` to enable looping; `_FALSE` to stop at end of song.
 
-#### `MODPlayer_IsLooping%%`
+#### `MODPlayer_IsLooping`
 
 ```vb
-FUNCTION MODPlayer_IsLooping%% (player AS MODPlayer)
+FUNCTION MODPlayer_IsLooping (player AS MODPlayer) AS _BYTE
 ```
 
 - **Parameters**:
@@ -309,10 +309,10 @@ SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
 
 ### Song Information and Navigation
 
-#### `MODPlayer_GetName$`
+#### `MODPlayer_GetName`
 
 ```vb
-FUNCTION MODPlayer_GetName$ (player AS MODPlayer)
+FUNCTION MODPlayer_GetName (player AS MODPlayer) AS STRING
 ```
 
 - **Parameters**:
@@ -320,10 +320,10 @@ FUNCTION MODPlayer_GetName$ (player AS MODPlayer)
 - **Returns**: The song title or caption string extracted from the module
   header.
 
-#### `MODPlayer_GetType$`
+#### `MODPlayer_GetType`
 
 ```vb
-FUNCTION MODPlayer_GetType$ (player AS MODPlayer)
+FUNCTION MODPlayer_GetType (player AS MODPlayer) AS STRING
 ```
 
 - **Parameters**:
@@ -331,10 +331,10 @@ FUNCTION MODPlayer_GetType$ (player AS MODPlayer)
 - **Returns**: The detected format identifier or subtype string (e.g.
   `"M.K."`, `"SCRM"`, `"MTM1"`, `"4CHN"`).
 
-#### `MODPlayer_GetFormat~%`
+#### `MODPlayer_GetFormat`
 
 ```vb
-FUNCTION MODPlayer_GetFormat~% (player AS MODPlayer)
+FUNCTION MODPlayer_GetFormat (player AS MODPlayer) AS _UNSIGNED INTEGER
 ```
 
 - **Description**: Returns the format constant of the currently loaded tune.
@@ -343,10 +343,10 @@ FUNCTION MODPlayer_GetFormat~% (player AS MODPlayer)
 - **Returns**: Format constant (e.g. `MODPLAYER_FORMAT_MOD`, `MODPLAYER_FORMAT_S3M`,
   `MODPLAYER_FORMAT_MDL`, etc.), or `MODPLAYER_FORMAT_NONE` if uninitialized.
 
-#### `MODPlayer_IsStereo%%`
+#### `MODPlayer_IsStereo`
 
 ```vb
-FUNCTION MODPlayer_IsStereo%% (player AS MODPlayer)
+FUNCTION MODPlayer_IsStereo (player AS MODPlayer) AS _BYTE
 ```
 
 - **Description**: Checks whether the loaded song uses stereo channel panning.
@@ -354,11 +354,11 @@ FUNCTION MODPlayer_IsStereo%% (player AS MODPlayer)
   - `player`: Target MOD player instance.
 - **Returns**: `_TRUE` if stereo; `_FALSE` if mono.
 
-#### `MODPlayer_GetChannelSubtypeCaption$`
+#### `MODPlayer_GetChannelSubtypeCaption`
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-FUNCTION MODPlayer_GetChannelSubtypeCaption$ (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
+FUNCTION MODPlayer_GetChannelSubtypeCaption (player AS MODPlayer, nChannel AS _UNSIGNED LONG) AS STRING
 ```
 <!-- markdownlint-enable MD013 -->
 
@@ -368,31 +368,31 @@ FUNCTION MODPlayer_GetChannelSubtypeCaption$ (player AS MODPlayer, nChannel AS _
   - `nChannel`: Channel index (0-based).
 - **Returns**: Badge string (`"PCM"`, `"AM"`, `"FMm"`, or `"FMd"`), or empty string if `nChannel` is out of range.
 
-#### `MODPlayer_GetPosition&`
+#### `MODPlayer_GetPosition`
 
 ```vb
-FUNCTION MODPlayer_GetPosition& (player AS MODPlayer)
+FUNCTION MODPlayer_GetPosition (player AS MODPlayer) AS LONG
 ```
 
 - **Parameters**:
   - `player`: Target MOD player instance.
 - **Returns**: Current 0-based order playback position index.
 
-#### `MODPlayer_GetOrders~%`
+#### `MODPlayer_GetOrders`
 
 ```vb
-FUNCTION MODPlayer_GetOrders~% (player AS MODPlayer)
+FUNCTION MODPlayer_GetOrders (player AS MODPlayer) AS _UNSIGNED INTEGER
 ```
 
 - **Parameters**:
   - `player`: Target MOD player instance.
 - **Returns**: Total number of orders in the song sequence table.
 
-#### `MODPlayer_GetPatternRows~%`
+#### `MODPlayer_GetPatternRows`
 
 ```vb
-FUNCTION MODPlayer_GetPatternRows~% (player AS MODPlayer, _
-    patternIndex AS _UNSIGNED INTEGER)
+FUNCTION MODPlayer_GetPatternRows (player AS MODPlayer, _
+    patternIndex AS _UNSIGNED INTEGER) AS _UNSIGNED INTEGER
 ```
 
 - **Parameters**:
@@ -462,10 +462,10 @@ SUB MODPlayer_ToggleChannelMute (player AS MODPlayer, nChannel AS LONG)
   - `player`: Target MOD player instance.
   - `nChannel`: Channel index (0-based).
 
-#### `MODPlayer_IsChannelMuted%%`
+#### `MODPlayer_IsChannelMuted`
 
 ```vb
-FUNCTION MODPlayer_IsChannelMuted%% (player AS MODPlayer, nChannel AS LONG)
+FUNCTION MODPlayer_IsChannelMuted (player AS MODPlayer, nChannel AS LONG) AS _BYTE
 ```
 
 - **Parameters**:
@@ -486,10 +486,10 @@ SUB MODPlayer_SoloChannel (player AS MODPlayer, soloChannel AS LONG)
   - `player`: Target MOD player instance.
   - `soloChannel`: Channel index (0-based) to solo.
 
-#### `MODPlayer_IsChannelSoloed%%`
+#### `MODPlayer_IsChannelSoloed`
 
 ```vb
-FUNCTION MODPlayer_IsChannelSoloed%% (player AS MODPlayer, nChannel AS LONG)
+FUNCTION MODPlayer_IsChannelSoloed (player AS MODPlayer, nChannel AS LONG) AS _BYTE
 ```
 
 - **Parameters**:
@@ -518,10 +518,10 @@ when building custom loader dispatch pipelines.
 ### ProTracker Loader (`MODLoader.bi`)
 
 ```vb
-FUNCTION MODLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION MODLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
-FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, _
-    buffer AS STRING, companionBuffer AS STRING)
+FUNCTION MODLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION MODLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
+FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, _
+    buffer AS STRING, companionBuffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: ProTracker, SoundTracker, NoiseTracker, StarTrekker,
@@ -538,8 +538,8 @@ FUNCTION MODLoader_LoadWithCompanion%% (player AS MODPlayer, _
 ### Scream Tracker 3 Loader (`S3MLoader.bi`)
 
 ```vb
-FUNCTION S3MLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION S3MLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION S3MLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Scream Tracker 3 (`SCRM` signature) modules with
@@ -552,8 +552,8 @@ FUNCTION S3MLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### MultiTracker Loader (`MTMLoader.bi`)
 
 ```vb
-FUNCTION MTMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION MTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MTMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: MultiTracker Module (`MTM` signature) files with track
@@ -565,8 +565,8 @@ FUNCTION MTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Scream Tracker 2 Loader (`STMLoader.bi`)
 
 ```vb
-FUNCTION STMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION STMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION STMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Scream Tracker 2 (`!Scream!` and compatible) modules
@@ -581,8 +581,8 @@ FUNCTION STMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Farandole Composer Loader (`FARLoader.bi`)
 
 ```vb
-FUNCTION FARLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION FARLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION FARLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Farandole Composer (`FAR\xFE` signature) modules with up
@@ -597,8 +597,8 @@ FUNCTION FARLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Composer 669 Loader (`C669Loader.bi`)
 
 ```vb
-FUNCTION C669Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION C669Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION C669Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Composer 669 (`if` signature) and Extended UNIS 669 (`JN` signature)
@@ -613,8 +613,8 @@ FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Reality Adlib Tracker Loader (`RADLoader.bi`)
 
 ```vb
-FUNCTION RADLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION RADLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Reality Adlib Tracker v1.0 (`RAD by REALiTY!!`, version `0x10`, subtype `"RAD1"`) and
@@ -634,8 +634,8 @@ FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### UltraTracker Loader (`ULTLoader.bi`)
 
 ```vb
-FUNCTION ULTLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION ULTLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: UltraTracker (`MAS_UTrack_V001` through `MAS_UTrack_V004`) modules with
@@ -651,8 +651,8 @@ FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Digitrakker Loader (`MDLLoader.bi`)
 
 ```vb
-FUNCTION MDLLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MDLLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Digitrakker (`DMDL` signature) modules across versions `0x00` (v0.0 / v2.0),
@@ -669,8 +669,8 @@ FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Advanced Music Format Loader (`AMFLoader.bi`)
 
 ```vb
-FUNCTION AMFLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION AMFLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION AMFLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION AMFLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Otto Chrons' Advanced Music Format (DSMI / DMP `.AMF` across revisions `v1.0` through `v1.4`, signatures `AMF\x01` and `AMF\x08` through `AMF\x0E`) and Asylum Music Format (`ASYLUM Music Format V1.0\0`). Supports 1 to 32 channels, track matrix mapping, per-channel panning, variable pattern rows (up to 256 rows in v1.4), 8-bit unsigned and signed PCM audio samples, and tracker effect translation.
@@ -683,8 +683,8 @@ FUNCTION AMFLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### STMIK Loader (`STXLoader.bi`)
 
 ```vb
-FUNCTION STXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION STXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION STXLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Scream Tracker Music Interface Kit (STMIK 0.2 / STM2STX 1.0 & 1.1 / `BMOD2STM`) `.STX` modules with `"!Scream!"` or `"BMOD2STM"` header signature and `"SCRM"` marker. Uses S3M semantics with ST3.00 volume slides and broken-1.0 pattern length detection.
@@ -692,8 +692,8 @@ FUNCTION STXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Oktalyzer Loader (`OKTLoader.bi`)
 
 ```vb
-FUNCTION OKTLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION OKTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION OKTLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Amiga Oktalyzer (`OKTASONG`) `.OKT` / `.OKTA` IFF modules supporting 4 to 8 channels, 7-bit and 8-bit signed PCM samples, dynamic `PBOD` row counts, OKT arpeggios (`10`/`11`/`12`), note slides (`13`/`17`/`21`/`30`), and volume/fine-volume commands (`31`).
@@ -701,8 +701,8 @@ FUNCTION OKTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### DSM Loader (`DSMLoader.bi`)
 
 ```vb
-FUNCTION DSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION DSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION DSMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION DSMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Both Digital Sound Interface Kit (`RIFF`/`DSMF` and alternate `DSMF` header) and Dynamic Studio (`DSm\x1A` v0x20) `.DSM` modules with 8/16-bit PCM, delta/unsigned/signed decoding, surround panning, and format-specific effects.
@@ -710,8 +710,8 @@ FUNCTION DSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### PolyTracker Loader (`PTMLoader.bi`)
 
 ```vb
-FUNCTION PTMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION PTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION PTMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: PolyTracker 2.03 (`PTMF`) `.PTM` modules with 1 to 32 channels, 8/16-bit byte-delta PCM samples, bidirectional loops, non-linear PTM volume curve, note slides with optional retrigger (`0x13`-`0x16`), and sample reversal (`0x17`).
@@ -719,8 +719,8 @@ FUNCTION PTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### HSC-Tracker Loader (`HSCLoader.bi`)
 
 ```vb
-FUNCTION HSCLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION HSCLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION HSCLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: HSC-Tracker `.HSC` 9-channel OPL2 FM modules (up to 50 patterns, 128 instruments with KSL correction and signed finetune, fixed 18.2 Hz timer, 6-voice rhythm mode, fade-in `0x03`, carrier/modulator/instrument volume, feedback, and manual slides). Because HSC has no magic header, strict size/order/cell validation is applied and the unified dispatcher probes it strictly last.
@@ -728,8 +728,8 @@ FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### AMusic Adlib Tracker Loader (`AMDLoader.bi`)
 
 ```vb
-FUNCTION AMDLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION AMDLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION AMDLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION AMDLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: AMusic Adlib Tracker `.AMD` 9-channel OPL2 FM modules in both unpacked (`0x10`) and packed-track (`0x11`) forms (`<o\xEFQU\xEERoR` / `MaDoKaN96`), 26 instruments, decimal effect translation, `convvol[64]` scaling, rhythm/tremolo/vibrato depth toggles, and tempo/speed control.
@@ -737,8 +737,8 @@ FUNCTION AMDLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### General Digital Music Loader (`GDMLoader.bi`)
 
 ```vb
-FUNCTION GDMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION GDMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION GDMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: General Digital Music v1.0 (`GDM\xFE` / `GMFS`) `.GDM` modules with 2-pass channel detection, dual effects per cell, unsigned 8/16-bit PCM samples, and `2GDM` extended/fine effect translation using S3M semantics.
@@ -746,8 +746,8 @@ FUNCTION GDMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Epic MegaGames MASI Loader (`PSMLoader.bi`)
 
 ```vb
-FUNCTION PSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION PSMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION PSMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Both IFF `"PSM "` (Epic MegaGames MASI & Sinaria, with 4x Epic effect scaling and `fxp >> 4` fix for `0x10`) and classic `"PSM\xFE"` (MASI 16 with sample deduplication, bidirectional loops, and dual-effect commands `16`/`17`/`22`/`23`) `.PSM` modules using 8-bit delta PCM.
@@ -755,8 +755,8 @@ FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Soundtracker v2.6 / Ice Tracker Loader (`ST26Loader.bi`)
 
 ```vb
-FUNCTION ST26Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION ST26Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION ST26Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Soundtracker v2.6 (`MTN\0`) and Ice Tracker (`IT10`) 4-channel modules with independent per-channel 64-row track orders and alternating even/odd row Ice Speed (`Fxy` with both nibbles non-zero; `Fx0` treated as speed `x`).
@@ -764,8 +764,8 @@ FUNCTION ST26Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### SoundFX Loader (`SFXLoader.bi`)
 
 ```vb
-FUNCTION SFXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION SFXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION SFXLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION SFXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Amiga SoundFX v1.3 (15 samples) and v2.0 (31 samples) 4-channel `.SFX` modules with `delay`-derived BPM, byte loop starts / word loop lengths, and native `5xx`/`6xx` instrument-relative volume offset and `7xx`/`8xx` 2-unit/tick period slides.
@@ -773,8 +773,8 @@ FUNCTION SFXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ### Surprise! AdLib Tracker Loader (`SA2Loader.bi`)
 
 ```vb
-FUNCTION SA2Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
-FUNCTION SA2Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION SA2Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
 ```
 
 - **Supported Formats**: Surprise! AdLib Tracker (`SAdT`) versions 1 through 9 (`.SA2`, `.SAT`) 9-channel OPL2 FM modules, supporting v1-v6 5-byte patterns with CPS-to-BPM conversion, v7 3-byte interleaved patterns, v8/v9 track-major patterns with `trackord` table, v9 active channel mask, quoted title extraction, special arpeggio list/commands, and carrier/modulator volume control (`Cxx`).
@@ -832,10 +832,10 @@ END TYPE
 
 ### SoftSynth Lifecycle Management
 
-#### `SoftSynth_Initialize%%`
+#### `SoftSynth_Initialize`
 
 ```vb
-FUNCTION SoftSynth_Initialize%% (ctx AS SoftSynth)
+FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
 ```
 
 - **Description**: Initializes an instance of the software synthesizer, opens
@@ -851,10 +851,10 @@ SUB SoftSynth_Finalize (ctx AS SoftSynth)
 - **Description**: Closes sound handles, unbinds voices, frees sample memory,
   and resets the context.
 
-#### `SoftSynth_IsInitialized%%`
+#### `SoftSynth_IsInitialized`
 
 ```vb
-FUNCTION SoftSynth_IsInitialized%% (ctx AS SoftSynth)
+FUNCTION SoftSynth_IsInitialized (ctx AS SoftSynth) AS _BYTE
 ```
 
 - **Returns**: `_TRUE` if the context has been initialized; `_FALSE` otherwise.
@@ -863,11 +863,11 @@ FUNCTION SoftSynth_IsInitialized%% (ctx AS SoftSynth)
 
 ### SoftSynth Audio Buffer and Playback Control
 
-#### `SoftSynth_ConvertBytesToFrames~&`
+#### `SoftSynth_ConvertBytesToFrames`
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-FUNCTION SoftSynth_ConvertBytesToFrames~& (bytes AS _UNSIGNED LONG, bytesPerSample AS _UNSIGNED _BYTE, channels AS _UNSIGNED _BYTE)
+FUNCTION SoftSynth_ConvertBytesToFrames (bytes AS _UNSIGNED LONG, bytesPerSample AS _UNSIGNED _BYTE, channels AS _UNSIGNED _BYTE) AS _UNSIGNED LONG
 ```
 <!-- markdownlint-enable MD013 -->
 
@@ -940,10 +940,10 @@ SUB SoftSynth_PushAudio (ctx AS SoftSynth)
 - **Description**: Streams the rendered audio samples currently in the internal
   mix buffer to the QB64 raw sound pipe (`_SNDRAWBATCH`).
 
-#### `SoftSynth_GetBufferedSoundTime#`
+#### `SoftSynth_GetBufferedSoundTime`
 
 ```vb
-FUNCTION SoftSynth_GetBufferedSoundTime# (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetBufferedSoundTime (ctx AS SoftSynth) AS DOUBLE
 ```
 
 - **Returns**: Estimated duration in seconds of unprocessed audio currently
@@ -955,21 +955,21 @@ FUNCTION SoftSynth_GetBufferedSoundTime# (ctx AS SoftSynth)
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-FUNCTION SoftSynth_GetActiveVoices~& (ctx AS SoftSynth)
-FUNCTION SoftSynth_GetTotalVoices~& (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetActiveVoices (ctx AS SoftSynth) AS _UNSIGNED LONG
+FUNCTION SoftSynth_GetTotalVoices (ctx AS SoftSynth) AS _UNSIGNED LONG
 SUB SoftSynth_SetTotalVoices (ctx AS SoftSynth, voices AS _UNSIGNED LONG)
-FUNCTION SoftSynth_GetTotalSounds~& (ctx AS SoftSynth)
-FUNCTION SoftSynth_GetSampleRate~& (ctx AS SoftSynth)
-FUNCTION SoftSynth_GetMasterVolume! (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetTotalSounds (ctx AS SoftSynth) AS _UNSIGNED LONG
+FUNCTION SoftSynth_GetSampleRate (ctx AS SoftSynth) AS _UNSIGNED LONG
+FUNCTION SoftSynth_GetMasterVolume (ctx AS SoftSynth) AS SINGLE
 SUB SoftSynth_SetMasterVolume (ctx AS SoftSynth, volume AS SINGLE)
-FUNCTION SoftSynth_GetGlobalVolume! (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetGlobalVolume (ctx AS SoftSynth) AS SINGLE
 SUB SoftSynth_SetGlobalVolume (ctx AS SoftSynth, volume AS SINGLE)
-FUNCTION SoftSynth_GetVoiceVolume! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceVolume (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS SINGLE
 SUB SoftSynth_SetVoiceVolume (ctx AS SoftSynth, voice AS _UNSIGNED LONG, volume AS SINGLE)
-FUNCTION SoftSynth_GetVoiceBalance! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceBalance (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS SINGLE
 SUB SoftSynth_SetVoiceBalance (ctx AS SoftSynth, voice AS _UNSIGNED LONG, balance AS SINGLE)
 SUB SoftSynth_SetVoiceSurround (ctx AS SoftSynth, voice AS _UNSIGNED LONG, enabled AS _BYTE)
-FUNCTION SoftSynth_GetVoiceFrequency~& (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceFrequency (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS _UNSIGNED LONG
 SUB SoftSynth_SetVoiceFrequency (ctx AS SoftSynth, voice AS _UNSIGNED LONG, frequency AS _UNSIGNED LONG)
 ```
 <!-- markdownlint-enable MD013 -->
@@ -987,9 +987,9 @@ sound samples:
 
 <!-- markdownlint-disable MD013 -->
 ```vb
-FUNCTION SoftSynth_PeekSoundFrameByte%% (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
-FUNCTION SoftSynth_PeekSoundFrameInteger% (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
-FUNCTION SoftSynth_PeekSoundFrameSingle! (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
+FUNCTION SoftSynth_PeekSoundFrameByte (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS _BYTE
+FUNCTION SoftSynth_PeekSoundFrameInteger (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS INTEGER
+FUNCTION SoftSynth_PeekSoundFrameSingle (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS SINGLE
 SUB SoftSynth_PokeSoundFrameByte (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG, frame AS _BYTE)
 SUB SoftSynth_PokeSoundFrameInteger (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG, frame AS INTEGER)
 SUB SoftSynth_PokeSoundFrameSingle (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG, frame AS SINGLE)
@@ -1028,10 +1028,10 @@ END TYPE
 
 ### AudioAnalyzer Lifecycle and Calculation
 
-#### `AudioAnalyzer_Initialize%%`
+#### `AudioAnalyzer_Initialize`
 
 ```vb
-FUNCTION AudioAnalyzer_Initialize%% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_Initialize (analyzer AS AudioAnalyzer) AS _BYTE
 ```
 
 - **Description**: Initializes an `AudioAnalyzer` instance and populates
@@ -1046,10 +1046,10 @@ SUB AudioAnalyzer_Finalize (analyzer AS AudioAnalyzer)
 
 - **Description**: Clears internal FFT buffers and resets metrics.
 
-#### `AudioAnalyzer_IsInitialized%%`
+#### `AudioAnalyzer_IsInitialized`
 
 ```vb
-FUNCTION AudioAnalyzer_IsInitialized%% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_IsInitialized (analyzer AS AudioAnalyzer) AS _BYTE
 ```
 
 - **Returns**: `_TRUE` if initialized; `_FALSE` otherwise.
@@ -1081,36 +1081,36 @@ SUB AudioAnalyzer_CalculateFFT (analyzer AS AudioAnalyzer, amplitudeArray() AS _
 
 ### AudioAnalyzer Metric Getters
 
-#### `AudioAnalyzer_GetAverageIntensity!`
+#### `AudioAnalyzer_GetAverageIntensity`
 
 ```vb
-FUNCTION AudioAnalyzer_GetAverageIntensity! (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetAverageIntensity (analyzer AS AudioAnalyzer) AS SINGLE
 ```
 
 - **Returns**: Average spectrum bin intensity scaled to `[0.0, 1.0]`. Useful
   for driving VU meters, bass pulses, and visual effects.
 
-#### `AudioAnalyzer_GetRMS!`
+#### `AudioAnalyzer_GetRMS`
 
 ```vb
-FUNCTION AudioAnalyzer_GetRMS! (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetRMS (analyzer AS AudioAnalyzer) AS SINGLE
 ```
 
 - **Returns**: Root-Mean-Square energy of the spectrum magnitude scaled to
   `[0.0, 1.0]`.
 
-#### `AudioAnalyzer_GetPeakAmplitude~%`
+#### `AudioAnalyzer_GetPeakAmplitude`
 
 ```vb
-FUNCTION AudioAnalyzer_GetPeakAmplitude~% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetPeakAmplitude (analyzer AS AudioAnalyzer) AS _UNSIGNED INTEGER
 ```
 
 - **Returns**: Maximum magnitude among all computed frequency bins.
 
-#### `AudioAnalyzer_GetPeakBin&`
+#### `AudioAnalyzer_GetPeakBin`
 
 ```vb
-FUNCTION AudioAnalyzer_GetPeakBin& (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetPeakBin (analyzer AS AudioAnalyzer) AS LONG
 ```
 
 - **Returns**: Zero-based bin index containing the peak amplitude.
@@ -1269,10 +1269,10 @@ SUB Opal_FlushWriteBuffer (opl AS Opal)
 - **Description**: Immediately executes all queued register writes without
   waiting for clock delays.
 
-#### `Opal_ReadStatus~%%`
+#### `Opal_ReadStatus`
 
 ```vb
-FUNCTION Opal_ReadStatus~%% (opl AS Opal)
+FUNCTION Opal_ReadStatus (opl AS Opal) AS _UNSIGNED _BYTE
 ```
 
 - **Returns**: Current 8-bit chip status byte (including timer flag bits 7, 6,
@@ -1293,10 +1293,10 @@ SUB Opal_SetPan (opl AS Opal, channel AS _UNSIGNED INTEGER, pan AS _UNSIGNED _BY
   - `channel`: Zero-based channel index (`0` - `17`, or `&H100 + offset` for the secondary bank).
   - `pan`: Pan position byte (`0` - `127`).
 
-#### `Opal_GetChipType&`
+#### `Opal_GetChipType`
 
 ```vb
-FUNCTION Opal_GetChipType& (opl AS Opal)
+FUNCTION Opal_GetChipType (opl AS Opal) AS LONG
 ```
 
 - **Description**: Returns the active chip mode constant (`OPAL_CHIP_TYPE_OPL2` = 0, `OPAL_CHIP_TYPE_OPL3` = 1). Following real Yamaha YMF262 (OPL3) hardware behavior, the chip powers up in backwards-compatible OPL2 mode by default, and enters OPL3 mode when register `0x105` bit 0 is written as 1.
@@ -1315,10 +1315,10 @@ SUB Opal_SetChipType (opl AS Opal, chipType AS LONG)
   - `opl`: Opal instance context.
   - `chipType`: `OPAL_CHIP_TYPE_OPL2` or `OPAL_CHIP_TYPE_OPL3`.
 
-#### `Opal_IsOPL3%%`
+#### `Opal_IsOPL3`
 
 ```vb
-FUNCTION Opal_IsOPL3%% (opl AS Opal)
+FUNCTION Opal_IsOPL3 (opl AS Opal) AS _BYTE
 ```
 
 - **Description**: Checks whether the emulator is currently operating in OPL3 mode (newMode <> 0).
@@ -1416,10 +1416,10 @@ SUB AudioConv_Convert7BitToS8 (buffer AS STRING)
 
 ### Dual Mono to Stereo Interleaving
 
-#### `AudioConv_ConvertDualMonoToStereoS8$`
+#### `AudioConv_ConvertDualMonoToStereoS8`
 
 ```vb
-FUNCTION AudioConv_ConvertDualMonoToStereoS8$ (buffer AS STRING)
+FUNCTION AudioConv_ConvertDualMonoToStereoS8 (buffer AS STRING) AS STRING
 ```
 
 - **Description**: De-interleaves/converts a dual-mono 8-bit audio buffer (where the first half contains left channel samples and the second half contains right channel samples) into standard interleaved stereo format (`L0, R0, L1, R1, ...`).
@@ -1427,10 +1427,10 @@ FUNCTION AudioConv_ConvertDualMonoToStereoS8$ (buffer AS STRING)
   - `buffer`: Dual-mono 8-bit audio sample buffer.
 - **Returns**: Interleaved stereo 8-bit audio buffer of identical total byte length.
 
-#### `AudioConv_ConvertDualMonoToStereoS16$`
+#### `AudioConv_ConvertDualMonoToStereoS16`
 
 ```vb
-FUNCTION AudioConv_ConvertDualMonoToStereoS16$ (buffer AS STRING)
+FUNCTION AudioConv_ConvertDualMonoToStereoS16 (buffer AS STRING) AS STRING
 ```
 
 - **Description**: Converts a dual-mono 16-bit little-endian audio buffer (where the first half of bytes represents left channel 16-bit samples and the second half represents right channel 16-bit samples) into standard interleaved stereo format (`L0_lo, L0_hi, R0_lo, R0_hi, ...`).
@@ -1442,10 +1442,10 @@ FUNCTION AudioConv_ConvertDualMonoToStereoS16$ (buffer AS STRING)
 
 ### ADPCM Sample Decompression
 
-#### `AudioConv_ConvertADPCM4ToS8$`
+#### `AudioConv_ConvertADPCM4ToS8`
 
 ```vb
-FUNCTION AudioConv_ConvertADPCM4ToS8$ (buffer AS STRING, compTab AS STRING)
+FUNCTION AudioConv_ConvertADPCM4ToS8 (buffer AS STRING, compTab AS STRING) AS STRING
 ```
 
 - **Description**: Decompresses 4-bit ADPCM compressed audio samples into full 8-bit signed PCM samples using a 16-byte delta decompression table (used by Digitrakker `.MDL` and similar module formats). Each source byte yields two 8-bit signed samples (low nibble first, then high nibble).

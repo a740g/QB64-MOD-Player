@@ -68,7 +68,7 @@ CONST __UI_GLYPH_STOP = CHR$(254) ' Square block
 ''' @brief Returns standard 3-character note name (e.g. "C-4", "F#5", "---", "^^^").
 ''' @param note Note period/semitone code from tracker pattern.
 ''' @return 3-character note string.
-FUNCTION UI_GetNoteName$ (note AS LONG)
+FUNCTION UI_GetNoteName (note AS LONG) AS STRING
     IF note = __MODPLAYER_NOTE_NONE THEN
         UI_GetNoteName = "---"
     ELSEIF note = __MODPLAYER_NOTE_KEY_OFF THEN
@@ -99,7 +99,7 @@ END FUNCTION
 ''' @brief Returns tracker module format display name.
 ''' @param fmt Tracker format constant.
 ''' @return Short format name string.
-FUNCTION UI_GetFormatName$ (fmt AS _UNSIGNED INTEGER)
+FUNCTION UI_GetFormatName (fmt AS _UNSIGNED INTEGER) AS STRING
     SELECT CASE fmt
         CASE MODPLAYER_FORMAT_MOD: UI_GetFormatName = "MOD"
         CASE MODPLAYER_FORMAT_S3M: UI_GetFormatName = "S3M"
@@ -127,7 +127,7 @@ FUNCTION UI_GetFormatName$ (fmt AS _UNSIGNED INTEGER)
 END FUNCTION
 
 ''' @brief Formats an integer to 3 digits with leading zeros (e.g. "005"), or "---" if negative.
-FUNCTION __UI_Format3$ (v AS LONG)
+FUNCTION __UI_Format3 (v AS LONG) AS STRING
     IF v < 0 THEN
         __UI_Format3 = "---"
     ELSE
@@ -148,7 +148,7 @@ END FUNCTION
 ''' @param currentView In/Out: Currently selected view.
 ''' @param showHelpModal In/Out: Flag indicating if help overlay is visible.
 ''' @return UI_ACTION code if transport button was triggered.
-FUNCTION UI_DrawHeader%% (player AS MODPlayer, pl AS Playlist, currentView AS INTEGER, showHelpModal AS _BYTE)
+FUNCTION UI_DrawHeader (player AS MODPlayer, pl AS Playlist, currentView AS INTEGER, showHelpModal AS _BYTE) AS _BYTE
     DIM action AS _BYTE
 
     ' Row 1: Full-width Dark Gray Top Bar (Subtype, Song Title, and Telemetry)
@@ -464,7 +464,7 @@ END SUB
 ''' @brief Determines which F-key (1-10, 30, 31) softkey text hitbox covers a text column on the bottom row.
 ''' @param col The 1-based text column (1 to 144).
 ''' @return Key index (1-10, 30, 31) if clicked within text hitbox, 0 otherwise.
-FUNCTION UI_GetFooterSoftkeyAtColumn% (col AS LONG)
+FUNCTION UI_GetFooterSoftkeyAtColumn (col AS LONG) AS INTEGER
     IF col < 1 _ORELSE col > UI_SCREEN_WIDTH THEN EXIT FUNCTION
 
     DIM slot AS LONG: slot = (col - 1) \ 12 + 1
@@ -486,7 +486,7 @@ END FUNCTION
 ''' @brief Renders the footer with channel VU ribbons and detects softkey clicks on row 90.
 ''' @param player The active MODPlayer instance.
 ''' @return The key code clicked (1-10, 30, 31) or 0 if none.
-FUNCTION UI_DrawFooter% (player AS MODPlayer)
+FUNCTION UI_DrawFooter (player AS MODPlayer) AS INTEGER
     SHARED __TUI AS __TUI_Context
 
     ' Row 89: Mini VU Meter Ribbon across all song channels (full-width Dark Gray ribbon)
@@ -562,7 +562,7 @@ END FUNCTION
 ''' @param nFx Effect code (__MODPLAYER_FX_*).
 ''' @param onHighlight _TRUE when drawing over the blue active-row highlight (avoids low-contrast blue).
 ''' @return TUI_COLOR_* foreground color constant.
-FUNCTION UI_GetEffectColor& (nFx AS LONG, onHighlight AS _BYTE)
+FUNCTION UI_GetEffectColor (nFx AS LONG, onHighlight AS _BYTE) AS LONG
     SELECT CASE nFx
         CASE __MODPLAYER_FX_PORTAMENTO_UP, __MODPLAYER_FX_PORTAMENTO_DOWN, _
              __MODPLAYER_FX_PORTAMENTO, __MODPLAYER_FX_VIBRATO, _
@@ -608,7 +608,7 @@ END FUNCTION
 ''' @param clientY Top row of view content area accepting wheel/keyboard scroll.
 ''' @param clientH Height in rows of view content area accepting wheel/keyboard scroll.
 ''' @return Number of visible channels on the current page.
-FUNCTION __UI_DrawChannelScrollHeader& (totalChans AS LONG, visibleChans AS LONG, chanOffset AS LONG, clientY AS LONG, clientH AS LONG)
+FUNCTION __UI_DrawChannelScrollHeader (totalChans AS LONG, visibleChans AS LONG, chanOffset AS LONG, clientY AS LONG, clientH AS LONG) AS LONG
     DIM maxOffset AS LONG: maxOffset = _MAX(0, totalChans - visibleChans)
     chanOffset = _CLAMP(chanOffset, 0, maxOffset)
 
@@ -1205,7 +1205,7 @@ END SUB
 ''' @param selectedItem In/Out: 1-based index of selected playlist track.
 ''' @param scrollOffset In/Out: 1-based top visible index.
 ''' @return UI_ACTION code if an action was triggered.
-FUNCTION UI_RenderPlaylist%% (pl AS Playlist, selectedItem AS LONG, scrollOffset AS LONG)
+FUNCTION UI_RenderPlaylist (pl AS Playlist, selectedItem AS LONG, scrollOffset AS LONG) AS _BYTE
     SHARED __TUI AS __TUI_Context
     DIM action AS _BYTE
 

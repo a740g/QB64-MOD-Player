@@ -22,7 +22,7 @@ END SUB
 ''' @param stringFile StringFile object.
 ''' @param fileName Name of the file to load.
 ''' @return _TRUE if the file was loaded successfully, _FALSE otherwise.
-FUNCTION StringFile_Load%% (stringFile AS StringFile, fileName AS STRING)
+FUNCTION StringFile_Load (stringFile AS StringFile, fileName AS STRING) AS _BYTE
     IF _FILEEXISTS(fileName) THEN
         stringFile.buffer = _READFILE$(fileName)
         stringFile.cursor = 0
@@ -36,7 +36,7 @@ END FUNCTION
 ''' @param fileName Name of the file to save to.
 ''' @param overwrite If _FALSE and the file already exists, the file will not be overwritten.
 ''' @return _TRUE if the file was saved successfully, _FALSE otherwise.
-FUNCTION StringFile_Save%% (stringFile AS StringFile, fileName AS STRING, overwrite AS _BYTE)
+FUNCTION StringFile_Save (stringFile AS StringFile, fileName AS STRING, overwrite AS _BYTE) AS _BYTE
     IF _FILEEXISTS(fileName) _ANDALSO NOT overwrite THEN EXIT FUNCTION
 
     _WRITEFILE fileName, stringFile.buffer
@@ -55,21 +55,21 @@ END SUB
 ''' @brief Checks if the cursor is at the end of the file.
 ''' @param stringFile StringFile object.
 ''' @return _TRUE if at EOF, _FALSE otherwise.
-FUNCTION StringFile_IsEOF%% (stringFile AS StringFile)
+FUNCTION StringFile_IsEOF (stringFile AS StringFile) AS _BYTE
     StringFile_IsEOF = (stringFile.cursor >= LEN(stringFile.buffer))
 END FUNCTION
 
 ''' @brief Gets the size of the file in bytes.
 ''' @param stringFile StringFile object.
 ''' @return Size of the file in bytes.
-FUNCTION StringFile_GetSize~%& (stringFile AS StringFile)
+FUNCTION StringFile_GetSize (stringFile AS StringFile) AS _UNSIGNED _OFFSET
     StringFile_GetSize = LEN(stringFile.buffer)
 END FUNCTION
 
 ''' @brief Gets the current read/write cursor position.
 ''' @param stringFile StringFile object.
 ''' @return Current cursor position.
-FUNCTION StringFile_GetPosition~%& (stringFile AS StringFile)
+FUNCTION StringFile_GetPosition (stringFile AS StringFile) AS _UNSIGNED _OFFSET
     StringFile_GetPosition = stringFile.cursor
 END FUNCTION
 
@@ -102,7 +102,7 @@ END SUB
 ''' @param stringFile StringFile object.
 ''' @param size Number of bytes to read.
 ''' @return The string read from the file.
-FUNCTION StringFile_ReadString$ (stringFile AS StringFile, size AS _UNSIGNED _OFFSET)
+FUNCTION StringFile_ReadString (stringFile AS StringFile, size AS _UNSIGNED _OFFSET) AS STRING
     IF size > 0 THEN ' reading 0 bytes will simply do nothing
         IF stringFile.cursor < LEN(stringFile.buffer) THEN ' we'll allow partial string reads but check if we have anything to read at all
             DIM dst AS STRING: dst = MID$(stringFile.buffer, stringFile.cursor + 1, size)
@@ -136,7 +136,7 @@ END SUB
 ''' @brief Reads a byte from the file.
 ''' @param stringFile StringFile object.
 ''' @return The byte read from the file.
-FUNCTION StringFile_ReadByte~%% (stringFile AS StringFile)
+FUNCTION StringFile_ReadByte (stringFile AS StringFile) AS _UNSIGNED _BYTE
     IF stringFile.cursor + _SIZE_OF_BYTE <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadByte = ASC(stringFile.buffer, stringFile.cursor + 1) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_BYTE ' this puts the cursor right after the last position read
@@ -161,7 +161,7 @@ END SUB
 ''' @brief Reads an integer from the file.
 ''' @param stringFile StringFile object.
 ''' @return The integer read from the file.
-FUNCTION StringFile_ReadInteger~% (stringFile AS StringFile)
+FUNCTION StringFile_ReadInteger (stringFile AS StringFile) AS _UNSIGNED INTEGER
     IF stringFile.cursor + _SIZE_OF_INTEGER <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadInteger = CVI(MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_INTEGER)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_INTEGER ' this puts the cursor right after the last position read
@@ -186,7 +186,7 @@ END SUB
 ''' @brief Reads a long from the file.
 ''' @param stringFile StringFile object.
 ''' @return The long read from the file.
-FUNCTION StringFile_ReadLong~& (stringFile AS StringFile)
+FUNCTION StringFile_ReadLong (stringFile AS StringFile) AS _UNSIGNED LONG
     IF stringFile.cursor + _SIZE_OF_LONG <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadLong = CVL(MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_LONG)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_LONG ' this puts the cursor right after the last position read
@@ -211,7 +211,7 @@ END SUB
 ''' @brief Reads a single from the file.
 ''' @param stringFile StringFile object.
 ''' @return The single read from the file.
-FUNCTION StringFile_ReadSingle! (stringFile AS StringFile)
+FUNCTION StringFile_ReadSingle (stringFile AS StringFile) AS SINGLE
     IF stringFile.cursor + _SIZE_OF_SINGLE <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadSingle = CVS(MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_SINGLE)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_SINGLE ' this puts the cursor right after the last position read
@@ -236,7 +236,7 @@ END SUB
 ''' @brief Reads an integer64 from the file.
 ''' @param stringFile StringFile object.
 ''' @return The integer64 read from the file.
-FUNCTION StringFile_ReadInteger64~&& (stringFile AS StringFile)
+FUNCTION StringFile_ReadInteger64 (stringFile AS StringFile) AS _UNSIGNED _INTEGER64
     IF stringFile.cursor + _SIZE_OF_INTEGER64 <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadInteger64 = _CV(_UNSIGNED _INTEGER64, MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_INTEGER64)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_INTEGER64 ' this puts the cursor right after the last position read
@@ -261,7 +261,7 @@ END SUB
 ''' @brief Reads a double from the file.
 ''' @param stringFile StringFile object.
 ''' @return The double read from the file.
-FUNCTION StringFile_ReadDouble# (stringFile AS StringFile)
+FUNCTION StringFile_ReadDouble (stringFile AS StringFile) AS DOUBLE
     IF stringFile.cursor + _SIZE_OF_DOUBLE <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadDouble = CVD(MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_DOUBLE)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_DOUBLE ' this puts the cursor right after the last position read
@@ -286,7 +286,7 @@ END SUB
 ''' @brief Reads an _OFFSET from the file.
 ''' @param stringFile StringFile object.
 ''' @return The _OFFSET read from the file.
-FUNCTION StringFile_ReadOffset~%& (stringFile AS StringFile)
+FUNCTION StringFile_ReadOffset (stringFile AS StringFile) AS _UNSIGNED _OFFSET
     IF stringFile.cursor + _SIZE_OF_OFFSET <= LEN(stringFile.buffer) THEN ' check if we really have the amount of bytes to read
         StringFile_ReadOffset = _CV(_UNSIGNED _OFFSET, MID$(stringFile.buffer, stringFile.cursor + 1, _SIZE_OF_OFFSET)) ' read the data
         stringFile.cursor = stringFile.cursor + _SIZE_OF_OFFSET ' this puts the cursor right after the last position read

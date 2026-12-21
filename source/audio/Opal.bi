@@ -313,6 +313,9 @@ SUB __Opal_InitTables
     DATA 0,32,40,45,48,51,53,55,56,58,59,60,61,62,63,64
 END SUB
 
+''' @brief Advances one OPL hardware timer counter and updates IRQ/status flags on overflow.
+''' @param opl Opal emulator instance.
+''' @param t Timer index (0 or 1).
 SUB __Opal_TickTimer (opl AS Opal, t AS LONG)
     IF (opl.timerControl AND _SHL(1, t)) = 0 THEN EXIT SUB
     opl.timerCount(t) = opl.timerCount(t) + 1
@@ -326,29 +329,51 @@ SUB __Opal_TickTimer (opl AS Opal, t AS LONG)
     END IF
 END SUB
 
-FUNCTION __Opal_ChannelIsPairTail% (ch AS _UNSIGNED LONG)
+''' @brief Returns non-zero if a channel is the second half of a 4-op channel pair.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return -1 if tail channel, 0 otherwise.
+FUNCTION __Opal_ChannelIsPairTail (ch AS _UNSIGNED LONG) AS INTEGER
     __Opal_ChannelIsPairTail = (((ch MOD __OPAL_CHANNELS_PER_BANK) \ __OPAL_PAIRS_PER_BANK) = 1)
 END FUNCTION
 
-FUNCTION __Opal_ChannelPairBit~& (ch AS _UNSIGNED LONG)
+''' @brief Returns the register &H104 pairing bit index for an OPL3 channel.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Bit index (0-5) shared by the lead and tail channel of a pair.
+FUNCTION __Opal_ChannelPairBit (ch AS _UNSIGNED LONG) AS _UNSIGNED LONG
     ' Each bank has three pair bits. The lead and tail of a pair share a bit.
     __Opal_ChannelPairBit = (ch \ __OPAL_CHANNELS_PER_BANK) * __OPAL_PAIRS_PER_BANK + (ch MOD __OPAL_PAIRS_PER_BANK)
 END FUNCTION
 
-FUNCTION __Opal_ChannelIsPaired% (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Checks whether an OPL3 channel is currently paired in 4-op mode.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Non-zero if paired, 0 otherwise.
+FUNCTION __Opal_ChannelIsPaired (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     IF (ch MOD __OPAL_CHANNELS_PER_BANK) >= 2 * __OPAL_PAIRS_PER_BANK THEN EXIT FUNCTION
     __Opal_ChannelIsPaired = ((_SHR(opl.pairEnable, __Opal_ChannelPairBit(ch)) AND 1) <> 0)
 END FUNCTION
 
-FUNCTION __Opal_ChannelBorrowsPitch% (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Checks whether a channel borrows its F-number/block pitch from a paired lead channel.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Non-zero if pitch is borrowed, 0 otherwise.
+FUNCTION __Opal_ChannelBorrowsPitch (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     __Opal_ChannelBorrowsPitch = (__Opal_ChannelIsPairTail(ch) _ANDALSO __Opal_ChannelIsPaired(opl, ch))
 END FUNCTION
 
-FUNCTION __Opal_ChannelIsRhythm% (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Checks whether a channel is currently assigned to OPL rhythm/percussion mode.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Non-zero if in rhythm mode, 0 otherwise.
+FUNCTION __Opal_ChannelIsRhythm (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     __Opal_ChannelIsRhythm = (opl.rhythmMode <> 0 _ANDALSO ch >= __OPAL_BASS_DRUM_CHANNEL _ANDALSO ch < __OPAL_CHANNELS_PER_BANK)
 END FUNCTION
 
-FUNCTION __Opal_ChannelPickAlgorithm~& (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Selects the effective synthesis algorithm index for a channel.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Internal algorithm index (__OPAL_ALGORITHM_*).
+FUNCTION __Opal_ChannelPickAlgorithm (opl AS Opal, ch AS _UNSIGNED LONG) AS _UNSIGNED LONG
     IF __Opal_ChannelIsRhythm(opl, ch) THEN
         IF ch <> __OPAL_BASS_DRUM_CHANNEL THEN
             __Opal_ChannelPickAlgorithm = __OPAL_ALGORITHM_PERCUSSION
@@ -380,12 +405,20 @@ FUNCTION __Opal_ChannelPickAlgorithm~& (opl AS Opal, ch AS _UNSIGNED LONG)
     END IF
 END FUNCTION
 
-FUNCTION __Opal_ChannelSpansPair% (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Checks whether a channel's active algorithm spans a 4-operator pair.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Non-zero if the algorithm uses 4 operators, 0 otherwise.
+FUNCTION __Opal_ChannelSpansPair (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     SHARED __Opal_Algorithms() AS __OpalAlgorithm
     __Opal_ChannelSpansPair = (__Opal_Algorithms(opl.chan(ch).algorithm).operatorCount = 4)
 END FUNCTION
 
-FUNCTION __Opal_ChannelCarriesVoice% (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Checks whether a channel emits the combined output for its voice.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Non-zero if the channel carries the voice output, 0 otherwise.
+FUNCTION __Opal_ChannelCarriesVoice (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     IF NOT __Opal_ChannelSpansPair(opl, ch) THEN
         __Opal_ChannelCarriesVoice = -1
     ELSE
@@ -393,7 +426,11 @@ FUNCTION __Opal_ChannelCarriesVoice% (opl AS Opal, ch AS _UNSIGNED LONG)
     END IF
 END FUNCTION
 
-FUNCTION __Opal_ChannelVoiceBase~& (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Returns the first operator slot index for a channel's voice.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Base operator slot index (0-35).
+FUNCTION __Opal_ChannelVoiceBase (opl AS Opal, ch AS _UNSIGNED LONG) AS _UNSIGNED LONG
     IF __Opal_ChannelSpansPair(opl, ch) _ANDALSO __Opal_ChannelIsPairTail(ch) THEN
         __Opal_ChannelVoiceBase = opl.chan(opl.chan(ch).pairIndex).opSlot(0)
     ELSE
@@ -401,7 +438,11 @@ FUNCTION __Opal_ChannelVoiceBase~& (opl AS Opal, ch AS _UNSIGNED LONG)
     END IF
 END FUNCTION
 
-FUNCTION __Opal_OperatorVoicePosition~& (opl AS Opal, slot AS _UNSIGNED LONG)
+''' @brief Returns an operator slot's position (0-3) within its owning 2-op or 4-op voice.
+''' @param opl Opal emulator instance.
+''' @param slot Operator slot index (0-35).
+''' @return Voice-local operator position (0-3).
+FUNCTION __Opal_OperatorVoicePosition (opl AS Opal, slot AS _UNSIGNED LONG) AS _UNSIGNED LONG
     SHARED __Opal_OperatorOwner() AS _UNSIGNED _BYTE
     DIM ch AS _UNSIGNED LONG
     ch = __Opal_OperatorOwner(slot)
@@ -417,7 +458,11 @@ FUNCTION __Opal_OperatorVoicePosition~& (opl AS Opal, slot AS _UNSIGNED LONG)
     __Opal_OperatorVoicePosition = position
 END FUNCTION
 
-FUNCTION __Opal_ChannelRoleView& (opl AS Opal, ch AS _UNSIGNED LONG)
+''' @brief Returns the public channel type classification (2-op, 4-op lead/tail, or drum).
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @return Channel type constant (OPAL_CHANNEL_TYPE_*).
+FUNCTION __Opal_ChannelRoleView (opl AS Opal, ch AS _UNSIGNED LONG) AS LONG
     IF __Opal_ChannelIsRhythm(opl, ch) THEN
         __Opal_ChannelRoleView = OPAL_CHANNEL_TYPE_DRUM
     ELSEIF NOT __Opal_ChannelIsPaired(opl, ch) THEN
@@ -429,6 +474,8 @@ FUNCTION __Opal_ChannelRoleView& (opl AS Opal, ch AS _UNSIGNED LONG)
     END IF
 END FUNCTION
 
+''' @brief Publishes operator modulation sources and channel carrier output slots from active algorithms.
+''' @param opl Opal emulator instance.
 SUB __Opal_PublishRouting (opl AS Opal)
     SHARED __Opal_Algorithms() AS __OpalAlgorithm
     SHARED __Opal_OperatorOwner() AS _UNSIGNED _BYTE
@@ -481,6 +528,8 @@ SUB __Opal_PublishRouting (opl AS Opal)
     NEXT ch
 END SUB
 
+''' @brief Recomputes channel algorithms and refreshes operator/output routing tables.
+''' @param opl Opal emulator instance.
 SUB __Opal_RefreshRouting (opl AS Opal)
     DIM ch AS _UNSIGNED LONG
     FOR ch = 0 TO OPAL_CHANNEL_COUNT - 1
@@ -489,6 +538,11 @@ SUB __Opal_RefreshRouting (opl AS Opal)
     __Opal_PublishRouting opl
 END SUB
 
+''' @brief Updates the melody key-on bit across a channel's operator slots.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @param slotCount Number of operator slots to update (2 or 4).
+''' @param keyState Key state bit (0 = off, 1 = on).
 SUB __Opal_ChannelKey (opl AS Opal, ch AS _UNSIGNED LONG, slotCount AS _UNSIGNED LONG, keyState AS _UNSIGNED LONG)
     DIM i AS _UNSIGNED LONG
     FOR i = 0 TO slotCount - 1
@@ -505,6 +559,9 @@ SUB __Opal_ChannelKey (opl AS Opal, ch AS _UNSIGNED LONG, slotCount AS _UNSIGNED
     NEXT i
 END SUB
 
+''' @brief Latches the key-scale number (block + note-select bit) for a channel.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
 SUB __Opal_ChannelLatchKeyScale (opl AS Opal, ch AS _UNSIGNED LONG)
     DIM shiftAmount AS LONG
     IF opl.noteSelect <> 0 THEN shiftAmount = 8 ELSE shiftAmount = 9
@@ -513,6 +570,11 @@ SUB __Opal_ChannelLatchKeyScale (opl AS Opal, ch AS _UNSIGNED LONG)
     opl.chan(ch).latchedKeyScaleNumber = 2 * opl.chan(ch).block + noteBit
 END SUB
 
+''' @brief Writes a channel's frequency (&HA0) or block/key-on (&HB0) register byte.
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @param high _TRUE for register group &HB0, _FALSE for &HA0.
+''' @param valByte 8-bit register value.
 SUB __Opal_ChannelWriteFrequency (opl AS Opal, ch AS _UNSIGNED LONG, high AS _BYTE, valByte AS _UNSIGNED _BYTE)
     IF high THEN
         opl.chan(ch).fNumber = (opl.chan(ch).fNumber AND &HFF~%) OR _SHL(valByte AND 3, 8)
@@ -531,6 +593,10 @@ SUB __Opal_ChannelWriteFrequency (opl AS Opal, ch AS _UNSIGNED LONG, high AS _BY
     END IF
 END SUB
 
+''' @brief Writes a channel's feedback, connection, and OPL3 stereo output enable bits (&HC0).
+''' @param opl Opal emulator instance.
+''' @param ch Global OPL3 channel index (0-17).
+''' @param valByte 8-bit register value.
 SUB __Opal_ChannelWriteConnection (opl AS Opal, ch AS _UNSIGNED LONG, valByte AS _UNSIGNED _BYTE)
     DIM sides AS _UNSIGNED LONG
     IF opl.newMode <> 0 THEN
@@ -544,6 +610,9 @@ SUB __Opal_ChannelWriteConnection (opl AS Opal, ch AS _UNSIGNED LONG, valByte AS
     __Opal_RefreshRouting opl
 END SUB
 
+''' @brief Updates OPL3 4-operator channel pairing bits (&H104) and refreshes routing.
+''' @param opl Opal emulator instance.
+''' @param valByte 8-bit pairing mask value.
 SUB __Opal_WritePairing (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     DIM enabled AS _UNSIGNED LONG
     enabled = valByte AND __OPAL_PAIR_ENABLE_MASK
@@ -560,6 +629,11 @@ SUB __Opal_WritePairing (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     __Opal_RefreshRouting opl
 END SUB
 
+''' @brief Writes an operator register byte for groups &H20, &H40, &H60, &H80, or &HE0.
+''' @param opl Opal emulator instance.
+''' @param slot Operator slot index (0-35).
+''' @param group Register group base (&H20, &H40, &H60, &H80, or &HE0).
+''' @param valByte 8-bit register value.
 SUB __Opal_OperatorWrite (opl AS Opal, slot AS _UNSIGNED LONG, group AS _UNSIGNED LONG, valByte AS _UNSIGNED _BYTE)
     SELECT CASE group
         CASE &H20
@@ -584,6 +658,9 @@ SUB __Opal_OperatorWrite (opl AS Opal, slot AS _UNSIGNED LONG, group AS _UNSIGNE
     END SELECT
 END SUB
 
+''' @brief Updates OPL tremolo/vibrato depth, rhythm mode, and drum key-on bits (&HBD).
+''' @param opl Opal emulator instance.
+''' @param valByte 8-bit register value.
 SUB __Opal_WriteRhythm (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     SHARED __Opal_RhythmKeyBit() AS _UNSIGNED _BYTE
     opl.tremoloDepth = _SHR(valByte, 7)
@@ -610,6 +687,9 @@ SUB __Opal_WriteRhythm (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     __Opal_RefreshRouting opl
 END SUB
 
+''' @brief Updates OPL timer control and IRQ reset/mask bits (&H04).
+''' @param opl Opal emulator instance.
+''' @param valByte 8-bit register value.
 SUB __Opal_WriteTimerControl (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     IF (valByte AND &H80~%%) <> 0 THEN
         opl.status = 0
@@ -631,6 +711,10 @@ SUB __Opal_WriteTimerControl (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     END IF
 END SUB
 
+''' @brief Handles OPL control register writes in address range &H00-&H1F (and &H104/&H105).
+''' @param opl Opal emulator instance.
+''' @param reg 9-bit register address.
+''' @param valByte 8-bit register value.
 SUB __Opal_WriteControl (opl AS Opal, reg AS _UNSIGNED LONG, valByte AS _UNSIGNED _BYTE)
     SELECT CASE reg
         CASE &H001
@@ -705,6 +789,8 @@ SUB Opal_Write (opl AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _
     END IF
 END SUB
 
+''' @brief Dequeues and applies the next pending write from the buffered write queue.
+''' @param opl Opal emulator instance.
 SUB __Opal_ApplyQueuedWrite (opl AS Opal)
     DIM regNum AS _UNSIGNED INTEGER
     DIM valByte AS _UNSIGNED _BYTE
@@ -715,7 +801,10 @@ SUB __Opal_ApplyQueuedWrite (opl AS Opal)
     Opal_Write opl, regNum, valByte
 END SUB
 
-FUNCTION __Opal_CymbalBit~& (opl AS Opal)
+''' @brief Computes the combined hi-hat/cymbal phase noise bit for percussion synthesis.
+''' @param opl Opal emulator instance.
+''' @return 0 or 1 noise bit.
+FUNCTION __Opal_CymbalBit (opl AS Opal) AS _UNSIGNED LONG
     DIM hat AS _UNSIGNED LONG
     hat = opl.hiHatPhase
     DIM cymbal AS _UNSIGNED LONG
@@ -727,6 +816,8 @@ FUNCTION __Opal_CymbalBit~& (opl AS Opal)
     __Opal_CymbalBit = (t1 OR t2 OR t3) AND 1
 END FUNCTION
 
+''' @brief Advances LFO, timers, and buffered register writes at the end of an OPL chip sample.
+''' @param opl Opal emulator instance.
 SUB __Opal_CloseSample (opl AS Opal)
     opl.sampleCounter = (opl.sampleCounter + 1) AND &HFFFF~%
     IF (opl.sampleCounter AND 63) = 0 THEN
@@ -757,6 +848,10 @@ SUB __Opal_CloseSample (opl AS Opal)
     opl.chipSamples = opl.chipSamples + 1
 END SUB
 
+''' @brief Synthesizes one stereo OPL2/OPL3 output sample frame into left and right integers.
+''' @param opl Opal emulator instance.
+''' @param left Output left sample value.
+''' @param right Output right sample value.
 SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
     SHARED __Opal_ExponentRom() AS _UNSIGNED INTEGER
     SHARED __Opal_KslRom() AS _UNSIGNED _BYTE
@@ -1111,7 +1206,7 @@ END SUB
 ''' @brief Reads the current OPL timer status register.
 ''' @param opl Opal emulator instance.
 ''' @return 8-bit status flags.
-FUNCTION Opal_ReadStatus~%% (opl AS Opal)
+FUNCTION Opal_ReadStatus (opl AS Opal) AS _UNSIGNED _BYTE
     Opal_ReadStatus = opl.status
 END FUNCTION
 
@@ -1200,7 +1295,7 @@ END SUB
 ''' @brief Gets the current chip mode (OPAL_CHIP_TYPE_OPL2 or OPAL_CHIP_TYPE_OPL3).
 ''' @param opl Opal emulator instance.
 ''' @return OPAL_CHIP_TYPE_OPL2 if in OPL2 mode, OPAL_CHIP_TYPE_OPL3 if in OPL3 mode.
-FUNCTION Opal_GetChipType& (opl AS Opal)
+FUNCTION Opal_GetChipType (opl AS Opal) AS LONG
     IF opl.newMode <> 0 THEN
         Opal_GetChipType = OPAL_CHIP_TYPE_OPL3
     ELSE
@@ -1226,7 +1321,7 @@ END SUB
 ''' @brief Returns whether the emulator is actively running in OPL3 mode (newMode <> 0).
 ''' @param opl Opal emulator instance.
 ''' @return _TRUE if running in OPL3 mode, _FALSE if running in OPL2 compatibility mode.
-FUNCTION Opal_IsOPL3%% (opl AS Opal)
+FUNCTION Opal_IsOPL3 (opl AS Opal) AS _BYTE
     Opal_IsOPL3 = (opl.newMode <> 0)
 END FUNCTION
 

@@ -111,7 +111,7 @@ END SUB
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the GDM file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION GDMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < __GDMLOADER_HEADER_SIZE THEN EXIT FUNCTION
     IF LEFT$(buffer, 3) <> __GDMLOADER_MAGIC1 _ORELSE ASC(buffer, 4) <> &HFE THEN EXIT FUNCTION
@@ -389,7 +389,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION GDMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION GDMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     GDMLoader_LoadFromDisk = GDMLoader_LoadFromMemory(player, buffer)

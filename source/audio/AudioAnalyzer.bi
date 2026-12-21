@@ -85,14 +85,14 @@ END SUB
 ''' @brief Checks whether the audio analyzer instance is initialized.
 ''' @param analyzer Audio analyzer context.
 ''' @return _TRUE if initialized, _FALSE otherwise.
-FUNCTION AudioAnalyzer_IsInitialized%% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_IsInitialized (analyzer AS AudioAnalyzer) AS _BYTE
     AudioAnalyzer_IsInitialized = analyzer.initialized
 END FUNCTION
 
 ''' @brief Initializes an audio analyzer instance and ensures shared lookup tables are ready.
 ''' @param analyzer Audio analyzer context.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION AudioAnalyzer_Initialize%% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_Initialize (analyzer AS AudioAnalyzer) AS _BYTE
     __AudioAnalyzer_Init
     analyzer.averageIntensity = 0!
     analyzer.peakAmplitude = 0
@@ -113,28 +113,28 @@ END SUB
 ''' @brief Gets the average audio signal intensity (mean squared amplitude, 0.0 - 1.0).
 ''' @param analyzer Audio analyzer context.
 ''' @return Average signal intensity as SINGLE.
-FUNCTION AudioAnalyzer_GetAverageIntensity! (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetAverageIntensity (analyzer AS AudioAnalyzer) AS SINGLE
     AudioAnalyzer_GetAverageIntensity = analyzer.averageIntensity
 END FUNCTION
 
 ''' @brief Gets the RMS (Root Mean Square) signal level (0.0 - 1.0).
 ''' @param analyzer Audio analyzer context.
 ''' @return RMS signal level as SINGLE.
-FUNCTION AudioAnalyzer_GetRMS! (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetRMS (analyzer AS AudioAnalyzer) AS SINGLE
     AudioAnalyzer_GetRMS = SQR(analyzer.averageIntensity)
 END FUNCTION
 
 ''' @brief Gets the peak amplitude across all frequency bins from the last FFT.
 ''' @param analyzer Audio analyzer context.
 ''' @return Peak amplitude as _UNSIGNED INTEGER.
-FUNCTION AudioAnalyzer_GetPeakAmplitude~% (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetPeakAmplitude (analyzer AS AudioAnalyzer) AS _UNSIGNED INTEGER
     AudioAnalyzer_GetPeakAmplitude = analyzer.peakAmplitude
 END FUNCTION
 
 ''' @brief Gets the 0-based frequency bin index of the peak amplitude from the last FFT.
 ''' @param analyzer Audio analyzer context.
 ''' @return Frequency bin index as LONG.
-FUNCTION AudioAnalyzer_GetPeakBin& (analyzer AS AudioAnalyzer)
+FUNCTION AudioAnalyzer_GetPeakBin (analyzer AS AudioAnalyzer) AS LONG
     AudioAnalyzer_GetPeakBin = analyzer.peakBin
 END FUNCTION
 

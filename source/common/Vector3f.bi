@@ -114,14 +114,14 @@ END SUB
 ''' @brief Computes the squared Euclidean length of a vector.
 ''' @param src The vector.
 ''' @return The squared length (x*x + y*y + z*z).
-FUNCTION Vector3f_LengthSquared! (src AS Vector3f)
+FUNCTION Vector3f_LengthSquared (src AS Vector3f) AS SINGLE
     Vector3f_LengthSquared = src.x * src.x + src.y * src.y + src.z * src.z
 END FUNCTION
 
 ''' @brief Computes the Euclidean length (magnitude) of a vector.
 ''' @param src The vector.
 ''' @return The length of the vector.
-FUNCTION Vector3f_Length! (src AS Vector3f)
+FUNCTION Vector3f_Length (src AS Vector3f) AS SINGLE
     Vector3f_Length = SQR(src.x * src.x + src.y * src.y + src.z * src.z)
 END FUNCTION
 
@@ -129,7 +129,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Squared distance between a and b.
-FUNCTION Vector3f_DistanceSquared! (a AS Vector3f, b AS Vector3f)
+FUNCTION Vector3f_DistanceSquared (a AS Vector3f, b AS Vector3f) AS SINGLE
     DIM dx AS SINGLE: dx = a.x - b.x
     DIM dy AS SINGLE: dy = a.y - b.y
     DIM dz AS SINGLE: dz = a.z - b.z
@@ -140,7 +140,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Distance between a and b.
-FUNCTION Vector3f_Distance! (a AS Vector3f, b AS Vector3f)
+FUNCTION Vector3f_Distance (a AS Vector3f, b AS Vector3f) AS SINGLE
     DIM dx AS SINGLE: dx = a.x - b.x
     DIM dy AS SINGLE: dy = a.y - b.y
     DIM dz AS SINGLE: dz = a.z - b.z
@@ -151,7 +151,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Dot product (a.x * b.x + a.y * b.y + a.z * b.z).
-FUNCTION Vector3f_DotProduct! (a AS Vector3f, b AS Vector3f)
+FUNCTION Vector3f_DotProduct (a AS Vector3f, b AS Vector3f) AS SINGLE
     Vector3f_DotProduct = a.x * b.x + a.y * b.y + a.z * b.z
 END FUNCTION
 
@@ -228,7 +228,7 @@ END SUB
 ''' @brief Checks if a vector is null (0, 0, 0).
 ''' @param src The vector to check.
 ''' @return _TRUE if all components are 0, _FALSE otherwise.
-FUNCTION Vector3f_IsNull%% (src AS Vector3f)
+FUNCTION Vector3f_IsNull (src AS Vector3f) AS _BYTE
     Vector3f_IsNull = src.x = 0! _ANDALSO src.y = 0! _ANDALSO src.z = 0!
 END FUNCTION
 
@@ -236,6 +236,6 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return _TRUE if all components match, _FALSE otherwise.
-FUNCTION Vector3f_IsEqual%% (a AS Vector3f, b AS Vector3f)
+FUNCTION Vector3f_IsEqual (a AS Vector3f, b AS Vector3f) AS _BYTE
     Vector3f_IsEqual = a.x = b.x _ANDALSO a.y = b.y _ANDALSO a.z = b.z
 END FUNCTION

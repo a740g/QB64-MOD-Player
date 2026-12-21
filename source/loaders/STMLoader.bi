@@ -21,7 +21,7 @@ CONST __STMLOADER_MIX_RATE = 23863
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the STM file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION STMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -373,7 +373,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path or URL to load.
 ''' @return _TRUE if the module was loaded, _FALSE otherwise.
-FUNCTION STMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION STMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     IF NOT _FILEEXISTS(fileName) THEN EXIT FUNCTION
     STMLoader_LoadFromDisk = STMLoader_LoadFromMemory(player, File_Load(fileName))
 END FUNCTION

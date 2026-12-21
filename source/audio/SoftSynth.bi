@@ -116,7 +116,7 @@ END SUB
 ''' @param bytesPerSample Bytes per sample (1 for 8-bit, 2 for 16-bit, 4 for 32-bit).
 ''' @param channels Channel count (1 for mono, 2 for stereo).
 ''' @return Number of sample frames.
-FUNCTION SoftSynth_ConvertBytesToFrames~& (bytes AS _UNSIGNED LONG, bytesPerSample AS _UNSIGNED _BYTE, channels AS _UNSIGNED _BYTE)
+FUNCTION SoftSynth_ConvertBytesToFrames (bytes AS _UNSIGNED LONG, bytesPerSample AS _UNSIGNED _BYTE, channels AS _UNSIGNED _BYTE) AS _UNSIGNED LONG
     IF bytesPerSample <> 0 _ANDALSO channels <> 0 THEN
         SoftSynth_ConvertBytesToFrames = bytes \ (CLNG(bytesPerSample) * CLNG(channels))
     END IF
@@ -125,14 +125,14 @@ END FUNCTION
 ''' @brief Checks whether the synthesizer engine is initialized.
 ''' @param ctx Synthesizer context.
 ''' @return _TRUE if initialized, _FALSE otherwise.
-FUNCTION SoftSynth_IsInitialized%% (ctx AS SoftSynth)
+FUNCTION SoftSynth_IsInitialized (ctx AS SoftSynth) AS _BYTE
     SoftSynth_IsInitialized = ctx.initialized
 END FUNCTION
 
 ''' @brief Initializes the SoftSynth and allocates all required audio resources.
 ''' @param ctx Synthesizer context.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION SoftSynth_Initialize%% (ctx AS SoftSynth)
+FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
     ' Return true if already initialized
     IF ctx.initialized THEN
         SoftSynth_Initialize = _TRUE
@@ -203,14 +203,14 @@ END SUB
 ''' @brief Gets the output sample rate of the synthesizer engine.
 ''' @param ctx Synthesizer context.
 ''' @return Sample rate in Hertz.
-FUNCTION SoftSynth_GetSampleRate~& (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetSampleRate (ctx AS SoftSynth) AS _UNSIGNED LONG
     SoftSynth_GetSampleRate = ctx.sampleRate
 END FUNCTION
 
 ''' @brief Gets the total number of allocated sound slots.
 ''' @param ctx Synthesizer context.
 ''' @return Total sound slots count.
-FUNCTION SoftSynth_GetTotalSounds~& (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetTotalSounds (ctx AS SoftSynth) AS _UNSIGNED LONG
     SoftSynth_GetTotalSounds = ctx.totalSounds
 END FUNCTION
 
@@ -298,7 +298,7 @@ END SUB
 ''' @param snd Sound slot index.
 ''' @param position Sample frame index.
 ''' @return Normalized sample value (-1.0 to 1.0).
-FUNCTION SoftSynth_PeekSoundFrameSingle! (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
+FUNCTION SoftSynth_PeekSoundFrameSingle (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS SINGLE
     IF NOT ctx.initialized THEN EXIT FUNCTION
     IF snd < 0 _ORELSE snd >= ctx.totalSounds THEN EXIT FUNCTION
     IF position >= ctx.sounds(snd).length THEN EXIT FUNCTION
@@ -324,7 +324,7 @@ END SUB
 ''' @param snd Sound slot index.
 ''' @param position Sample frame index.
 ''' @return 16-bit signed sample value (-32768 to 32767).
-FUNCTION SoftSynth_PeekSoundFrameInteger% (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
+FUNCTION SoftSynth_PeekSoundFrameInteger (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS INTEGER
     SoftSynth_PeekSoundFrameInteger = _CAST(INTEGER, SoftSynth_PeekSoundFrameSingle(ctx, snd, position) * __SOFTSYNTH_MULTIPLIER_32_TO_16)
 END FUNCTION
 
@@ -342,7 +342,7 @@ END SUB
 ''' @param snd Sound slot index.
 ''' @param position Sample frame index.
 ''' @return 8-bit signed sample value (-128 to 127).
-FUNCTION SoftSynth_PeekSoundFrameByte%% (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG)
+FUNCTION SoftSynth_PeekSoundFrameByte (ctx AS SoftSynth, snd AS LONG, position AS _UNSIGNED LONG) AS _BYTE
     SoftSynth_PeekSoundFrameByte = _CAST(_BYTE, SoftSynth_PeekSoundFrameSingle(ctx, snd, position) * __SOFTSYNTH_MULTIPLIER_32_TO_8)
 END FUNCTION
 
@@ -358,7 +358,7 @@ END SUB
 ''' @brief Gets the total number of allocated voice slots.
 ''' @param ctx Synthesizer context.
 ''' @return Number of voice slots.
-FUNCTION SoftSynth_GetTotalVoices~& (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetTotalVoices (ctx AS SoftSynth) AS _UNSIGNED LONG
     SoftSynth_GetTotalVoices = ctx.totalVoices
 END FUNCTION
 
@@ -383,7 +383,7 @@ END SUB
 ''' @brief Gets the active voice count updated during each audio mixing pass.
 ''' @param ctx Synthesizer context.
 ''' @return Number of active voices.
-FUNCTION SoftSynth_GetActiveVoices~& (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetActiveVoices (ctx AS SoftSynth) AS _UNSIGNED LONG
     SoftSynth_GetActiveVoices = ctx.activeVoices
 END FUNCTION
 
@@ -402,7 +402,7 @@ END SUB
 ''' @param ctx Synthesizer context.
 ''' @param voice Voice index (0-based).
 ''' @return Voice volume level (0.0 to 1.0).
-FUNCTION SoftSynth_GetVoiceVolume! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceVolume (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS SINGLE
     IF NOT ctx.initialized THEN EXIT FUNCTION
     IF voice >= ctx.totalVoices THEN EXIT FUNCTION
 
@@ -435,7 +435,7 @@ END SUB
 ''' @param ctx Synthesizer context.
 ''' @param voice Voice index (0-based).
 ''' @return Pan position from -1.0 (left) to 1.0 (right).
-FUNCTION SoftSynth_GetVoiceBalance! (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceBalance (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS SINGLE
     IF NOT ctx.initialized THEN EXIT FUNCTION
     IF voice >= ctx.totalVoices THEN EXIT FUNCTION
 
@@ -458,7 +458,7 @@ END SUB
 ''' @brief Gets the current playback frequency of a voice in Hertz.
 ''' @param ctx Synthesizer context.
 ''' @return Playback frequency in Hertz.
-FUNCTION SoftSynth_GetVoiceFrequency~& (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
+FUNCTION SoftSynth_GetVoiceFrequency (ctx AS SoftSynth, voice AS _UNSIGNED LONG) AS _UNSIGNED LONG
     IF NOT ctx.initialized THEN EXIT FUNCTION
     IF voice >= ctx.totalVoices THEN EXIT FUNCTION
 
@@ -574,7 +574,7 @@ END SUB
 ''' @brief Gets the current global software volume level.
 ''' @param ctx Synthesizer context.
 ''' @return Global volume level (0.0 to 1.0).
-FUNCTION SoftSynth_GetGlobalVolume! (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetGlobalVolume (ctx AS SoftSynth) AS SINGLE
     SoftSynth_GetGlobalVolume = ctx.globalVolume
 END FUNCTION
 
@@ -589,14 +589,14 @@ END SUB
 ''' @brief Gets the master sound pipe volume level.
 ''' @param ctx Synthesizer context.
 ''' @return Master volume level (0.0 to 1.0).
-FUNCTION SoftSynth_GetMasterVolume! (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetMasterVolume (ctx AS SoftSynth) AS SINGLE
     SoftSynth_GetMasterVolume = ctx.soundMasterVolume
 END FUNCTION
 
 ''' @brief Gets the amount of queued unplayed audio time remaining in the sound pipe.
 ''' @param ctx Synthesizer context.
 ''' @return Remaining buffered audio duration in seconds.
-FUNCTION SoftSynth_GetBufferedSoundTime# (ctx AS SoftSynth)
+FUNCTION SoftSynth_GetBufferedSoundTime (ctx AS SoftSynth) AS DOUBLE
     SoftSynth_GetBufferedSoundTime = _SNDRAWLEN(ctx.soundHandle)
 END FUNCTION
 

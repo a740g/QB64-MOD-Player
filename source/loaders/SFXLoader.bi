@@ -15,14 +15,14 @@ CONST __SFXLOADER_CHANNELS = 4
 CONST __SFXLOADER_ROWS = 64
 
 ''' @brief Reads a big-endian unsigned 16-bit integer from a StringFile.
-FUNCTION __SFXLoader_ReadBE16~% (sf AS StringFile)
+FUNCTION __SFXLoader_ReadBE16 (sf AS StringFile) AS _UNSIGNED INTEGER
     DIM b1 AS _UNSIGNED _BYTE: b1 = StringFile_ReadByte(sf)
     DIM b2 AS _UNSIGNED _BYTE: b2 = StringFile_ReadByte(sf)
     __SFXLoader_ReadBE16 = _SHL(CLNG(b1), 8) OR CLNG(b2)
 END FUNCTION
 
 ''' @brief Reads a big-endian unsigned 32-bit integer from a StringFile.
-FUNCTION __SFXLoader_ReadBE32~& (sf AS StringFile)
+FUNCTION __SFXLoader_ReadBE32 (sf AS StringFile) AS _UNSIGNED LONG
     DIM b1 AS _UNSIGNED _BYTE: b1 = StringFile_ReadByte(sf)
     DIM b2 AS _UNSIGNED _BYTE: b2 = StringFile_ReadByte(sf)
     DIM b3 AS _UNSIGNED _BYTE: b3 = StringFile_ReadByte(sf)
@@ -31,7 +31,7 @@ FUNCTION __SFXLoader_ReadBE32~& (sf AS StringFile)
 END FUNCTION
 
 ''' @brief Attempts to load a SoundFX v1.3 (15 samples) or v2.0 (31 samples) module.
-FUNCTION __SFXLoader_LoadVariant%% (player AS MODPlayer, buffer AS STRING, nIns AS LONG)
+FUNCTION __SFXLoader_LoadVariant (player AS MODPlayer, buffer AS STRING, nIns AS LONG) AS _BYTE
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     DIM magicOfs AS _UNSIGNED LONG: magicOfs = nIns * 4
@@ -237,7 +237,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the SFX file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION SFXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION SFXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF __SFXLoader_LoadVariant(player, buffer, 15) THEN
         SFXLoader_LoadFromMemory = _TRUE
         EXIT FUNCTION
@@ -249,7 +249,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION SFXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION SFXLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     SFXLoader_LoadFromDisk = SFXLoader_LoadFromMemory(player, buffer)

@@ -116,14 +116,14 @@ END SUB
 ''' @brief Computes the squared Euclidean length of a vector.
 ''' @param src The vector.
 ''' @return The squared length (x*x + y*y).
-FUNCTION Vector2f_LengthSquared! (src AS Vector2f)
+FUNCTION Vector2f_LengthSquared (src AS Vector2f) AS SINGLE
     Vector2f_LengthSquared = src.x * src.x + src.y * src.y
 END FUNCTION
 
 ''' @brief Computes the Euclidean length (magnitude) of a vector.
 ''' @param src The vector.
 ''' @return The length of the vector.
-FUNCTION Vector2f_Length! (src AS Vector2f)
+FUNCTION Vector2f_Length (src AS Vector2f) AS SINGLE
     Vector2f_Length = SQR(src.x * src.x + src.y * src.y)
 END FUNCTION
 
@@ -131,7 +131,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Squared distance between a and b.
-FUNCTION Vector2f_DistanceSquared! (a AS Vector2f, b AS Vector2f)
+FUNCTION Vector2f_DistanceSquared (a AS Vector2f, b AS Vector2f) AS SINGLE
     DIM dx AS SINGLE: dx = a.x - b.x
     DIM dy AS SINGLE: dy = a.y - b.y
     Vector2f_DistanceSquared = dx * dx + dy * dy
@@ -141,7 +141,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Distance between a and b.
-FUNCTION Vector2f_Distance! (a AS Vector2f, b AS Vector2f)
+FUNCTION Vector2f_Distance (a AS Vector2f, b AS Vector2f) AS SINGLE
     DIM dx AS SINGLE: dx = a.x - b.x
     DIM dy AS SINGLE: dy = a.y - b.y
     Vector2f_Distance = SQR(dx * dx + dy * dy)
@@ -151,7 +151,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return Dot product (a.x * b.x + a.y * b.y).
-FUNCTION Vector2f_DotProduct! (a AS Vector2f, b AS Vector2f)
+FUNCTION Vector2f_DotProduct (a AS Vector2f, b AS Vector2f) AS SINGLE
     Vector2f_DotProduct = a.x * b.x + a.y * b.y
 END FUNCTION
 
@@ -159,7 +159,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return 2D cross product scalar (a.x * b.y - a.y * b.x).
-FUNCTION Vector2f_CrossProduct! (a AS Vector2f, b AS Vector2f)
+FUNCTION Vector2f_CrossProduct (a AS Vector2f, b AS Vector2f) AS SINGLE
     Vector2f_CrossProduct = a.x * b.y - a.y * b.x
 END FUNCTION
 
@@ -214,7 +214,7 @@ END SUB
 ''' @brief Returns the angle of a 2D vector in radians (-pi to pi).
 ''' @param src The vector.
 ''' @return Angle in radians.
-FUNCTION Vector2f_Angle! (src AS Vector2f)
+FUNCTION Vector2f_Angle (src AS Vector2f) AS SINGLE
     Vector2f_Angle = _ATAN2(src.y, src.x)
 END FUNCTION
 
@@ -230,7 +230,7 @@ END SUB
 ''' @brief Checks if a vector is null (0, 0).
 ''' @param src The vector to check.
 ''' @return _TRUE if both components are 0, _FALSE otherwise.
-FUNCTION Vector2f_IsNull%% (src AS Vector2f)
+FUNCTION Vector2f_IsNull (src AS Vector2f) AS _BYTE
     Vector2f_IsNull = src.x = 0! _ANDALSO src.y = 0!
 END FUNCTION
 
@@ -238,7 +238,7 @@ END FUNCTION
 ''' @param a First vector.
 ''' @param b Second vector.
 ''' @return _TRUE if both components match, _FALSE otherwise.
-FUNCTION Vector2f_IsEqual%% (a AS Vector2f, b AS Vector2f)
+FUNCTION Vector2f_IsEqual (a AS Vector2f, b AS Vector2f) AS _BYTE
     Vector2f_IsEqual = a.x = b.x _ANDALSO a.y = b.y
 END FUNCTION
 

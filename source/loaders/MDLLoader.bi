@@ -272,7 +272,7 @@ END SUB
 ''' @param sampleFrames Number of sample frames to decompress.
 ''' @param is16Bit _TRUE if 16-bit signed PCM, _FALSE if 8-bit.
 ''' @return Decompressed signed PCM sample string.
-FUNCTION __MDLLoader_DecompressSample$ (buffer AS STRING, startOffset AS _UNSIGNED LONG, packLen AS _UNSIGNED LONG, sampleFrames AS _UNSIGNED LONG, is16Bit AS _BYTE)
+FUNCTION __MDLLoader_DecompressSample (buffer AS STRING, startOffset AS _UNSIGNED LONG, packLen AS _UNSIGNED LONG, sampleFrames AS _UNSIGNED LONG, is16Bit AS _BYTE) AS STRING
     IF sampleFrames = 0 THEN EXIT FUNCTION
 
     DIM outBuf AS STRING
@@ -432,7 +432,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the MDL file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION MDLLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     ' Header check: must be at least 6 bytes and start with "DMDL"
     IF LEN(buffer) < 6 THEN EXIT FUNCTION
     IF MID$(buffer, 1, 4) <> __MDLLOADER_MAGIC THEN EXIT FUNCTION
@@ -1244,7 +1244,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path of the MDL module.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION MDLLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION MDLLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buf AS STRING: buf = File_LoadFromDisk(fileName)
     IF LEN(buf) = 0 THEN EXIT FUNCTION
     MDLLoader_LoadFromDisk = MDLLoader_LoadFromMemory(player, buf)

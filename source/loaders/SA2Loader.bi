@@ -77,7 +77,7 @@ SUB __SA2Loader_TranslateEffect (rawFx AS _UNSIGNED _BYTE, p1 AS _UNSIGNED _BYTE
 END SUB
 
 ''' @brief Extracts quoted song title across SA2 instrument names (matching AdPlug Csa2Loader::gettitle).
-FUNCTION __SA2Loader_ExtractTitle$ (instNames() AS STRING)
+FUNCTION __SA2Loader_ExtractTitle (instNames() AS STRING) AS STRING
     DIM started AS _BYTE: started = _FALSE
     DIM outStr AS STRING, bestLen AS LONG, spaces AS LONG
     DIM i AS LONG, j AS LONG, ch AS STRING
@@ -111,7 +111,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the SA2/SAT file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION SA2Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < 1200 THEN EXIT FUNCTION
     IF LEFT$(buffer, 4) <> __SA2LOADER_MAGIC THEN EXIT FUNCTION
@@ -398,7 +398,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION SA2Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION SA2Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     SA2Loader_LoadFromDisk = SA2Loader_LoadFromMemory(player, buffer)

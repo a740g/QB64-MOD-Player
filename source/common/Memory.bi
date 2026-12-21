@@ -28,13 +28,13 @@ DECLARE LIBRARY
     ''' @brief Reverses the byte order of a 16-bit unsigned integer.
     ''' @param x The 16-bit value to byte-swap.
     ''' @return The byte-swapped 16-bit value.
-    FUNCTION Memory_SwapByte16~% ALIAS "__builtin_bswap16" (BYVAL x AS _UNSIGNED INTEGER)
+    FUNCTION Memory_SwapByte16 ALIAS "__builtin_bswap16" (BYVAL x AS _UNSIGNED INTEGER) AS _UNSIGNED INTEGER
     ''' @brief Reverses the byte order of a 32-bit unsigned integer.
     ''' @param x The 32-bit value to byte-swap.
     ''' @return The byte-swapped 32-bit value.
-    FUNCTION Memory_SwapByte32~& ALIAS "__builtin_bswap32" (BYVAL x AS _UNSIGNED LONG)
+    FUNCTION Memory_SwapByte32 ALIAS "__builtin_bswap32" (BYVAL x AS _UNSIGNED LONG) AS _UNSIGNED LONG
     ''' @brief Reverses the byte order of a 64-bit unsigned integer.
     ''' @param x The 64-bit value to byte-swap.
     ''' @return The byte-swapped 64-bit value.
-    FUNCTION Memory_SwapByte64~&& ALIAS "__builtin_bswap64" (BYVAL x AS _UNSIGNED _INTEGER64)
+    FUNCTION Memory_SwapByte64 ALIAS "__builtin_bswap64" (BYVAL x AS _UNSIGNED _INTEGER64) AS _UNSIGNED _INTEGER64
 END DECLARE

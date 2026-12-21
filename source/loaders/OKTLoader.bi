@@ -17,14 +17,14 @@ CONST __OKTLOADER_MAX_ORDERS = 256
 CONST __OKTLOADER_MAX_PATTERNS = 256
 
 ''' @brief Reads a big-endian unsigned 16-bit integer from a StringFile.
-FUNCTION __OKTLoader_ReadBE16~% (sf AS StringFile)
+FUNCTION __OKTLoader_ReadBE16 (sf AS StringFile) AS _UNSIGNED INTEGER
     DIM b1 AS _UNSIGNED _BYTE: b1 = StringFile_ReadByte(sf)
     DIM b2 AS _UNSIGNED _BYTE: b2 = StringFile_ReadByte(sf)
     __OKTLoader_ReadBE16 = _SHL(CLNG(b1), 8) OR CLNG(b2)
 END FUNCTION
 
 ''' @brief Reads a big-endian unsigned 32-bit integer from a StringFile.
-FUNCTION __OKTLoader_ReadBE32~& (sf AS StringFile)
+FUNCTION __OKTLoader_ReadBE32 (sf AS StringFile) AS _UNSIGNED LONG
     DIM b1 AS _UNSIGNED _BYTE: b1 = StringFile_ReadByte(sf)
     DIM b2 AS _UNSIGNED _BYTE: b2 = StringFile_ReadByte(sf)
     DIM b3 AS _UNSIGNED _BYTE: b3 = StringFile_ReadByte(sf)
@@ -100,7 +100,7 @@ END SUB
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the OKT file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION OKTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 16 THEN EXIT FUNCTION
     IF LEFT$(buffer, 8) <> __OKTLOADER_MAGIC THEN EXIT FUNCTION
 
@@ -382,7 +382,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path of the OKT module.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION OKTLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION OKTLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buf AS STRING: buf = File_Load(fileName)
     IF LEN(buf) = 0 THEN EXIT FUNCTION
     OKTLoader_LoadFromDisk = OKTLoader_LoadFromMemory(player, buf)

@@ -15,7 +15,7 @@ CONST __DSMLOADER_MAX_PATTERNS = 256
 CONST __DSMLOADER_MAX_SAMPLES = 255
 
 ''' @brief Loads a DSIK RIFF/DSMF module from a memory buffer.
-FUNCTION __DSMLoader_LoadDSIK%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 20 THEN EXIT FUNCTION
 
     DIM memFile AS StringFile
@@ -274,7 +274,7 @@ FUNCTION __DSMLoader_LoadDSIK%% (player AS MODPlayer, buffer AS STRING)
 END FUNCTION
 
 ''' @brief Loads a Dynamic Studio (DSm\x1A v0x20) module from a memory buffer.
-FUNCTION __DSMLoader_LoadDynamicStudio%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 64 THEN EXIT FUNCTION
     IF LEFT$(buffer, 4) <> "DSm" + CHR$(&H1A) THEN EXIT FUNCTION
     IF ASC(buffer, 5) <> &H20 THEN EXIT FUNCTION
@@ -475,7 +475,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the DSM file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION DSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION DSMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF __DSMLoader_LoadDSIK(player, buffer) THEN
         DSMLoader_LoadFromMemory = _TRUE
         EXIT FUNCTION
@@ -487,7 +487,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path of the DSM module.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION DSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION DSMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buf AS STRING: buf = File_Load(fileName)
     IF LEN(buf) = 0 THEN EXIT FUNCTION
     DSMLoader_LoadFromDisk = DSMLoader_LoadFromMemory(player, buf)

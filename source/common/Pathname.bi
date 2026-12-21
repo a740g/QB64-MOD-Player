@@ -33,7 +33,7 @@ CONST PATHNAME_SCHEME_TERMINATOR = _CHR_COLON
 ''' @brief Checks if a path is absolute.
 ''' @param pathName The path to check.
 ''' @return _TRUE if the path is absolute, _FALSE otherwise.
-FUNCTION Pathname_IsAbsolute%% (pathName AS STRING)
+FUNCTION Pathname_IsAbsolute (pathName AS STRING) AS _BYTE
     $IF WINDOWS THEN
         DIM n AS _UNSIGNED LONG: n = LEN(pathName)
         IF n > 0 THEN
@@ -59,7 +59,7 @@ END FUNCTION
 ''' @brief Adds a directory separator to the end of the path if needed.
 ''' @param pathName The path to fix.
 ''' @return The fixed path.
-FUNCTION Pathname_AddDirectorySeparator$ (pathName AS STRING)
+FUNCTION Pathname_AddDirectorySeparator (pathName AS STRING) AS STRING
     DIM n AS _UNSIGNED LONG: n = LEN(pathName)
     IF n > 0 THEN
         DIM lastChar AS _UNSIGNED _BYTE: lastChar = ASC(pathName, n)
@@ -82,7 +82,7 @@ END FUNCTION
 ''' @brief Fixes the provided filename and path to use the correct path separator.
 ''' @param pathName The path to fix.
 ''' @return The fixed path.
-FUNCTION Pathname_FixDirectorySeparators$ (pathName AS STRING)
+FUNCTION Pathname_FixDirectorySeparators (pathName AS STRING) AS STRING
     DIM i AS _UNSIGNED LONG, buffer AS STRING: buffer = pathName
 
     $IF WINDOWS THEN
@@ -103,7 +103,7 @@ END FUNCTION
 ''' @brief Returns the filename portion from a file path or URL.
 ''' @param pathOrURL The path or URL to get the filename from.
 ''' @return The filename portion of the path or URL.
-FUNCTION Pathname_GetFileName$ (pathOrURL AS STRING)
+FUNCTION Pathname_GetFileName (pathOrURL AS STRING) AS STRING
     DIM AS _UNSIGNED LONG i, j: j = LEN(pathOrURL)
 
     $IF WINDOWS THEN
@@ -131,7 +131,7 @@ END FUNCTION
 ''' @brief Returns the path portion from a file path or URL.
 ''' @param pathOrURL The path or URL to get the path from.
 ''' @return The path portion of the path or URL.
-FUNCTION Pathname_GetPath$ (pathOrURL AS STRING)
+FUNCTION Pathname_GetPath (pathOrURL AS STRING) AS STRING
     DIM i AS _UNSIGNED LONG
 
     $IF WINDOWS THEN
@@ -153,7 +153,7 @@ END FUNCTION
 ''' @brief Checks if a path or URL has a file extension.
 ''' @param pathOrURL The path or URL to check.
 ''' @return _TRUE if the path or URL has a file extension, _FALSE otherwise.
-FUNCTION Pathname_HasFileExtension%% (pathOrURL AS STRING)
+FUNCTION Pathname_HasFileExtension (pathOrURL AS STRING) AS _BYTE
     DIM i AS _UNSIGNED LONG: i = LEN(pathOrURL)
     WHILE i > 0
         $IF WINDOWS THEN
@@ -182,7 +182,7 @@ END FUNCTION
 ''' @brief Gets the file extension from a path or URL.
 ''' @param pathOrURL The path or URL to get the file extension from.
 ''' @return The file extension of the path or URL.
-FUNCTION Pathname_GetFileExtension$ (pathOrURL AS STRING)
+FUNCTION Pathname_GetFileExtension (pathOrURL AS STRING) AS STRING
     DIM i AS _UNSIGNED LONG: i = LEN(pathOrURL)
     WHILE i > 0
         $IF WINDOWS THEN
@@ -211,7 +211,7 @@ END FUNCTION
 ''' @brief Removes the file extension from a path or URL.
 ''' @param pathOrURL The path or URL to remove the file extension from.
 ''' @return The path or URL with the file extension removed.
-FUNCTION Pathname_RemoveFileExtension$ (pathOrURL AS STRING)
+FUNCTION Pathname_RemoveFileExtension (pathOrURL AS STRING) AS STRING
     DIM i AS _UNSIGNED LONG: i = LEN(pathOrURL)
     WHILE i > 0
         $IF WINDOWS THEN
@@ -242,7 +242,7 @@ END FUNCTION
 ''' @brief Returns the drive or scheme portion of a path or URL.
 ''' @param pathOrURL The path or URL to get the drive or scheme from.
 ''' @return The drive or scheme portion of the path or URL.
-FUNCTION Pathname_GetDriveOrScheme$ (pathOrURL AS STRING)
+FUNCTION Pathname_GetDriveOrScheme (pathOrURL AS STRING) AS STRING
     DIM i AS _UNSIGNED LONG: i = INSTR(pathOrURL, PATHNAME_SCHEME_TERMINATOR)
 
     IF i > 0 THEN
@@ -258,7 +258,7 @@ END FUNCTION
 ''' @brief Makes a pathname legal by replacing illegal characters with an underscore.
 ''' @param fileName The pathname to sanitize.
 ''' @return The sanitized pathname.
-FUNCTION Pathname_Sanitize$ (fileName AS STRING)
+FUNCTION Pathname_Sanitize (fileName AS STRING) AS STRING
     DIM n AS _UNSIGNED LONG: n = LEN(fileName)
     IF n THEN
         DIM s AS STRING: s = fileName
@@ -281,7 +281,7 @@ END FUNCTION
 ''' @param extensions A '|' delimited list of file extensions (e.g. "*.mod|*.s3m|*.xm", ".txt|.doc", or empty / "*.*" for all files). Matching is case-sensitive.
 ''' @param fileList() Dynamic string array that receives the matching file paths. The caller's lower bound is preserved.
 ''' @return Number of matching files found.
-FUNCTION Pathname_BuildFileList~& (rootDir AS STRING, extensions AS STRING, fileList() AS STRING)
+FUNCTION Pathname_BuildFileList (rootDir AS STRING, extensions AS STRING, fileList() AS STRING) AS _UNSIGNED LONG
     DIM baseIndex AS LONG: baseIndex = LBOUND(fileList)
     REDIM fileList(baseIndex TO baseIndex) AS STRING
     fileList(baseIndex) = _STR_EMPTY

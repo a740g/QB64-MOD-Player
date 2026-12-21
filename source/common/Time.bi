@@ -10,12 +10,12 @@ CONST TIME_TICKS_PER_SECOND~&& = 1000
 DECLARE LIBRARY
     ''' @brief Retrieves the number of ticks since the application started.
     ''' @return Number of ticks (1000 ticks = 1 second) as a 64-bit integer.
-    FUNCTION Time_GetTicks~&& ALIAS "::GetTicks"
+    FUNCTION Time_GetTicks ALIAS "::GetTicks" AS _UNSIGNED _INTEGER64
 END DECLARE
 
 ''' @brief Measures the number of times this function is called per second.
 ''' @return The number of calls per second.
-FUNCTION Time_MeasureHertz~&
+FUNCTION Time_MeasureHertz AS _UNSIGNED LONG
     STATIC AS _UNSIGNED LONG counter, finalHz
     STATIC lastMs AS _UNSIGNED _INTEGER64
 

@@ -20,7 +20,7 @@ CONST __ST26LOADER_ROWS = 64
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the ST26/ICE file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION ST26Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < __ST26LOADER_HEADER_SIZE THEN EXIT FUNCTION
@@ -219,7 +219,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION ST26Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION ST26Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     ST26Loader_LoadFromDisk = ST26Loader_LoadFromMemory(player, buffer)

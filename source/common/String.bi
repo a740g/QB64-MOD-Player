@@ -8,7 +8,7 @@ $INCLUDEONCE
 ''' @brief Converts a C-style string (null-terminated) to a BASIC string.
 ''' @param s The C-style string to convert.
 ''' @return The converted BASIC string.
-FUNCTION String_ConvertToBStr$ (s AS STRING)
+FUNCTION String_ConvertToBStr (s AS STRING) AS STRING
     DIM nulPos AS _UNSIGNED LONG: nulPos = INSTR(s, _CHR_NUL)
     String_ConvertToBStr = _IIF(nulPos, LEFT$(s, nulPos - 1), s)
 END FUNCTION
@@ -16,14 +16,14 @@ END FUNCTION
 ''' @brief Converts a BASIC string to a C-style string (null-terminated).
 ''' @param s The BASIC string to convert.
 ''' @return The converted C-style string.
-FUNCTION String_ConvertToCStr$ (s AS STRING)
+FUNCTION String_ConvertToCStr (s AS STRING) AS STRING
     String_ConvertToCStr = s + _CHR_NUL
 END FUNCTION
 
 ''' @brief Cleans text of control characters and makes it printable.
 ''' @param text The input string to sanitize.
 ''' @return A string containing only printable characters with control characters replaced by spaces.
-FUNCTION String_MakePrintable$ (text AS STRING)
+FUNCTION String_MakePrintable (text AS STRING) AS STRING
     DIM buffer AS STRING: buffer = text
     DIM l AS _UNSIGNED LONG: l = LEN(buffer)
 
@@ -43,7 +43,7 @@ END FUNCTION
 ''' @param returnDelims If _TRUE, delimiters are also returned as elements in the tokens array.
 ''' @param tokens() Dynamic string array that receives the parsed tokens. The caller's lower bound is preserved.
 ''' @return The number of tokens parsed.
-FUNCTION String_Tokenize& (text AS STRING, delims AS STRING, quoteChars AS STRING, returnDelims AS _BYTE, tokens() AS STRING)
+FUNCTION String_Tokenize (text AS STRING, delims AS STRING, quoteChars AS STRING, returnDelims AS _BYTE, tokens() AS STRING) AS LONG
     DIM baseIndex AS LONG: baseIndex = LBOUND(tokens)
     REDIM tokens(baseIndex TO baseIndex) AS STRING
     tokens(baseIndex) = _STR_EMPTY

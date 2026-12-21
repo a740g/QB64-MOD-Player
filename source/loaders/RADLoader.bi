@@ -25,12 +25,12 @@ CONST __RADLOADER_MAX_ORDERS = 128
 CONST __RADLOADER_HEADER_MIN_SIZE = 32
 
 ''' @brief Flips RAD v2.1 operator KSL bits (6 and 7) to match real OPL3 hardware ordering.
-FUNCTION __RADLoader_FixV21KSL~%% (v AS _UNSIGNED _BYTE)
+FUNCTION __RADLoader_FixV21KSL (v AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
     __RADLoader_FixV21KSL = _SHR(v AND &H80, 1) OR _SHL(v AND &H40, 1) OR (v AND &H3F)
 END FUNCTION
 
 ''' @brief Returns packed byte count for a RAD v2.1 cell's optional payload bits.
-FUNCTION __RADLoader_V21NoteSize& (chanDef AS _UNSIGNED _BYTE)
+FUNCTION __RADLoader_V21NoteSize (chanDef AS _UNSIGNED _BYTE) AS LONG
     SELECT CASE _SHR(chanDef, 4) AND 7
         CASE 1: __RADLoader_V21NoteSize = 2
         CASE 2: __RADLoader_V21NoteSize = 1
@@ -44,7 +44,7 @@ FUNCTION __RADLoader_V21NoteSize& (chanDef AS _UNSIGNED _BYTE)
 END FUNCTION
 
 ''' @brief Validates a RAD v2.1 packed pattern or riff block starting at 1-based offset pos (pointing to 16-bit size).
-FUNCTION __RADLoader_CheckV21Pattern%% (buffer AS STRING, curPos AS _UNSIGNED LONG, endPos AS _UNSIGNED LONG, isRiff AS _BYTE, outStart AS _UNSIGNED LONG, outLen AS _UNSIGNED LONG)
+FUNCTION __RADLoader_CheckV21Pattern (buffer AS STRING, curPos AS _UNSIGNED LONG, endPos AS _UNSIGNED LONG, isRiff AS _BYTE, outStart AS _UNSIGNED LONG, outLen AS _UNSIGNED LONG) AS _BYTE
     IF curPos + 1 > endPos THEN EXIT FUNCTION
     DIM pattSize AS _UNSIGNED LONG
     pattSize = CLNG(ASC(buffer, curPos)) OR _SHL(CLNG(ASC(buffer, curPos + 1)), 8)
@@ -95,7 +95,7 @@ FUNCTION __RADLoader_CheckV21Pattern%% (buffer AS STRING, curPos AS _UNSIGNED LO
 END FUNCTION
 
 ''' @brief Parses and loads a Reality Adlib Tracker (RAD) v2.1 (file format 0x21) OPL3 module.
-FUNCTION __RADLoader_LoadV21%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION __RADLoader_LoadV21 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileLen AS _UNSIGNED LONG: fileLen = LEN(buffer)
     IF fileLen < 20 THEN EXIT FUNCTION
 
@@ -446,7 +446,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the RAD file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -765,7 +765,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION RADLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION RADLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     RADLoader_LoadFromDisk = RADLoader_LoadFromMemory(player, buffer)

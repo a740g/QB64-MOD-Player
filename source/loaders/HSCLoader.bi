@@ -27,7 +27,7 @@ CONST __HSCLOADER_ROWS = 64
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the HSC file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION HSCLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < __HSCLOADER_HEADER_SIZE + __HSCLOADER_PAT_SIZE THEN EXIT FUNCTION
 
@@ -267,7 +267,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION HSCLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION HSCLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     HSCLoader_LoadFromDisk = HSCLoader_LoadFromMemory(player, buffer)

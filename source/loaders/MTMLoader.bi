@@ -15,7 +15,7 @@ $INCLUDEONCE
 ''' @brief Parses and loads a MultiTracker Module (MTM) from a memory buffer.
 ''' @param buffer Binary string containing the MTM module data.
 ''' @return _TRUE if the module was successfully parsed, _FALSE otherwise.
-FUNCTION MTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     ' Open the buffer as a StringFile
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
@@ -326,7 +326,7 @@ END FUNCTION
 ''' @brief Loads a MultiTracker Module (MTM) from a file on disk or URL.
 ''' @param fileName File path or URL to load.
 ''' @return _TRUE if the module was loaded, _FALSE otherwise.
-FUNCTION MTMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION MTMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     IF NOT _FILEEXISTS(fileName) THEN EXIT FUNCTION
     MTMLoader_LoadFromDisk = MTMLoader_LoadFromMemory(player, File_Load(fileName))
 END FUNCTION

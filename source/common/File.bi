@@ -23,7 +23,7 @@ DIM __File AS __FileState
 ''' @brief Loads a file from disk or from a URL into memory.
 ''' @param PathOrURL The local file path or URL to load.
 ''' @return The loaded file content as a string, or empty string on failure.
-FUNCTION File_Load$ (PathOrURL AS STRING)
+FUNCTION File_Load (PathOrURL AS STRING) AS STRING
     IF LEN(Pathname_GetDriveOrScheme(PathOrURL)) > 2 THEN
         File_Load = File_LoadFromURL(PathOrURL)
     ELSE
@@ -34,7 +34,7 @@ END FUNCTION
 ''' @brief Loads a whole file from disk into memory.
 ''' @param path The local file path to load.
 ''' @return The loaded file content as a string, or empty string if file does not exist.
-FUNCTION File_LoadFromDisk$ (path AS STRING)
+FUNCTION File_LoadFromDisk (path AS STRING) AS STRING
     IF _FILEEXISTS(path) THEN
         File_LoadFromDisk = _READFILE$(path)
     END IF
@@ -43,7 +43,7 @@ END FUNCTION
 ''' @brief Loads a whole file from an HTTP URL into memory.
 ''' @param url The URL to download from.
 ''' @return The downloaded content as a string, or empty string on failure.
-FUNCTION File_LoadFromURL$ (url AS STRING)
+FUNCTION File_LoadFromURL (url AS STRING) AS STRING
     SHARED __File AS __FileState
 
     ' Set default properties if this is the first time
@@ -90,7 +90,7 @@ END SUB
 ''' @param fileName The path of the file to save to.
 ''' @param overwrite If _FALSE and the file already exists, the file will not be overwritten.
 ''' @return _TRUE if the file was written, _FALSE if skipped due to existing file.
-FUNCTION File_Save%% (buffer AS STRING, fileName AS STRING, overwrite AS _BYTE)
+FUNCTION File_Save (buffer AS STRING, fileName AS STRING, overwrite AS _BYTE) AS _BYTE
     IF _FILEEXISTS(fileName) _ANDALSO NOT overwrite THEN EXIT FUNCTION
     _WRITEFILE fileName, buffer
     File_Save = _TRUE
@@ -110,7 +110,7 @@ END SUB
 ''' @param fileDst The path of the destination file.
 ''' @param overwrite If _FALSE and the destination file already exists, it will not be overwritten.
 ''' @return _TRUE if the copy succeeded, _FALSE otherwise.
-FUNCTION File_Copy%% (fileSrc AS STRING, fileDst AS STRING, overwrite AS _BYTE)
+FUNCTION File_Copy (fileSrc AS STRING, fileDst AS STRING, overwrite AS _BYTE) AS _BYTE
     File_Copy = File_Save(File_Load(fileSrc), fileDst, overwrite)
 END FUNCTION
 

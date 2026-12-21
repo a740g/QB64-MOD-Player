@@ -17,7 +17,7 @@ CONST __PSMLOADER_MAX_ORDERS = 256
 CONST __PSMLOADER_MAX_INSTRUMENTS = 255
 
 ''' @brief Converts Epic MASI portamento parameter (4x scale unless Sinaria).
-FUNCTION __PSMLoader_ConvertPorta~%% (param AS _UNSIGNED _BYTE, isSinaria AS _BYTE)
+FUNCTION __PSMLoader_ConvertPorta (param AS _UNSIGNED _BYTE, isSinaria AS _BYTE) AS _UNSIGNED _BYTE
     IF isSinaria THEN
         __PSMLoader_ConvertPorta = param
     ELSEIF param < 4 THEN
@@ -205,7 +205,7 @@ SUB __PSMLoader_TranslateEffect16 (fx AS _UNSIGNED _BYTE, p1 AS _UNSIGNED _BYTE,
 END SUB
 
 ''' @brief Loads an Epic MegaGames MASI IFF ("PSM ") or Sinaria PSM module.
-FUNCTION __PSMLoader_LoadIFF%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < 24 THEN EXIT FUNCTION
     IF LEFT$(buffer, 4) <> "PSM " _ORELSE ASC(buffer, 8) <> 0 _ORELSE MID$(buffer, 9, 4) <> "FILE" THEN EXIT FUNCTION
@@ -581,7 +581,7 @@ FUNCTION __PSMLoader_LoadIFF%% (player AS MODPlayer, buffer AS STRING)
 END FUNCTION
 
 ''' @brief Loads a classic Epic MegaGames MASI 16 ("PSM\xFE") module.
-FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < 96 THEN EXIT FUNCTION
     IF LEFT$(buffer, 3) <> "PSM" _ORELSE ASC(buffer, 4) <> &HFE THEN EXIT FUNCTION
@@ -799,7 +799,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the PSM file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION PSMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 4 THEN EXIT FUNCTION
     IF LEFT$(buffer, 4) = "PSM " THEN
         PSMLoader_LoadFromMemory = __PSMLoader_LoadIFF(player, buffer)
@@ -812,7 +812,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION PSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION PSMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     PSMLoader_LoadFromDisk = PSMLoader_LoadFromMemory(player, buffer)

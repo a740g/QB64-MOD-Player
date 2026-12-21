@@ -41,7 +41,7 @@ SUB Playlist_Initialize (pl AS Playlist)
     pl.isShuffle = _FALSE
     pl.repeatMode = PLAYLIST_REPEAT_NONE
     pl.shufflePos = 0
-    REDIM pl.entries(0 TO 0) AS PlaylistEntry
+    REDIM pl.entries(0 TO 0) AS PLAYLISTENTRY
     REDIM pl.shuffleOrder(0 TO 0) AS LONG
 END SUB
 
@@ -55,7 +55,7 @@ END SUB
 ''' @param pl The Playlist instance.
 ''' @param filePath Absolute or relative path to the music file.
 ''' @return _TRUE if added successfully, _FALSE on error.
-FUNCTION Playlist_Add%% (pl AS Playlist, filePath AS STRING)
+FUNCTION Playlist_Add (pl AS Playlist, filePath AS STRING) AS _BYTE
     pl.count = pl.count + 1
 
     IF pl.count > UBOUND(pl.entries) THEN
@@ -66,7 +66,7 @@ FUNCTION Playlist_Add%% (pl AS Playlist, filePath AS STRING)
             newCap = UBOUND(pl.entries) * 2
         END IF
         IF newCap < pl.count THEN newCap = pl.count
-        REDIM _PRESERVE pl.entries(1 TO newCap) AS PlaylistEntry
+        REDIM _PRESERVE pl.entries(1 TO newCap) AS PLAYLISTENTRY
         REDIM _PRESERVE pl.shuffleOrder(1 TO newCap) AS LONG
     END IF
 
@@ -95,7 +95,7 @@ END SUB
 ''' @param pl The Playlist instance.
 ''' @param index 1-based index of entry to remove.
 ''' @return _TRUE if removed, _FALSE if index was out of range.
-FUNCTION Playlist_Remove%% (pl AS Playlist, index AS LONG)
+FUNCTION Playlist_Remove (pl AS Playlist, index AS LONG) AS _BYTE
     IF index < 1 _ORELSE index > pl.count THEN EXIT FUNCTION
 
     DIM i AS LONG
@@ -110,7 +110,7 @@ FUNCTION Playlist_Remove%% (pl AS Playlist, index AS LONG)
     IF pl.count = 0 THEN
         pl.currentIndex = 0
         pl.shufflePos = 0
-        REDIM pl.entries(0 TO 0) AS PlaylistEntry
+        REDIM pl.entries(0 TO 0) AS PLAYLISTENTRY
         REDIM pl.shuffleOrder(0 TO 0) AS LONG
     ELSEIF pl.currentIndex > pl.count THEN
         pl.currentIndex = pl.count
@@ -192,7 +192,7 @@ END SUB
 ''' @brief Advances to the next track in the playlist based on repeat mode and shuffle.
 ''' @param pl The Playlist instance.
 ''' @return 1-based index of next track, or 0 if end of playlist is reached.
-FUNCTION Playlist_GetNext& (pl AS Playlist)
+FUNCTION Playlist_GetNext (pl AS Playlist) AS LONG
     IF pl.count <= 0 THEN EXIT FUNCTION
 
     IF pl.repeatMode = PLAYLIST_REPEAT_ONE THEN
@@ -228,7 +228,7 @@ END FUNCTION
 ''' @brief Returns to the previous track in the playlist.
 ''' @param pl The Playlist instance.
 ''' @return 1-based index of previous track, or 1 if at start and not repeating.
-FUNCTION Playlist_GetPrevious& (pl AS Playlist)
+FUNCTION Playlist_GetPrevious (pl AS Playlist) AS LONG
     IF pl.count <= 0 THEN EXIT FUNCTION
 
     IF pl.repeatMode = PLAYLIST_REPEAT_ONE THEN
@@ -269,8 +269,8 @@ END FUNCTION
 ''' @param pl The Playlist instance.
 ''' @param m3uFilePath Path to the .m3u / .m3u8 file.
 ''' @return _TRUE if at least one track was loaded, _FALSE otherwise.
-FUNCTION Playlist_LoadM3U%% (pl AS Playlist, m3uFilePath AS STRING)
-    DIM content AS STRING: content = File_Load$(m3uFilePath)
+FUNCTION Playlist_LoadM3U (pl AS Playlist, m3uFilePath AS STRING) AS _BYTE
+    DIM content AS STRING: content = File_Load(m3uFilePath)
     IF LEN(content) = 0 THEN EXIT FUNCTION
 
     DIM m3uDir AS STRING: m3uDir = Pathname_GetPath(m3uFilePath)
@@ -326,7 +326,7 @@ END SUB
 ''' @param pl The Playlist instance.
 ''' @param m3uFilePath Target file path.
 ''' @return _TRUE if saved successfully, _FALSE otherwise.
-FUNCTION Playlist_SaveM3U%% (pl AS Playlist, m3uFilePath AS STRING)
+FUNCTION Playlist_SaveM3U (pl AS Playlist, m3uFilePath AS STRING) AS _BYTE
     IF pl.count <= 0 THEN EXIT FUNCTION
 
     DIM outStr AS STRING: outStr = "#EXTM3U" + _STR_CRLF

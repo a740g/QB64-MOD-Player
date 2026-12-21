@@ -26,7 +26,7 @@ END SUB
 ''' @brief Converts dual mono 8-bit audio buffer to interleaved stereo.
 ''' @param buffer The dual mono audio buffer.
 ''' @return The interleaved stereo audio buffer.
-FUNCTION AudioConv_ConvertDualMonoToStereoS8$ (buffer AS STRING)
+FUNCTION AudioConv_ConvertDualMonoToStereoS8 (buffer AS STRING) AS STRING
     DIM samples AS _UNSIGNED LONG: samples = LEN(buffer)
     IF samples < 4 THEN
         AudioConv_ConvertDualMonoToStereoS8 = buffer
@@ -50,7 +50,7 @@ END FUNCTION
 ''' @brief Converts dual mono 16-bit audio buffer to interleaved stereo.
 ''' @param buffer The dual mono audio buffer.
 ''' @return The interleaved stereo audio buffer.
-FUNCTION AudioConv_ConvertDualMonoToStereoS16$ (buffer AS STRING)
+FUNCTION AudioConv_ConvertDualMonoToStereoS16 (buffer AS STRING) AS STRING
     DIM samples AS _UNSIGNED LONG: samples = LEN(buffer)
     IF samples < 8 THEN
         AudioConv_ConvertDualMonoToStereoS16 = buffer
@@ -77,7 +77,7 @@ END FUNCTION
 ''' @param buffer The ADPCM compressed audio buffer.
 ''' @param compTab 16-byte compression table.
 ''' @return The decompressed 8-bit signed sample buffer.
-FUNCTION AudioConv_ConvertADPCM4ToS8$ (buffer AS STRING, compTab AS STRING)
+FUNCTION AudioConv_ConvertADPCM4ToS8 (buffer AS STRING, compTab AS STRING) AS STRING
     DIM srcLen AS _UNSIGNED LONG: srcLen = LEN(buffer)
     IF srcLen = 0 _ORELSE LEN(compTab) < 16 THEN EXIT FUNCTION
 

@@ -74,7 +74,7 @@ DIM AnalyzerL AS AudioAnalyzer, AnalyzerR AS AudioAnalyzer
 ''' @brief Derives a sanitized local filename from a Mod Archive URL.
 ''' @param url Download URL string.
 ''' @return Sanitized filename string.
-FUNCTION App_GetSaveFileName$ (url AS STRING)
+FUNCTION App_GetSaveFileName (url AS STRING) AS STRING
     App_GetSaveFileName = Online_GetDisplayName(url)
 END FUNCTION
 
@@ -102,7 +102,7 @@ END FUNCTION
 ''' @brief Attempts to load and start playback of a single playlist track without stopping or alerting on failure.
 ''' @param trackIdx 1-based index in GlobalPlaylist.
 ''' @return _TRUE if the track loaded and started playing, _FALSE otherwise.
-FUNCTION App_LoadAndPlayTrack%% (trackIdx AS LONG)
+FUNCTION App_LoadAndPlayTrack (trackIdx AS LONG) AS _BYTE
     SHARED GlobalPlaylist AS Playlist
     SHARED Player AS MODPlayer
     SHARED CurrentView AS INTEGER
@@ -267,6 +267,8 @@ SUB App_CycleRepeatMode ()
     Player.song.isLooping = (nextRep = PLAYLIST_REPEAT_ONE)
 END SUB
 
+''' @brief Handles bottom function-bar hotkeys (F1-F10) and modal help toggling.
+''' @param k Function key number (1 through 10).
 SUB App_HandleFKey (k AS INTEGER)
     SHARED CurrentView AS INTEGER
     SHARED ResumeView AS INTEGER

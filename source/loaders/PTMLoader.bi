@@ -21,7 +21,7 @@ CONST __PTMLOADER_MAX_INSTRUMENTS = 255
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the PTM file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION PTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(buffer) < 608 THEN EXIT FUNCTION
     IF MID$(buffer, 45, 4) <> __PTMLOADER_MAGIC THEN EXIT FUNCTION
 
@@ -299,7 +299,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path of the PTM module.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION PTMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION PTMLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buf AS STRING: buf = File_Load(fileName)
     IF LEN(buf) = 0 THEN EXIT FUNCTION
     PTMLoader_LoadFromDisk = PTMLoader_LoadFromMemory(player, buf)

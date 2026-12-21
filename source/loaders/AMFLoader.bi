@@ -161,7 +161,7 @@ END SUB
 ''' @param buffer The complete binary buffer.
 ''' @param version The AMF version byte (1 or 8..14).
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION __AMFLoader_LoadDSMI%% (player AS MODPlayer, memFile AS StringFile, buffer AS STRING, version AS _UNSIGNED _BYTE)
+FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffer AS STRING, version AS _UNSIGNED _BYTE) AS _BYTE
     DIM bufSize AS _UNSIGNED LONG: bufSize = StringFile_GetSize(memFile)
     IF bufSize < 41 THEN EXIT FUNCTION
 
@@ -501,7 +501,7 @@ END FUNCTION
 ''' @param memFile The StringFile handle.
 ''' @param buffer The complete binary buffer.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION __AMFLoader_LoadAsylum%% (player AS MODPlayer, memFile AS StringFile)
+FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS _BYTE
     DIM bufSize AS _UNSIGNED LONG: bufSize = StringFile_GetSize(memFile)
     IF bufSize < 38 THEN EXIT FUNCTION
 
@@ -654,7 +654,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param buffer The in-memory file content.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION AMFLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION AMFLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -683,7 +683,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION AMFLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION AMFLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
 

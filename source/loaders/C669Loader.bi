@@ -28,7 +28,7 @@ CONST __C669LOADER_DEFAULT_SPEED = 4
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the 669 file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION C669Loader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION C669Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -354,7 +354,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the 669 file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION C669Loader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION C669Loader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     IF NOT _FILEEXISTS(fileName) THEN EXIT FUNCTION
     C669Loader_LoadFromDisk = C669Loader_LoadFromMemory(player, File_Load(fileName))
 END FUNCTION

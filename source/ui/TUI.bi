@@ -31,42 +31,42 @@ CONST TUI_COLOR_YELLOW& = 14&
 CONST TUI_COLOR_BRIGHT_WHITE& = 15&
 
 ' Semantic theme palette (single source of truth for all TUI controls)
-CONST TUI_THEME_SURFACE_BG& = TUI_COLOR_BLACK          ' Main canvas / panel interior
-CONST TUI_THEME_CHROME_BG& = TUI_COLOR_GRAY            ' Header / footer status bars
-CONST TUI_THEME_TEXT_FG& = TUI_COLOR_WHITE             ' Standard body & label text
+CONST TUI_THEME_SURFACE_BG& = TUI_COLOR_BLACK ' Main canvas / panel interior
+CONST TUI_THEME_CHROME_BG& = TUI_COLOR_GRAY ' Header / footer status bars
+CONST TUI_THEME_TEXT_FG& = TUI_COLOR_WHITE ' Standard body & label text
 CONST TUI_THEME_TEXT_BRIGHT_FG& = TUI_COLOR_BRIGHT_WHITE
-CONST TUI_THEME_MUTED_FG& = TUI_COLOR_GRAY             ' Disabled / secondary on BLACK
-CONST TUI_THEME_MUTED_ON_CHROME_FG& = TUI_COLOR_BLACK  ' Disabled / empty trough on GRAY
-CONST TUI_THEME_TRACK_FG& = TUI_COLOR_WHITE            ' Scrollbar tracks, resting steppers & caps
-CONST TUI_THEME_BORDER_HI& = TUI_COLOR_BRIGHT_WHITE    ' Raised 3D top/left highlight
-CONST TUI_THEME_BORDER_LO& = TUI_COLOR_GRAY            ' Raised 3D bottom/right shadow
+CONST TUI_THEME_MUTED_FG& = TUI_COLOR_GRAY ' Disabled / secondary on BLACK
+CONST TUI_THEME_MUTED_ON_CHROME_FG& = TUI_COLOR_BLACK ' Disabled / empty trough on GRAY
+CONST TUI_THEME_TRACK_FG& = TUI_COLOR_WHITE ' Scrollbar tracks, resting steppers & caps
+CONST TUI_THEME_BORDER_HI& = TUI_COLOR_BRIGHT_WHITE ' Raised 3D top/left highlight
+CONST TUI_THEME_BORDER_LO& = TUI_COLOR_GRAY ' Raised 3D bottom/right shadow
 
 ' Interactive control states
-CONST TUI_THEME_CTRL_BG& = TUI_COLOR_BLUE              ' Resting buttons / toggles / tabs
-CONST TUI_THEME_CTRL_FG& = TUI_COLOR_WHITE             ' Resting control caption
-CONST TUI_THEME_CTRL_HOVER_BG& = TUI_COLOR_CYAN        ' Hover surface (buttons, tabs, steppers, rows)
+CONST TUI_THEME_CTRL_BG& = TUI_COLOR_BLUE ' Resting buttons / toggles / tabs
+CONST TUI_THEME_CTRL_FG& = TUI_COLOR_WHITE ' Resting control caption
+CONST TUI_THEME_CTRL_HOVER_BG& = TUI_COLOR_CYAN ' Hover surface (buttons, tabs, steppers, rows)
 CONST TUI_THEME_CTRL_HOVER_FG& = TUI_COLOR_BRIGHT_WHITE
-CONST TUI_THEME_FILL_REST& = TUI_COLOR_CYAN            ' Resting bar fill & scrollbar thumb
-CONST TUI_THEME_FILL_HOVER& = TUI_COLOR_LIGHT_CYAN     ' Brightened hover bar fill & thumb
-CONST TUI_THEME_ACTIVE_ACCENT& = TUI_COLOR_YELLOW      ' Active press / drag highlight
-CONST TUI_THEME_ACTIVE_TEXT_FG& = TUI_COLOR_BLACK      ' High-contrast glyph on YELLOW / LIGHT_*
-CONST TUI_THEME_FOCUS_BG& = TUI_COLOR_BLUE             ' Unified keyboard focus fill
+CONST TUI_THEME_FILL_REST& = TUI_COLOR_CYAN ' Resting bar fill & scrollbar thumb
+CONST TUI_THEME_FILL_HOVER& = TUI_COLOR_LIGHT_CYAN ' Brightened hover bar fill & thumb
+CONST TUI_THEME_ACTIVE_ACCENT& = TUI_COLOR_YELLOW ' Active press / drag highlight
+CONST TUI_THEME_ACTIVE_TEXT_FG& = TUI_COLOR_BLACK ' High-contrast glyph on YELLOW / LIGHT_*
+CONST TUI_THEME_FOCUS_BG& = TUI_COLOR_BLUE ' Unified keyboard focus fill
 CONST TUI_THEME_FOCUS_FG& = TUI_COLOR_BRIGHT_WHITE
 
 ' Toggle & selection semantics
-CONST TUI_THEME_ON_BG& = TUI_COLOR_GREEN               ' Active toggle (Play, Shuffle)
-CONST TUI_THEME_ON_HOVER_BG& = TUI_COLOR_LIGHT_GREEN   ' Brightened hover for active toggle
-CONST TUI_THEME_SEL_BG& = TUI_COLOR_WHITE              ' Selected list row background
-CONST TUI_THEME_SEL_FG& = TUI_COLOR_BLACK              ' Selected list row text
-CONST TUI_THEME_HEADER_BG& = TUI_COLOR_CYAN            ' Table / column header bar
+CONST TUI_THEME_ON_BG& = TUI_COLOR_GREEN ' Active toggle (Play, Shuffle)
+CONST TUI_THEME_ON_HOVER_BG& = TUI_COLOR_LIGHT_GREEN ' Brightened hover for active toggle
+CONST TUI_THEME_SEL_BG& = TUI_COLOR_WHITE ' Selected list row background
+CONST TUI_THEME_SEL_FG& = TUI_COLOR_BLACK ' Selected list row text
+CONST TUI_THEME_HEADER_BG& = TUI_COLOR_CYAN ' Table / column header bar
 CONST TUI_THEME_HEADER_FG& = TUI_COLOR_BLACK
 
 ' Shared status / domain colors across all views
-CONST TUI_THEME_STATUS_OK_FG& = TUI_COLOR_LIGHT_GREEN  ' Active sounding / Yes / low VU
-CONST TUI_THEME_STATUS_WARN_FG& = TUI_COLOR_YELLOW     ' Solo / measure / instrument # / warnings
-CONST TUI_THEME_STATUS_ERR_FG& = TUI_COLOR_LIGHT_RED   ' Mute / key-off / peak / flow FX
-CONST TUI_THEME_STATUS_MUTE_BG& = TUI_COLOR_RED        ' Active Mute toggle button surface
-CONST TUI_THEME_DATA_FG& = TUI_COLOR_LIGHT_CYAN        ' Telemetry / vol / pan / rates
+CONST TUI_THEME_STATUS_OK_FG& = TUI_COLOR_LIGHT_GREEN ' Active sounding / Yes / low VU
+CONST TUI_THEME_STATUS_WARN_FG& = TUI_COLOR_YELLOW ' Solo / measure / instrument # / warnings
+CONST TUI_THEME_STATUS_ERR_FG& = TUI_COLOR_LIGHT_RED ' Mute / key-off / peak / flow FX
+CONST TUI_THEME_STATUS_MUTE_BG& = TUI_COLOR_RED ' Active Mute toggle button surface
+CONST TUI_THEME_DATA_FG& = TUI_COLOR_LIGHT_CYAN ' Telemetry / vol / pan / rates
 
 ' Channel interaction actions
 CONST TUI_CHANNEL_ACTION_NONE%% = 0%%
@@ -347,7 +347,7 @@ END SUB
 ''' @brief Returns a legible muted/trough foreground color for the given background surface.
 ''' @param bgCol Background color index behind the glyph.
 ''' @return TUI_THEME_MUTED_ON_CHROME_FG on gray status bars, TUI_THEME_MUTED_FG otherwise.
-FUNCTION __TUI_MutedFg& (bgCol AS _UNSIGNED LONG)
+FUNCTION __TUI_MutedFg (bgCol AS _UNSIGNED LONG) AS LONG
     IF bgCol = TUI_THEME_CHROME_BG THEN
         __TUI_MutedFg = TUI_THEME_MUTED_ON_CHROME_FG
     ELSE
@@ -357,7 +357,7 @@ END FUNCTION
 
 ''' @brief Checks if mouse interaction is blocked by an active modal dialog.
 ''' @return _TRUE if mouse interaction is blocked for the current widget, _FALSE otherwise.
-FUNCTION __TUI_IsInputBlockedByModal%%
+FUNCTION __TUI_IsInputBlockedByModal AS _BYTE
     SHARED __TUI AS __TUI_Context
     IF NOT __TUI.modalActive THEN EXIT FUNCTION
     IF __TUI.inModal THEN EXIT FUNCTION
@@ -370,7 +370,7 @@ END FUNCTION
 ''' @param x2 Right character column.
 ''' @param y2 Bottom character row.
 ''' @return _TRUE if left mouse was pressed and released inside the rectangle and no active widget captured the mouse.
-FUNCTION TUI_IsMouseClickedInRect%% (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+FUNCTION TUI_IsMouseClickedInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __TUI AS __TUI_Context
     IF NOT __TUI.mouseClickedL THEN EXIT FUNCTION
     IF __TUI_IsInputBlockedByModal THEN EXIT FUNCTION
@@ -391,7 +391,7 @@ END FUNCTION
 ''' @brief Tests if the left mouse button was clicked inside a Bounds2f region, respecting active widget exclusivity.
 ''' @param bounds Bounding box.
 ''' @return _TRUE if left mouse was pressed and released inside bounds and no active widget captured the mouse.
-FUNCTION TUI_IsMouseClickedInBounds%% (bounds AS Bounds2f)
+FUNCTION TUI_IsMouseClickedInBounds (bounds AS Bounds2f) AS _BYTE
     TUI_IsMouseClickedInBounds = TUI_IsMouseClickedInRect(bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
 END FUNCTION
 
@@ -486,7 +486,7 @@ END SUB
 ''' @param text The button caption text.
 ''' @param isDisabled _TRUE to render grayed out and disable all mouse/keyboard interaction.
 ''' @return _TRUE if clicked by mouse release or confirmed via keyboard/controller, _FALSE otherwise.
-FUNCTION TUI_ButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisabled AS _BYTE)
+FUNCTION TUI_ButtonEx (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisabled AS _BYTE) AS _BYTE
     SHARED __TUI AS __TUI_Context
 
     IF isDisabled THEN
@@ -554,7 +554,7 @@ END FUNCTION
 ''' @param w Total button width in characters (including borders).
 ''' @param text The button caption text.
 ''' @return _TRUE if clicked by mouse release or confirmed via keyboard/controller, _FALSE otherwise.
-FUNCTION TUI_Button%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING)
+FUNCTION TUI_Button (x AS LONG, y AS LONG, w AS LONG, text AS STRING) AS _BYTE
     TUI_Button = TUI_ButtonEx(x, y, w, text, _FALSE)
 END FUNCTION
 
@@ -570,7 +570,7 @@ END FUNCTION
 ''' @param onHoverBg Background color while toggled ON and hovered/pressed.
 ''' @param onHoverFg Caption text color while toggled ON and hovered/pressed.
 ''' @return _TRUE if clicked/confirmed to toggle state.
-FUNCTION TUI_ToggleButtonColorEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE, onBg AS LONG, onFg AS LONG, onHoverBg AS LONG, onHoverFg AS LONG)
+FUNCTION TUI_ToggleButtonColorEx (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE, onBg AS LONG, onFg AS LONG, onHoverBg AS LONG, onHoverFg AS LONG) AS _BYTE
     SHARED __TUI AS __TUI_Context
 
     IF isDisabled THEN
@@ -646,7 +646,7 @@ END FUNCTION
 ''' @param isToggled Current toggle state (_TRUE = active/sunken).
 ''' @param isDisabled _TRUE to render grayed out and disable interaction.
 ''' @return _TRUE if clicked/confirmed to toggle state.
-FUNCTION TUI_ToggleButtonEx%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE)
+FUNCTION TUI_ToggleButtonEx (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE, isDisabled AS _BYTE) AS _BYTE
     TUI_ToggleButtonEx = TUI_ToggleButtonColorEx(x, y, w, text, isToggled, isDisabled, TUI_THEME_ON_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_ON_HOVER_BG, TUI_THEME_ACTIVE_TEXT_FG)
 END FUNCTION
 
@@ -657,7 +657,7 @@ END FUNCTION
 ''' @param text The button caption text.
 ''' @param isToggled Current toggle state (_TRUE = active/sunken).
 ''' @return _TRUE if clicked/confirmed to toggle state.
-FUNCTION TUI_ToggleButton%% (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE)
+FUNCTION TUI_ToggleButton (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isToggled AS _BYTE) AS _BYTE
     TUI_ToggleButton = TUI_ToggleButtonEx(x, y, w, text, isToggled, _FALSE)
 END FUNCTION
 
@@ -670,7 +670,7 @@ END FUNCTION
 ''' @param isSoloed Whether the channel is currently soloed.
 ''' @param outAction Output action code: TUI_CHANNEL_ACTION_NONE, TUI_CHANNEL_ACTION_MUTE, or TUI_CHANNEL_ACTION_SOLO.
 ''' @return _TRUE if an action occurred, _FALSE otherwise.
-FUNCTION TUI_ChannelBadge%% (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING, isMuted AS _BYTE, isSoloed AS _BYTE, outAction AS _BYTE)
+FUNCTION TUI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING, isMuted AS _BYTE, isSoloed AS _BYTE, outAction AS _BYTE) AS _BYTE
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -770,7 +770,7 @@ END FUNCTION
 ''' @param maxVal Maximum value.
 ''' @param label Text prefix label (e.g. "POS:").
 ''' @return Target position if clicked, dragged, or nudged; or -1 if no interaction occurred.
-FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, maxVal AS SINGLE, label AS STRING)
+FUNCTION TUI_ProgressBar (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, maxVal AS SINGLE, label AS STRING) AS LONG
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -1000,7 +1000,7 @@ END FUNCTION
 ''' @param maxVal Maximum allowed value.
 ''' @param label Text prefix label (e.g. "VOL").
 ''' @return Updated value if changed, or curVal if unchanged.
-FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal AS SINGLE, maxVal AS SINGLE, label AS STRING)
+FUNCTION TUI_Slider (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal AS SINGLE, maxVal AS SINGLE, label AS STRING) AS SINGLE
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -1336,7 +1336,7 @@ END SUB
 ''' @param selectedIdx In/Out: 1-based index of currently selected tab.
 ''' @param disabledMask Bitmask where bit (i - 1) is 1 if tab i is disabled, 0 if enabled.
 ''' @return _TRUE if tab selection changed this frame, _FALSE otherwise.
-FUNCTION TUI_TabBarEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG, disabledMask AS _UNSIGNED LONG)
+FUNCTION TUI_TabBarEx (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG, disabledMask AS _UNSIGNED LONG) AS _BYTE
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -1610,7 +1610,7 @@ END FUNCTION
 ''' @param tabCount Number of tabs in tabCaptions().
 ''' @param selectedIdx In/Out: 1-based index of currently selected tab.
 ''' @return _TRUE if tab selection changed this frame, _FALSE otherwise.
-FUNCTION TUI_TabBar%% (x AS LONG, y AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG)
+FUNCTION TUI_TabBar (x AS LONG, y AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG) AS _BYTE
     TUI_TabBar = TUI_TabBarEx(x, y, 0, 0, 0, 0, tabCaptions(), tabCount, selectedIdx, 0~&)
 END FUNCTION
 
@@ -1625,7 +1625,7 @@ END FUNCTION
 ''' @param tabCount Number of tabs in tabCaptions().
 ''' @param selectedIdx In/Out: 1-based index of currently selected tab.
 ''' @return _TRUE if tab selection changed this frame, _FALSE otherwise.
-FUNCTION TUI_TabControl%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG)
+FUNCTION TUI_TabControl (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG) AS _BYTE
     TUI_TabControl = TUI_TabBarEx(x, y, boxX1, boxY1, boxX2, boxY2, tabCaptions(), tabCount, selectedIdx, 0~&)
 END FUNCTION
 
@@ -1641,7 +1641,7 @@ END FUNCTION
 ''' @param selectedIdx In/Out: 1-based index of currently selected tab.
 ''' @param disabledMask Bitmask where bit (i - 1) is 1 if tab i is disabled, 0 if enabled.
 ''' @return _TRUE if tab selection changed this frame, _FALSE otherwise.
-FUNCTION TUI_TabControlEx%% (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG, disabledMask AS _UNSIGNED LONG)
+FUNCTION TUI_TabControlEx (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 AS LONG, boxY2 AS LONG, tabCaptions() AS STRING, tabCount AS LONG, selectedIdx AS LONG, disabledMask AS _UNSIGNED LONG) AS _BYTE
     TUI_TabControlEx = TUI_TabBarEx(x, y, boxX1, boxY1, boxX2, boxY2, tabCaptions(), tabCount, selectedIdx, disabledMask)
 END FUNCTION
 
@@ -1706,7 +1706,7 @@ END SUB
 ''' @param outArrLo Outputs array lower bound.
 ''' @param outAvailFrames Outputs total addressable frames from sampleOffset.
 ''' @return _TRUE if at least 1 valid frame exists, _FALSE otherwise.
-FUNCTION __TUI_WaveformGetRange%% (samples() AS SINGLE, sampleOffset AS LONG, sampleIncrement AS LONG, outArrLo AS LONG, outAvailFrames AS LONG)
+FUNCTION __TUI_WaveformGetRange (samples() AS SINGLE, sampleOffset AS LONG, sampleIncrement AS LONG, outArrLo AS LONG, outAvailFrames AS LONG) AS _BYTE
     IF sampleOffset < 0 _ORELSE sampleIncrement < 1 THEN EXIT FUNCTION
 
     outArrLo = LBOUND(samples)
@@ -1763,7 +1763,7 @@ END SUB
 ''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
 ''' @param armThreshold Positive magnitude threshold signal must dip below (<= -armThreshold) before arming.
 ''' @return Zero-based window start frame index so trigger crossing sits at preTriggerFrames, or 0 if not found.
-FUNCTION TUI_FindWaveformTriggerEx& (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, preTriggerFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE)
+FUNCTION TUI_FindWaveformTriggerEx (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, preTriggerFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE) AS LONG
     DIM arrLo AS LONG, availFrames AS LONG
     IF NOT __TUI_WaveformGetRange(samples(), sampleOffset, sampleIncrement, arrLo, availFrames) THEN EXIT FUNCTION
 
@@ -1797,25 +1797,25 @@ END FUNCTION
 ''' @param sampleIncrement Stride between consecutive frames (1 = mono, 2 = stereo).
 ''' @param armThreshold Positive magnitude threshold signal must dip below (<= -armThreshold) before arming.
 ''' @return Zero-based trigger start frame index, or 0 if no rising zero-crossing found.
-FUNCTION TUI_FindWaveformTrigger& (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE)
+FUNCTION TUI_FindWaveformTrigger (samples() AS SINGLE, totalFrames AS LONG, windowFrames AS LONG, sampleOffset AS LONG, sampleIncrement AS LONG, armThreshold AS SINGLE) AS LONG
     TUI_FindWaveformTrigger = TUI_FindWaveformTriggerEx(samples(), totalFrames, windowFrames, 0, sampleOffset, sampleIncrement, armThreshold)
 END FUNCTION
 
 ''' @brief Maps a 4-neighbor staircase connection bitmask (1=Left, 2=Right, 4=Up, 8=Down) to its CP437 box-drawing code.
 ''' @param mask Connection bitmask (0..15).
 ''' @return CP437 character code (0 if mask is 0 or out of range).
-FUNCTION TUI_WaveformGlyph~%% (mask AS LONG)
+FUNCTION TUI_WaveformGlyph (mask AS LONG) AS _UNSIGNED _BYTE
     STATIC lut(0 TO 15) AS _UNSIGNED _BYTE
     STATIC lutReady AS _BYTE
 
     IF NOT lutReady THEN
         lut(0) = 0
-        lut(1) = 196: lut(2) = 196: lut(3) = 196   ' Horizontal
-        lut(4) = 179: lut(8) = 179: lut(12) = 179  ' Vertical
-        lut(5) = 217  ' Up + Left
-        lut(6) = 192  ' Up + Right
-        lut(7) = 193  ' Up + Left + Right
-        lut(9) = 191  ' Down + Left
+        lut(1) = 196: lut(2) = 196: lut(3) = 196 ' Horizontal
+        lut(4) = 179: lut(8) = 179: lut(12) = 179 ' Vertical
+        lut(5) = 217 ' Up + Left
+        lut(6) = 192 ' Up + Right
+        lut(7) = 193 ' Up + Left + Right
+        lut(9) = 191 ' Down + Left
         lut(10) = 218 ' Down + Right
         lut(11) = 194 ' Down + Left + Right
         lut(13) = 180 ' Up + Down + Left
@@ -1952,7 +1952,7 @@ END SUB
 ''' @param clientX Character column of content/client area (or x for scrollbar alone).
 ''' @param clientW Character width of content/client area (or 1 for scrollbar alone).
 ''' @return Updated 1-based scroll offset.
-FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientX AS LONG, clientW AS LONG)
+FUNCTION TUI_ScrollBarVEx (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientX AS LONG, clientW AS LONG) AS LONG
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -2180,7 +2180,7 @@ END FUNCTION
 ''' @param pageSize Visible lines in viewport.
 ''' @param totalSize Total lines in content.
 ''' @return Updated 1-based scroll offset.
-FUNCTION TUI_ScrollBarV& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG)
+FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG) AS LONG
     TUI_ScrollBarV = TUI_ScrollBarVEx(x, y, h, offset, pageSize, totalSize, x, 1)
 END FUNCTION
 
@@ -2194,7 +2194,7 @@ END FUNCTION
 ''' @param clientY Character row of content/client area (or y for scrollbar alone).
 ''' @param clientH Character height of content/client area (or 1 for scrollbar alone).
 ''' @return Updated 1-based scroll offset.
-FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientY AS LONG, clientH AS LONG)
+FUNCTION TUI_ScrollBarHEx (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientY AS LONG, clientH AS LONG) AS LONG
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -2422,7 +2422,7 @@ END FUNCTION
 ''' @param pageSize Visible columns in viewport.
 ''' @param totalSize Total columns in content.
 ''' @return Updated 1-based scroll offset.
-FUNCTION TUI_ScrollBarH& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG)
+FUNCTION TUI_ScrollBarH (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG) AS LONG
     TUI_ScrollBarH = TUI_ScrollBarHEx(x, y, w, offset, pageSize, totalSize, y, 1)
 END FUNCTION
 
@@ -2452,7 +2452,7 @@ END TYPE
 ''' @param activeMask() Optional 1-based byte array highlighting active rows when opts.hasActiveMask is true.
 ''' @param opts Visual and behavioral list options.
 ''' @return 1-based index of item activated by mouse click or Enter, or 0 if none.
-FUNCTION TUI_ListViewEx& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG, activeMask() AS _BYTE, opts AS TUI_ListOptions)
+FUNCTION TUI_ListViewEx (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG, activeMask() AS _BYTE, opts AS TUI_ListOptions) AS LONG
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -2720,7 +2720,7 @@ END FUNCTION
 ''' @param scrollOffset In/Out: 1-based index of top visible item.
 ''' @param hScrollOffset 1-based horizontal text scroll offset.
 ''' @return 1-based index of item activated by mouse click or Enter, or 0 if none.
-FUNCTION TUI_ScrollListEx& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG)
+FUNCTION TUI_ScrollListEx (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG) AS LONG
     DIM opts AS TUI_ListOptions
     opts.hoverSelect = _TRUE
     opts.gapWidth = 1
@@ -2739,6 +2739,6 @@ END FUNCTION
 ''' @param selectedIdx In/Out: 1-based index of currently selected item.
 ''' @param scrollOffset In/Out: 1-based index of top visible item.
 ''' @return 1-based index of item activated by mouse click, or 0 if none.
-FUNCTION TUI_ScrollList& (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG)
+FUNCTION TUI_ScrollList (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG) AS LONG
     TUI_ScrollList = TUI_ScrollListEx(x, y, w, h, items(), totalItems, selectedIdx, scrollOffset, 1)
 END FUNCTION

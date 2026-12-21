@@ -179,7 +179,7 @@ END SUB
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the AMD file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION AMDLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION AMDLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM fileSize AS _UNSIGNED LONG: fileSize = LEN(buffer)
     IF fileSize < __AMDLOADER_MIN_SIZE THEN EXIT FUNCTION
 
@@ -406,7 +406,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION AMDLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION AMDLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     AMDLoader_LoadFromDisk = AMDLoader_LoadFromMemory(player, buffer)

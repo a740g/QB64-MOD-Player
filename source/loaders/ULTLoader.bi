@@ -149,7 +149,7 @@ END SUB
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the ULT file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION ULTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -567,7 +567,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION ULTLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION ULTLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     DIM buffer AS STRING: buffer = File_Load(fileName)
     IF LEN(buffer) = 0 THEN EXIT FUNCTION
     ULTLoader_LoadFromDisk = ULTLoader_LoadFromMemory(player, buffer)

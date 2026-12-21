@@ -277,7 +277,7 @@ FUNCTION __Input_ApplyDeadzone (rawValue AS DOUBLE, deadzone AS DOUBLE) AS DOUBL
 END FUNCTION
 
 ''' @brief Evaluates initial press and held auto-repeat pulses for a directional input.
-FUNCTION __Input_EvalNavRepeat%% (isHeld AS _BYTE, wasHeld AS _BYTE, nextTick AS _INTEGER64, nowTick AS _INTEGER64)
+FUNCTION __Input_EvalNavRepeat (isHeld AS _BYTE, wasHeld AS _BYTE, nextTick AS _INTEGER64, nowTick AS _INTEGER64) AS _BYTE
     IF isHeld THEN
         IF NOT wasHeld THEN
             nextTick = nowTick + CLNG(TIME_TICKS_PER_SECOND * 0.35#)
@@ -499,19 +499,19 @@ SUB Input_Poll
 END SUB
 
 ''' @brief Returns true if any event is pending (keyboard, mouse, window, or gamepad).
-FUNCTION Input_HasEvent%%
+FUNCTION Input_HasEvent AS _BYTE
     SHARED __Input AS __Input
     Input_HasEvent = __Input.kbdKeyCode <> 0 _ORELSE __Input.isMouseEvent _ORELSE __Input.isWindowEvent _ORELSE __Input.isGamepadEvent
 END FUNCTION
 
 ''' @brief Returns true if a keyboard key hit is pending.
-FUNCTION Input_HasKeyboardEvent%%
+FUNCTION Input_HasKeyboardEvent AS _BYTE
     SHARED __Input AS __Input
     Input_HasKeyboardEvent = __Input.kbdKeyCode <> 0
 END FUNCTION
 
 ''' @brief Returns the last key code without consuming it.
-FUNCTION Input_PeekKeyboardKey&
+FUNCTION Input_PeekKeyboardKey AS LONG
     SHARED __Input AS __Input
     Input_PeekKeyboardKey = __Input.kbdKeyCode
 END FUNCTION
@@ -544,43 +544,43 @@ SUB Input_ConsumeNav
 END SUB
 
 ''' @brief Returns true if gamepad navigation input fired this frame.
-FUNCTION Input_IsGamepadNavActive%%
+FUNCTION Input_IsGamepadNavActive AS _BYTE
     SHARED __Input AS __Input
     Input_IsGamepadNavActive = __Input.gpNavActive
 END FUNCTION
 
 ''' @brief Checks if a specific key is currently held down.
-FUNCTION Input_IsKeyDown%% (keyCode AS LONG)
+FUNCTION Input_IsKeyDown (keyCode AS LONG) AS _BYTE
     Input_IsKeyDown = _KEYDOWN(keyCode)
 END FUNCTION
 
 ''' @brief Alias of Input_IsKeyDown for compatibility.
-FUNCTION Input_IsKeyPressed%% (keyCode AS LONG)
+FUNCTION Input_IsKeyPressed (keyCode AS LONG) AS _BYTE
     Input_IsKeyPressed = _KEYDOWN(keyCode)
 END FUNCTION
 
 ''' @brief Returns true if Shift (left or right) is held down.
-FUNCTION Input_IsShiftDown%%
+FUNCTION Input_IsShiftDown AS _BYTE
     Input_IsShiftDown = _KEYDOWN(KEY_LSHIFT) _ORELSE _KEYDOWN(KEY_RSHIFT)
 END FUNCTION
 
 ''' @brief Returns true if Ctrl (left or right) is held down.
-FUNCTION Input_IsCtrlDown%%
+FUNCTION Input_IsCtrlDown AS _BYTE
     Input_IsCtrlDown = _KEYDOWN(KEY_LCTRL) _ORELSE _KEYDOWN(KEY_RCTRL)
 END FUNCTION
 
 ''' @brief Returns true if Alt (left or right) is held down.
-FUNCTION Input_IsAltDown%%
+FUNCTION Input_IsAltDown AS _BYTE
     Input_IsAltDown = _KEYDOWN(KEY_LALT) _ORELSE _KEYDOWN(KEY_RALT)
 END FUNCTION
 
 ''' @brief Returns true if the Super/Windows/Command key is held down.
-FUNCTION Input_IsSuperDown%%
+FUNCTION Input_IsSuperDown AS _BYTE
     Input_IsSuperDown = _KEYDOWN(KEY_LSUPER) _ORELSE _KEYDOWN(KEY_RSUPER)
 END FUNCTION
 
 ''' @brief Returns true if mouse activity occurred this frame.
-FUNCTION Input_HasMouseEvent%%
+FUNCTION Input_HasMouseEvent AS _BYTE
     SHARED __Input AS __Input
     Input_HasMouseEvent = __Input.isMouseEvent
 END FUNCTION
@@ -653,7 +653,7 @@ SUB Input_ConsumeMouseScrollWheel
 END SUB
 
 ''' @brief Checks if a mouse button is currently held down.
-FUNCTION Input_IsMouseButtonDown%% (button AS LONG)
+FUNCTION Input_IsMouseButtonDown (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_IsMouseButtonDown = __Input.mse.button(button).isDown
@@ -661,7 +661,7 @@ FUNCTION Input_IsMouseButtonDown%% (button AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a mouse button is currently held down (alias of Input_IsMouseButtonDown).
-FUNCTION Input_IsMouseButtonPressed%% (button AS LONG)
+FUNCTION Input_IsMouseButtonPressed (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_IsMouseButtonPressed = __Input.mse.button(button).isDown
@@ -669,7 +669,7 @@ FUNCTION Input_IsMouseButtonPressed%% (button AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a mouse button was pressed down during this frame.
-FUNCTION Input_WasMouseButtonPressed%% (button AS LONG)
+FUNCTION Input_WasMouseButtonPressed (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_WasMouseButtonPressed = __Input.mse.button(button).wasPressed
@@ -677,7 +677,7 @@ FUNCTION Input_WasMouseButtonPressed%% (button AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a mouse button was pressed down during this frame and consumes the flag.
-FUNCTION Input_GetMouseButtonPressed%% (button AS LONG)
+FUNCTION Input_GetMouseButtonPressed (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_GetMouseButtonPressed = __Input.mse.button(button).wasPressed
@@ -686,7 +686,7 @@ FUNCTION Input_GetMouseButtonPressed%% (button AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a mouse button was clicked (released) during this frame.
-FUNCTION Input_WasMouseButtonClicked%% (button AS LONG)
+FUNCTION Input_WasMouseButtonClicked (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_WasMouseButtonClicked = __Input.mse.button(button).wasClicked
@@ -694,7 +694,7 @@ FUNCTION Input_WasMouseButtonClicked%% (button AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a mouse button was clicked during this frame and consumes the flag.
-FUNCTION Input_GetMouseButtonClicked%% (button AS LONG)
+FUNCTION Input_GetMouseButtonClicked (button AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF button >= MOUSE_BUTTON_FIRST _ANDALSO button <= MOUSE_BUTTON_LAST THEN
         Input_GetMouseButtonClicked = __Input.mse.button(button).wasClicked
@@ -743,7 +743,7 @@ SUB Input_GetMouseButtonClickBounds (button AS LONG, bounds AS Bounds2f)
 END SUB
 
 ''' @brief Tests if the mouse cursor is inside a rectangular region.
-FUNCTION Input_IsMouseInRect%% (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+FUNCTION Input_IsMouseInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __Input AS __Input
     DIM minX AS SINGLE: minX = _MIN(x1, x2)
     DIM maxX AS SINGLE: maxX = _MAX(x1, x2)
@@ -753,12 +753,12 @@ FUNCTION Input_IsMouseInRect%% (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS 
 END FUNCTION
 
 ''' @brief Tests if the mouse cursor is inside a Bounds2f region.
-FUNCTION Input_IsMouseInBounds%% (bounds AS Bounds2f)
+FUNCTION Input_IsMouseInBounds (bounds AS Bounds2f) AS _BYTE
     Input_IsMouseInBounds = Input_IsMouseInRect(bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
 END FUNCTION
 
 ''' @brief Tests if a mouse button was clicked inside a rectangular region (both press and release inside rect).
-FUNCTION Input_IsMouseClickInRect%% (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+FUNCTION Input_IsMouseClickInRect (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __Input AS __Input
     IF button < MOUSE_BUTTON_FIRST _ORELSE button > MOUSE_BUTTON_LAST THEN EXIT FUNCTION
     IF __Input.mse.button(button).wasClicked THEN
@@ -777,12 +777,12 @@ FUNCTION Input_IsMouseClickInRect%% (button AS LONG, x1 AS SINGLE, y1 AS SINGLE,
 END FUNCTION
 
 ''' @brief Tests if a mouse button was clicked inside a Bounds2f region.
-FUNCTION Input_IsMouseClickInBounds%% (button AS LONG, bounds AS Bounds2f)
+FUNCTION Input_IsMouseClickInBounds (button AS LONG, bounds AS Bounds2f) AS _BYTE
     Input_IsMouseClickInBounds = Input_IsMouseClickInRect(button, bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
 END FUNCTION
 
 ''' @brief Tests if a mouse button was pressed inside a rectangular region.
-FUNCTION Input_IsMousePressInRect%% (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+FUNCTION Input_IsMousePressInRect (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __Input AS __Input
     IF button < MOUSE_BUTTON_FIRST _ORELSE button > MOUSE_BUTTON_LAST THEN EXIT FUNCTION
     IF __Input.mse.button(button).wasPressed THEN
@@ -797,18 +797,18 @@ FUNCTION Input_IsMousePressInRect%% (button AS LONG, x1 AS SINGLE, y1 AS SINGLE,
 END FUNCTION
 
 ''' @brief Tests if a mouse button was pressed inside a Bounds2f region.
-FUNCTION Input_IsMousePressInBounds%% (button AS LONG, bounds AS Bounds2f)
+FUNCTION Input_IsMousePressInBounds (button AS LONG, bounds AS Bounds2f) AS _BYTE
     Input_IsMousePressInBounds = Input_IsMousePressInRect(button, bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
 END FUNCTION
 
 ''' @brief Returns true if gamepad activity occurred this frame.
-FUNCTION Input_HasGamepadEvent%%
+FUNCTION Input_HasGamepadEvent AS _BYTE
     SHARED __Input AS __Input
     Input_HasGamepadEvent = __Input.isGamepadEvent
 END FUNCTION
 
 ''' @brief Checks if a gamepad is connected.
-FUNCTION Input_IsGamepadConnected%% (gamepadIndex AS LONG)
+FUNCTION Input_IsGamepadConnected (gamepadIndex AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 THEN
         Input_IsGamepadConnected = __Input.gp(gamepadIndex).isConnected
@@ -880,7 +880,7 @@ FUNCTION Input_GetGamepadAxis (axisIndex AS LONG, gamepadIndex AS LONG) AS DOUBL
 END FUNCTION
 
 ''' @brief Checks if a gamepad button is currently held down.
-FUNCTION Input_IsGamepadButtonDown%% (buttonIndex AS LONG, gamepadIndex AS LONG)
+FUNCTION Input_IsGamepadButtonDown (buttonIndex AS LONG, gamepadIndex AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 _ANDALSO buttonIndex >= GAMEPAD_BUTTON_FIRST _ANDALSO buttonIndex <= GAMEPAD_BUTTON_LAST THEN
         Input_IsGamepadButtonDown = __Input.gp(gamepadIndex).btn(buttonIndex).isDown
@@ -888,7 +888,7 @@ FUNCTION Input_IsGamepadButtonDown%% (buttonIndex AS LONG, gamepadIndex AS LONG)
 END FUNCTION
 
 ''' @brief Checks if a gamepad button was pressed down this frame.
-FUNCTION Input_WasGamepadButtonPressed%% (buttonIndex AS LONG, gamepadIndex AS LONG)
+FUNCTION Input_WasGamepadButtonPressed (buttonIndex AS LONG, gamepadIndex AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 _ANDALSO buttonIndex >= GAMEPAD_BUTTON_FIRST _ANDALSO buttonIndex <= GAMEPAD_BUTTON_LAST THEN
         Input_WasGamepadButtonPressed = __Input.gp(gamepadIndex).btn(buttonIndex).wasPressed
@@ -896,7 +896,7 @@ FUNCTION Input_WasGamepadButtonPressed%% (buttonIndex AS LONG, gamepadIndex AS L
 END FUNCTION
 
 ''' @brief Checks if a gamepad button was pressed down this frame and consumes the flag.
-FUNCTION Input_GetGamepadButtonPressed%% (buttonIndex AS LONG, gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadButtonPressed (buttonIndex AS LONG, gamepadIndex AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 _ANDALSO buttonIndex >= GAMEPAD_BUTTON_FIRST _ANDALSO buttonIndex <= GAMEPAD_BUTTON_LAST THEN
         Input_GetGamepadButtonPressed = __Input.gp(gamepadIndex).btn(buttonIndex).wasPressed
@@ -905,7 +905,7 @@ FUNCTION Input_GetGamepadButtonPressed%% (buttonIndex AS LONG, gamepadIndex AS L
 END FUNCTION
 
 ''' @brief Checks if a gamepad button was released this frame.
-FUNCTION Input_WasGamepadButtonReleased%% (buttonIndex AS LONG, gamepadIndex AS LONG)
+FUNCTION Input_WasGamepadButtonReleased (buttonIndex AS LONG, gamepadIndex AS LONG) AS _BYTE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 _ANDALSO buttonIndex >= GAMEPAD_BUTTON_FIRST _ANDALSO buttonIndex <= GAMEPAD_BUTTON_LAST THEN
         Input_WasGamepadButtonReleased = __Input.gp(gamepadIndex).btn(buttonIndex).wasReleased
@@ -925,7 +925,7 @@ FUNCTION Input_GetGamepadDeadzone () AS DOUBLE
 END FUNCTION
 
 ''' @brief Compatibility function returning raw controller stick axis (1..254).
-FUNCTION Input_GetControllerAxis% (axis AS INTEGER)
+FUNCTION Input_GetControllerAxis (axis AS INTEGER) AS INTEGER
     SHARED __Input AS __Input
     IF axis = 0 THEN
         Input_GetControllerAxis = CINT((__Input.gp(1).stickLX * 126.5#) + 127.5#)
@@ -937,7 +937,7 @@ FUNCTION Input_GetControllerAxis% (axis AS INTEGER)
 END FUNCTION
 
 ''' @brief Compatibility function returning button state for Gamepad 1.
-FUNCTION Input_IsControllerButtonPressed% (button AS INTEGER)
+FUNCTION Input_IsControllerButtonPressed (button AS INTEGER) AS INTEGER
     SHARED __Input AS __Input
     IF button >= GAMEPAD_BUTTON_FIRST _ANDALSO button <= GAMEPAD_BUTTON_LAST THEN
         Input_IsControllerButtonPressed = __Input.gp(1).btn(button).isDown
@@ -945,73 +945,73 @@ FUNCTION Input_IsControllerButtonPressed% (button AS INTEGER)
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Up navigation was triggered (Arrow Up, Keypad Up, or Stick Up pulse).
-FUNCTION Input_NavUp%%
+FUNCTION Input_NavUp AS _BYTE
     SHARED __Input AS __Input
     Input_NavUp = __Input.navUp
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Down navigation was triggered.
-FUNCTION Input_NavDown%%
+FUNCTION Input_NavDown AS _BYTE
     SHARED __Input AS __Input
     Input_NavDown = __Input.navDown
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Left navigation was triggered.
-FUNCTION Input_NavLeft%%
+FUNCTION Input_NavLeft AS _BYTE
     SHARED __Input AS __Input
     Input_NavLeft = __Input.navLeft
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Right navigation was triggered.
-FUNCTION Input_NavRight%%
+FUNCTION Input_NavRight AS _BYTE
     SHARED __Input AS __Input
     Input_NavRight = __Input.navRight
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Confirm action was triggered (Enter, Space, or Gamepad Button A / Start).
-FUNCTION Input_NavConfirm%%
+FUNCTION Input_NavConfirm AS _BYTE
     SHARED __Input AS __Input
     Input_NavConfirm = __Input.navConfirm
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Cancel action was triggered (Escape or Gamepad Button B / Back).
-FUNCTION Input_NavCancel%%
+FUNCTION Input_NavCancel AS _BYTE
     SHARED __Input AS __Input
     Input_NavCancel = __Input.navCancel
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Page Up navigation was triggered (PageUp or Left Bumper).
-FUNCTION Input_NavPageUp%%
+FUNCTION Input_NavPageUp AS _BYTE
     SHARED __Input AS __Input
     Input_NavPageUp = __Input.navPageUp
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Page Down navigation was triggered (PageDown or Right Bumper).
-FUNCTION Input_NavPageDown%%
+FUNCTION Input_NavPageDown AS _BYTE
     SHARED __Input AS __Input
     Input_NavPageDown = __Input.navPageDown
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if Home was triggered (Home or Keypad Home).
-FUNCTION Input_NavHome%%
+FUNCTION Input_NavHome AS _BYTE
     SHARED __Input AS __Input
     Input_NavHome = (__Input.kbdKeyCode = _KEY_HOME _ORELSE __Input.kbdKeyCode = 100207&)
 END FUNCTION
 
 ''' @brief TUI navigation: returns true if End was triggered (End or Keypad End).
-FUNCTION Input_NavEnd%%
+FUNCTION Input_NavEnd AS _BYTE
     SHARED __Input AS __Input
     Input_NavEnd = (__Input.kbdKeyCode = _KEY_END _ORELSE __Input.kbdKeyCode = 100201&)
 END FUNCTION
 
 ''' @brief Returns true if window resize or close occurred.
-FUNCTION Input_HasWindowEvent%%
+FUNCTION Input_HasWindowEvent AS _BYTE
     SHARED __Input AS __Input
     Input_HasWindowEvent = __Input.isWindowEvent
 END FUNCTION
 
 ''' @brief Returns true if window close was requested.
-FUNCTION Input_WindowShouldClose%%
+FUNCTION Input_WindowShouldClose AS _BYTE
     SHARED __Input AS __Input
     Input_WindowShouldClose = __Input.win.shouldClose
 END FUNCTION
@@ -1023,19 +1023,19 @@ SUB Input_SetWindowShouldClose (shouldClose AS _BYTE)
 END SUB
 
 ''' @brief Returns true if the window was resized this frame.
-FUNCTION Input_WasWindowResized%%
+FUNCTION Input_WasWindowResized AS _BYTE
     SHARED __Input AS __Input
     Input_WasWindowResized = __Input.win.resized
 END FUNCTION
 
 ''' @brief Returns the new window width if resized.
-FUNCTION Input_GetWindowResizeWidth!
+FUNCTION Input_GetWindowResizeWidth AS SINGLE
     SHARED __Input AS __Input
     Input_GetWindowResizeWidth = __Input.win.size.x
 END FUNCTION
 
 ''' @brief Returns the new window height if resized.
-FUNCTION Input_GetWindowResizeHeight!
+FUNCTION Input_GetWindowResizeHeight AS SINGLE
     SHARED __Input AS __Input
     Input_GetWindowResizeHeight = __Input.win.size.y
 END FUNCTION

@@ -2231,7 +2231,7 @@ END SUB
 ''' @brief Returns human-readable name of the given background mode.
 ''' @param mode Background mode ID.
 ''' @return Mode name string.
-FUNCTION Background_GetModeName$ (mode AS LONG)
+FUNCTION Background_GetModeName (mode AS LONG) AS STRING
     SELECT CASE mode
         CASE BACKGROUND_MODE_STARS: Background_GetModeName = "Starfield"
         CASE BACKGROUND_MODE_SNAKES: Background_GetModeName = "Kinetic Snakes"

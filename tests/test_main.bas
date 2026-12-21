@@ -4581,7 +4581,7 @@ SUB Test_Background
     DIM m AS LONG
     FOR m = BACKGROUND_MODE_FIRST TO BACKGROUND_MODE_LAST
         bg.mode = m
-        DIM modeName AS STRING: modeName = Background_GetModeName$(m)
+        DIM modeName AS STRING: modeName = Background_GetModeName(m)
         TEST_CHECK LEN(modeName) > 0 AND modeName <> "None", "Mode name resolved for mode"
         Background_UpdateAndDraw bg
     NEXT m
@@ -6944,10 +6944,10 @@ SUB Test_UI_Views
     mp.song.instruments = 4
     mp.song.channels = 3
     mp.song.isPlaying = _TRUE
-    REDIM mp.channel(0 TO 2) AS __MODPlayerChannel
+    REDIM mp.channel(0 TO 2) AS __MODPLAYERCHANNEL
     mp.synth.initialized = _TRUE
     mp.synth.totalVoices = 3
-    REDIM mp.synth.voices(0 TO 2) AS __SoftSynthVoice
+    REDIM mp.synth.voices(0 TO 2) AS __SOFTSYNTHVOICE
     ' Channel 0: unmuted PCM playing instrument 1 (0-based)
     mp.channel(0).subtype = __MODPLAYER_INSTRUMENT_PCM
     mp.synth.voices(0).sound = 1

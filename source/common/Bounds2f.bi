@@ -57,28 +57,28 @@ END SUB
 ''' @brief Returns the width of a sanitized bounding box.
 ''' @param b The bounding box.
 ''' @return The width (rb.x - lt.x).
-FUNCTION Bounds2f_GetWidth! (b AS Bounds2f)
+FUNCTION Bounds2f_GetWidth (b AS Bounds2f) AS SINGLE
     Bounds2f_GetWidth = b.rb.x - b.lt.x
 END FUNCTION
 
 ''' @brief Returns the height of a sanitized bounding box.
 ''' @param b The bounding box.
 ''' @return The height (rb.y - lt.y).
-FUNCTION Bounds2f_GetHeight! (b AS Bounds2f)
+FUNCTION Bounds2f_GetHeight (b AS Bounds2f) AS SINGLE
     Bounds2f_GetHeight = b.rb.y - b.lt.y
 END FUNCTION
 
 ''' @brief Returns the discrete / inclusive width of a sanitized bounding box including both edges (1 + rb.x - lt.x).
 ''' @param b The bounding box.
 ''' @return The inclusive width (1 + rb.x - lt.x).
-FUNCTION Bounds2f_GetDiscreteWidth! (b AS Bounds2f)
+FUNCTION Bounds2f_GetDiscreteWidth (b AS Bounds2f) AS SINGLE
     Bounds2f_GetDiscreteWidth = 1! + b.rb.x - b.lt.x
 END FUNCTION
 
 ''' @brief Returns the discrete / inclusive height of a sanitized bounding box including both edges (1 + rb.y - lt.y).
 ''' @param b The bounding box.
 ''' @return The inclusive height (1 + rb.y - lt.y).
-FUNCTION Bounds2f_GetDiscreteHeight! (b AS Bounds2f)
+FUNCTION Bounds2f_GetDiscreteHeight (b AS Bounds2f) AS SINGLE
     Bounds2f_GetDiscreteHeight = 1! + b.rb.y - b.lt.y
 END FUNCTION
 
@@ -86,7 +86,7 @@ END FUNCTION
 ''' @param b The bounding box.
 ''' @param pt The point to test.
 ''' @return True if the point is inside or on the boundaries of the bounding box.
-FUNCTION Bounds2f_ContainsPoint%% (b AS Bounds2f, pt AS Vector2f)
+FUNCTION Bounds2f_ContainsPoint (b AS Bounds2f, pt AS Vector2f) AS _BYTE
     Bounds2f_ContainsPoint = pt.x >= b.lt.x _ANDALSO pt.x <= b.rb.x _ANDALSO pt.y >= b.lt.y _ANDALSO pt.y <= b.rb.y
 END FUNCTION
 
@@ -95,7 +95,7 @@ END FUNCTION
 ''' @param x The x-coordinate.
 ''' @param y The y-coordinate.
 ''' @return True if the point is inside or on the boundaries of the bounding box.
-FUNCTION Bounds2f_ContainsPointXY%% (b AS Bounds2f, x AS SINGLE, y AS SINGLE)
+FUNCTION Bounds2f_ContainsPointXY (b AS Bounds2f, x AS SINGLE, y AS SINGLE) AS _BYTE
     Bounds2f_ContainsPointXY = x >= b.lt.x _ANDALSO x <= b.rb.x _ANDALSO y >= b.lt.y _ANDALSO y <= b.rb.y
 END FUNCTION
 
@@ -103,6 +103,6 @@ END FUNCTION
 ''' @param a First bounding box.
 ''' @param b Second bounding box.
 ''' @return True if the two bounding boxes overlap.
-FUNCTION Bounds2f_Intersects%% (a AS Bounds2f, b AS Bounds2f)
+FUNCTION Bounds2f_Intersects (a AS Bounds2f, b AS Bounds2f) AS _BYTE
     Bounds2f_Intersects = a.lt.x <= b.rb.x _ANDALSO a.rb.x >= b.lt.x _ANDALSO a.lt.y <= b.rb.y _ANDALSO a.rb.y >= b.lt.y
 END FUNCTION

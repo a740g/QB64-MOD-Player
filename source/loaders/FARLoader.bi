@@ -21,7 +21,7 @@ CONST __FARLOADER_C2SPD = 16726
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the FAR file.
 ''' @return _TRUE on success, _FALSE on failure.
-FUNCTION FARLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM memFile AS StringFile
     StringFile_Create memFile, buffer
 
@@ -414,7 +414,7 @@ END FUNCTION
 ''' @param player The MOD player instance.
 ''' @param fileName File path or URL to load.
 ''' @return _TRUE if the module was loaded, _FALSE otherwise.
-FUNCTION FARLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION FARLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
     IF NOT _FILEEXISTS(fileName) THEN EXIT FUNCTION
     FARLoader_LoadFromDisk = FARLoader_LoadFromMemory(player, File_Load(fileName))
 END FUNCTION
