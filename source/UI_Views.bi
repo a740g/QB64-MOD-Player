@@ -1679,60 +1679,60 @@ SUB UI_RenderHelpModal (showHelpModal AS _BYTE)
     ' Centered on screen (144x90): x=15 (margin 14 left/right), y=25 (margin 24 top/bottom), w=116, h=41
     TUI_Panel 15, 25, 116, 41, "Help & About Reference", _TRUE
 
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
+    COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (98, 27), "QB64 MOD Player by Samuel Gomes"
 
-    COLOR TUI_COLOR_LIGHT_GREEN, TUI_COLOR_BLACK
+    COLOR TUI_THEME_STATUS_OK_FG, TUI_THEME_SURFACE_BG
     DIM promptMsg AS STRING
-    promptMsg = __UI_GLYPH_DOWN_ARROW + " Drag & Drop: Drag any module, folder, or M3U playlist file into the window to play! " + __UI_GLYPH_DOWN_ARROW
-    _PRINTSTRING (27, 29), promptMsg
+    promptMsg = __UI_GLYPH_DOWN_ARROW + " Drag & Drop: Drop tracker files or folders into the window to queue & play! " + __UI_GLYPH_DOWN_ARROW
+    _PRINTSTRING (32, 29), promptMsg
 
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+    COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (18, 31), "View Navigation (Function Keys & Tabs):"
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (20, 32), "F1 / ? Help           Help & Reference dialog"
-    _PRINTSTRING (74, 32), "F5: Playlist View     Queue manager, search & M3U"
-    _PRINTSTRING (20, 33), "F2: Tracker View      Pattern matrix & solo/mute"
-    _PRINTSTRING (74, 33), "F6: Song Info View    Header specs, message & lyrics"
-    _PRINTSTRING (20, 34), "F3: Mixer View        32-ch console & VU meters"
-    _PRINTSTRING (74, 34), "F7: Visualizer View   Stereo 64-band FFT & scope"
-    _PRINTSTRING (20, 35), "F4: Instruments View  Samples & synth parameters"
-    _PRINTSTRING (74, 35), "Tabs 1 - 6            Click tabs to switch views"
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (20, 32), "F1                    Help & About dialog"
+    _PRINTSTRING (73, 32), "F5: Playlist       Queue manager & M3U load/save"
+    _PRINTSTRING (20, 33), "F2: Tracker *         Pattern matrix & mute/solo"
+    _PRINTSTRING (73, 33), "F6: Song Info *    Specs, flags & comments/lyrics"
+    _PRINTSTRING (20, 34), "F3: Mixer *           Console, VU, pan & mute/solo"
+    _PRINTSTRING (73, 34), "F7: Visualizer     Stereo 64-band FFT & scope"
+    _PRINTSTRING (20, 35), "F4: Instruments *     Samples & live highlight"
+    _PRINTSTRING (73, 35), "(* requires playback; F5/F7 always enabled)"
 
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (18, 37), "Playback & Transport Controls:"
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
+    COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (18, 37), "Playback, Transport & Global Keys:"
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
     _PRINTSTRING (20, 38), "F8                    Play / Pause playback"
-    _PRINTSTRING (74, 38), "F11                   Cycle loop mode"
+    _PRINTSTRING (73, 38), "F11                Cycle loop (None/All/Song)"
     _PRINTSTRING (20, 39), "F9                    Previous track in playlist"
-    _PRINTSTRING (74, 39), "F12                   Quit MOD Player"
+    _PRINTSTRING (73, 39), "F12                Quit MOD Player"
     _PRINTSTRING (20, 40), "F10                   Next track in playlist"
-    _PRINTSTRING (74, 40), "Esc                   Close Help / Stop / Quit"
-    _PRINTSTRING (20, 41), "POS: Bar (Focus/Hov)  Arrows / PgUp / PgDn / Home / End"
-    _PRINTSTRING (74, 41), "VOL Slider (Foc/Hov)  Arrows / + - / Wheel"
-    _PRINTSTRING (20, 42), "Tabs (Tab-Focused)    Left / Right / Home / End"
-    _PRINTSTRING (74, 42), "Channel Badges        Click Mute / R-Click Solo"
-    _PRINTSTRING (20, 43), "Home / End            Top / bottom of list or view"
-    _PRINTSTRING (74, 43), "PageUp / PageDown     Fast scroll active view"
+    _PRINTSTRING (73, 40), "Esc                Close Help / Stop / Quit"
+    _PRINTSTRING (20, 41), "Rwd / Fwd buttons     Prev / next pattern order"
+    _PRINTSTRING (73, 41), "Shuf / Loop        Toggle shuffle / repeat mode"
+    _PRINTSTRING (20, 42), "Footer F1-F12 bar     Click softkeys with mouse"
+    _PRINTSTRING (73, 42), "Channel M / S      Tracker badges & Mixer M/S"
 
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (18, 45), "Loading Files & Command Line:"
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (20, 46), "File... / Folder...   Browse files or recursive folder via toolbar or Playlist (F5)"
-    _PRINTSTRING (20, 47), "ModArchive Random     Click 'ModArch...' on toolbar to stream a random module online"
-    _PRINTSTRING (20, 48), "Command Line (CLI)    Launch from terminal: QB64MODPlayer.exe [file/folder/URL]"
+    COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (18, 44), "Loading Files & Command Line:"
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (20, 45), "File... / Folder...   Browse files or recursive folder via toolbar or Playlist (F5)"
+    _PRINTSTRING (20, 46), "ModArch               Click '" + __UI_GLYPH_STAR + " ModArch' on toolbar to stream a random module online"
+    _PRINTSTRING (20, 47), "M3U Playlists         Use 'Save M3U Playlist' / 'Load M3U Playlist' in Playlist (F5)"
+    _PRINTSTRING (20, 48), "Command Line (CLI)    QB64MODPlayer.exe [file1 file2 ... | /?]"
 
-    COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
-    _PRINTSTRING (18, 50), "Mouse, Keyboard & Controller Navigation:"
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (20, 51), "Tab / Shift+Tab       Cycle focus between widgets (double border shows focus)"
-    _PRINTSTRING (20, 52), "Enter / Space / Pad A Activate focused button, tab stop, or list item"
-    _PRINTSTRING (20, 53), "Left Click / Drag     Click buttons/tabs, drag volume slider, seek bar, scrollbars"
-    _PRINTSTRING (20, 54), "Right Click           Quick-solo channel in Tracker view"
-    _PRINTSTRING (20, 55), "Mouse Wheel           Scroll hovered widget (Shift+Wheel scrolls horizontally)"
+    COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (18, 50), "Widget-Driven Keyboard, Mouse & Gamepad Controls:"
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (20, 51), "Focus Navigation      Tab / Shift+Tab or Pad LB / RB (double border shows keyboard focus)"
+    _PRINTSTRING (20, 52), "Activate / Mute-Solo  Enter / Space / Pad A (buttons, list items, mute); S / Shift+Enter / Pad Y (solo)"
+    _PRINTSTRING (20, 53), "Close Help Modal      F1, Esc, Pad B, or 'Close Help' button"
+    _PRINTSTRING (20, 54), "Lists & V-Scrollbars  Up/Down/PgUp/PgDn/Home/End/Wheel; Playlist hover selects, click/Enter plays"
+    _PRINTSTRING (20, 55), "H-Scrollbars & Tabs   Left/Right (Tabs also Home/End), Wheel on bar, Shift+Wheel on paired pane"
+    _PRINTSTRING (20, 56), "POS: / VOL: / Mouse   Arrows/PgUp/PgDn/Home/End/Wheel (+/- on VOL); drag thumb/slider; R-Click solo"
 
-    COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-    _PRINTSTRING (25, 57), "Background Effects (8 Modes): Stars, Snakes, Fireworks, Fire, Plasma, Balls, Matrix, Fish Tank"
+    COLOR TUI_THEME_MUTED_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (29, 58), "Backgrounds (9): Stars, Snakes, Fireworks, Fire, Plasma, Balls, Matrix, Grid, Fish Tank"
 
     IF TUI_Button(59, 60, 28, "Close Help (F1 / Esc)") THEN
         showHelpModal = _FALSE
