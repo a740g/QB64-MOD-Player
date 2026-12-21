@@ -54,20 +54,23 @@ FUNCTION File_LoadFromURL$ (url AS STRING)
     DIM h AS LONG: h = _OPENCLIENT("HTTP:" + url)
 
     IF h <> 0 THEN
-        DIM startTime AS DOUBLE: startTime = _UPTIME ' record start time
-        DIM AS STRING content, buffer
+        DIM statusCode AS LONG: statusCode = _STATUSCODE(h)
+        IF statusCode >= 200 _ANDALSO statusCode < 300 THEN
+            DIM startTime AS DOUBLE: startTime = _UPTIME ' record start time
+            DIM AS STRING content, buffer
 
-        WHILE NOT EOF(h)
-            GET h, , buffer
-            content = content + buffer
-            IF __File.updatesPerSecond > 0 THEN _LIMIT __File.updatesPerSecond
-            IF __File.timeoutSeconds > 0 _ANDALSO (_UPTIME - startTime) > __File.timeoutSeconds THEN EXIT WHILE
-            IF LOF(h) > 0 THEN __File.percentCompleted = (LEN(content) / LOF(h)) * 100!
-        WEND
+            WHILE NOT EOF(h)
+                GET h, , buffer
+                content = content + buffer
+                IF __File.updatesPerSecond > 0 THEN _LIMIT __File.updatesPerSecond
+                IF __File.timeoutSeconds > 0 _ANDALSO (_UPTIME - startTime) > __File.timeoutSeconds THEN EXIT WHILE
+                IF LOF(h) > 0 THEN __File.percentCompleted = (LEN(content) / LOF(h)) * 100!
+            WEND
+
+            File_LoadFromURL = content
+        END IF
 
         CLOSE h
-
-        File_LoadFromURL = content
     END IF
 END FUNCTION
 

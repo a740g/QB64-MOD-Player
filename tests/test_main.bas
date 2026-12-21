@@ -10,6 +10,7 @@ $LET TEST_CONSOLE_ONLY = TRUE
 
 '$INCLUDE:'../source/Time.bi'
 '$INCLUDE:'../source/File.bi'
+'$INCLUDE:'../source/ModArchive.bi'
 '$INCLUDE:'../source/StringFile.bi'
 '$INCLUDE:'../source/AudioConv.bi'
 '$INCLUDE:'../source/SoftSynth.bi'
@@ -6455,6 +6456,40 @@ SUB Test_Pathname
     IF _DIREXISTS(testDir) THEN RMDIR testDir
 END SUB
 
+''' @brief Tests for ModArchive.bi URL extraction, display naming, and format filtering helpers.
+SUB Test_ModArchive
+    TEST_CASE_BEGIN "ModArchive: ExtractDownloadURL edge cases"
+    DIM htmlDouble AS STRING
+    htmlDouble = "<a href=" + CHR$(34) + "https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod" + CHR$(34) + ">Download</a>"
+    TEST_CHECK ModArchive_ExtractDownloadURL(htmlDouble) = "https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod", "Extracts double-quoted https URL"
+
+    DIM htmlSingle AS STRING
+    htmlSingle = "<a href='http://api.modarchive.org/downloads.php?moduleid=42#song.s3m'>DL</a>"
+    TEST_CHECK ModArchive_ExtractDownloadURL(htmlSingle) = "http://api.modarchive.org/downloads.php?moduleid=42#song.s3m", "Extracts single-quoted http URL"
+
+    DIM htmlNoQuote AS STRING
+    htmlNoQuote = "link=https://api.modarchive.org/downloads.php?moduleid=99#end.mod"
+    TEST_CHECK ModArchive_ExtractDownloadURL(htmlNoQuote) = "https://api.modarchive.org/downloads.php?moduleid=99#end.mod", "Handles missing closing quote without error"
+
+    DIM htmlAmp AS STRING
+    htmlAmp = "<a href=" + CHR$(34) + "https://api.modarchive.org/downloads.php?moduleid=7&amp;foo=1#a.mod" + CHR$(34) + ">"
+    TEST_CHECK ModArchive_ExtractDownloadURL(htmlAmp) = "https://api.modarchive.org/downloads.php?moduleid=7&foo=1#a.mod", "Unescapes &amp; entity"
+
+    TEST_CHECK ModArchive_ExtractDownloadURL("<html>no link here</html>") = "", "Returns empty string when no download URL exists"
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "ModArchive: DisplayName and IsSupportedURL"
+    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=159364#hollywood_-_mp.mod") = "hollywood_-_mp.mod", "Uses #fragment filename when present"
+    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=12345") = "12345", "Falls back to moduleid when no #fragment"
+    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=1#test.MOD"), "Accepts .MOD (case-insensitive)"
+    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=2#test.s3m"), "Accepts .s3m"
+    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=3#test.amf"), "Accepts .amf"
+    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=4#test.xm"), "Rejects .xm"
+    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=5#test.it"), "Rejects .it"
+    TEST_CHECK_FALSE ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=6"), "Rejects URL without extension"
+    TEST_CASE_END
+END SUB
+
 ''' @brief Tests for UI_Views.bi softkey hitbox calculations.
 SUB Test_UI_Views
     TEST_CASE_BEGIN "UI_Views: Footer softkey hitbox calculations"
@@ -6904,6 +6939,7 @@ Test_MODPlayer_ChannelMuteSolo
 Test_TUI
 Test_Playlist
 Test_Pathname
+Test_ModArchive
 Test_UI_Views
 
 TEST_END_ALL

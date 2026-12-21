@@ -34,6 +34,7 @@ $COLOR:0
 '$INCLUDE:'Math.bi'
 '$INCLUDE:'Pathname.bi'
 '$INCLUDE:'File.bi'
+'$INCLUDE:'ModArchive.bi'
 '$INCLUDE:'Vector2f.bi'
 '$INCLUDE:'Bounds2f.bi'
 '$INCLUDE:'Vector3f.bi'
@@ -61,6 +62,7 @@ DIM SelectedPlaylistItem AS LONG
 DIM PlaylistScrollOffset AS LONG
 DIM CommentScrollOffset AS LONG
 DIM ShowHelpModal AS _BYTE
+DIM ModArchiveMode AS _BYTE
 DIM QuitRequested AS _BYTE
 DIM Bg AS Background
 DIM Player AS MODPlayer
@@ -70,19 +72,28 @@ DIM AnalyzerL AS AudioAnalyzer, AnalyzerR AS AudioAnalyzer
 ''' @param url Download URL string.
 ''' @return Sanitized filename string.
 FUNCTION App_GetSaveFileName$ (url AS STRING)
-    DIM saveFileName AS STRING: saveFileName = Pathname_GetFileName(url)
-    App_GetSaveFileName = Pathname_Sanitize(MID$(saveFileName, INSTR(saveFileName, "=") + 1))
+    App_GetSaveFileName = ModArchive_GetDisplayName(url)
 END FUNCTION
 
 ''' @brief Scrapes modarchive.org for a random module download URL.
 ''' @return Direct module download URL string.
 FUNCTION App_GetModArchiveRandomFileName () AS STRING
-    DIM buffer AS STRING: buffer = File_LoadFromURL("https://modarchive.org/index.php?request=view_random")
-    DIM bufPos AS LONG: bufPos = INSTR(buffer, "https://api.modarchive.org/downloads.php?moduleid=")
+    DIM buffer AS STRING: buffer = File_LoadFromURL(MODARCHIVE_RANDOM_URL)
+    App_GetModArchiveRandomFileName = ModArchive_ExtractDownloadURL(buffer)
+END FUNCTION
 
-    IF bufPos > 0 THEN
-        App_GetModArchiveRandomFileName = MID$(buffer, bufPos, INSTR(bufPos, buffer, _CHR_QUOTE) - bufPos)
-    END IF
+''' @brief Checks whether a file path or URL is already present in GlobalPlaylist.
+''' @param filePath Path or URL string to search for.
+''' @return _TRUE if already present, _FALSE otherwise.
+FUNCTION App_PlaylistContainsPath (filePath AS STRING) AS _BYTE
+    SHARED GlobalPlaylist AS Playlist
+    DIM i AS LONG
+    FOR i = 1 TO GlobalPlaylist.count
+        IF GlobalPlaylist.entries(i).filePath = filePath THEN
+            App_PlaylistContainsPath = _TRUE
+            EXIT FUNCTION
+        END IF
+    NEXT i
 END FUNCTION
 
 ''' @brief Attempts to load and start playback of a single playlist track without stopping or alerting on failure.
@@ -168,13 +179,16 @@ SUB App_PlayTrack (trackIdx AS LONG)
     END IF
 END SUB
 
-''' @brief Advances to next track in the playlist.
+''' @brief Advances to next track in the playlist, or fetches the next random ModArchive module when radio mode is active.
 SUB App_PlayNextTrack ()
     SHARED GlobalPlaylist AS Playlist
+    SHARED ModArchiveMode AS _BYTE
 
     DIM nextIdx AS LONG: nextIdx = Playlist_GetNext(GlobalPlaylist)
     IF nextIdx > 0 THEN
         App_PlayTrack nextIdx
+    ELSEIF ModArchiveMode THEN
+        DIM ignored AS _BYTE: ignored = App_PlayModArchiveRandom
     ELSE
         App_StopPlayback
     END IF
@@ -217,7 +231,9 @@ SUB App_StopPlayback ()
     SHARED Bg AS Background
     SHARED CurrentView AS INTEGER
     SHARED ResumeView AS INTEGER
+    SHARED ModArchiveMode AS _BYTE
 
+    ModArchiveMode = _FALSE
     UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
     IF Player.song.isPlaying THEN MODPlayer_Stop Player
     Background_SetRandomMode Bg
@@ -329,6 +345,7 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
     SHARED Player AS MODPlayer
     SHARED SelectedPlaylistItem AS LONG
     SHARED PlaylistScrollOffset AS LONG
+    SHARED ModArchiveMode AS _BYTE
 
     DIM ofdList AS STRING
     ofdList = _OPENFILEDIALOG$(APP_NAME, , APP_TRACKER_FILE_PATTERNS, "Music Tracker Files", _TRUE)
@@ -346,6 +363,7 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
     IF validCount = 0 THEN EXIT SUB
 
     IF clearAndPlay THEN
+        ModArchiveMode = _FALSE
         Playlist_Clear GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
@@ -376,6 +394,7 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     SHARED Player AS MODPlayer
     SHARED SelectedPlaylistItem AS LONG
     SHARED PlaylistScrollOffset AS LONG
+    SHARED ModArchiveMode AS _BYTE
 
     DIM folderPath AS STRING
     folderPath = _SELECTFOLDERDIALOG$("Select folder containing module music:")
@@ -388,6 +407,7 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     IF count = 0 THEN EXIT SUB
 
     IF clearAndPlay THEN
+        ModArchiveMode = _FALSE
         Playlist_Clear GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
@@ -410,21 +430,90 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
     END IF
 END SUB
 
-''' @brief Fetches and streams a random tune from modarchive.org.
-SUB App_PlayModArchiveRandom ()
+''' @brief Fetches, validates, queues, and plays a random supported module from modarchive.org, retrying on unsupported formats or failures.
+''' @return _TRUE if a supported module was loaded and playback started, _FALSE otherwise.
+FUNCTION App_PlayModArchiveRandom () AS _BYTE
     SHARED GlobalPlaylist AS Playlist
-    _TITLE "Contacting ModArchive for random module..."
-    DIM url AS STRING: url = App_GetModArchiveRandomFileName
-    DIM ext AS STRING: ext = LCASE$(Pathname_GetFileExtension(url))
+    SHARED Player AS MODPlayer
+    SHARED CurrentView AS INTEGER
+    SHARED ResumeView AS INTEGER
+    SHARED TrackerChanOffset AS LONG
+    SHARED MixerChanOffset AS LONG
+    SHARED SelectedInstrument AS LONG
+    SHARED InstrumentScrollOffset AS LONG
+    SHARED CommentScrollOffset AS LONG
+    SHARED ModArchiveMode AS _BYTE
+    SHARED QuitRequested AS _BYTE
 
-    IF ext = ".mod" _ORELSE ext = ".mtm" _ORELSE ext = ".s3m" _ORELSE ext = ".far" _ORELSE ext = ".stm" _ORELSE ext = ".669" _ORELSE ext = ".rad" _ORELSE ext = ".ult" _ORELSE ext = ".mdl" _ORELSE ext = ".amf" _ORELSE ext = ".stk" _ORELSE ext = ".m15" THEN
-        Playlist_Add GlobalPlaylist, url
-        App_PlayTrack GlobalPlaylist.count
-    ELSE
-        _MESSAGEBOX APP_NAME, "Failed to retrieve module from ModArchive.", "warning"
-        _TITLE APP_NAME + _CHR_SPACE + _OS$
-    END IF
-END SUB
+    ModArchiveMode = _TRUE
+
+    DIM attempt AS LONG
+    DIM skippedUnsupported AS LONG
+    DIM failedLoads AS LONG
+
+    FOR attempt = 1 TO MODARCHIVE_MAX_RETRIES
+        IF _EXIT THEN
+            QuitRequested = _TRUE
+            EXIT FUNCTION
+        END IF
+        IF _KEYHIT = _KEY_ESC THEN
+            ModArchiveMode = _FALSE
+            IF NOT Player.song.isPlaying THEN _TITLE APP_NAME + _CHR_SPACE + _OS$
+            EXIT FUNCTION
+        END IF
+
+        _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Fetching random module..."
+        DIM url AS STRING: url = App_GetModArchiveRandomFileName
+        IF LEN(url) = 0 THEN
+            failedLoads = failedLoads + 1
+            _CONTINUE
+        END IF
+
+        IF App_PlaylistContainsPath(url) THEN _CONTINUE
+
+        IF NOT ModArchive_IsSupportedURL(url) THEN
+            skippedUnsupported = skippedUnsupported + 1
+            _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Skipping " + Pathname_GetFileExtension(url) + "..."
+            _CONTINUE
+        END IF
+
+        DIM dispName AS STRING: dispName = ModArchive_GetDisplayName(url)
+        _TITLE "ModArchive (" + _TOSTR$(attempt) + "/" + _TOSTR$(MODARCHIVE_MAX_RETRIES) + "): Downloading " + dispName + "..."
+        DIM buffer AS STRING: buffer = File_LoadFromURL(url)
+        IF LEN(buffer) = 0 THEN
+            failedLoads = failedLoads + 1
+            _CONTINUE
+        END IF
+
+        UI_RecordResumeView Player.song.isPlaying, CurrentView, ResumeView
+        IF Player.song.isPlaying THEN MODPlayer_Stop Player
+
+        IF MODPlayer_LoadFromMemory(Player, buffer) THEN
+            Playlist_Add GlobalPlaylist, url
+            GlobalPlaylist.entries(GlobalPlaylist.count).fileName = dispName
+            GlobalPlaylist.currentIndex = GlobalPlaylist.count
+
+            MODPlayer_Play Player
+            Player.song.isLooping = (GlobalPlaylist.repeatMode = PLAYLIST_REPEAT_ONE)
+
+            TrackerChanOffset = 0
+            MixerChanOffset = 0
+            SelectedInstrument = 1
+            InstrumentScrollOffset = 1
+            CommentScrollOffset = 1
+            UI_ApplyPlaybackView _TRUE, CurrentView, ResumeView
+
+            _TITLE dispName + " - " + APP_NAME
+            App_PlayModArchiveRandom = _TRUE
+            EXIT FUNCTION
+        END IF
+
+        failedLoads = failedLoads + 1
+    NEXT attempt
+
+    App_StopPlayback
+    _MESSAGEBOX APP_NAME, "Could not load a supported module from ModArchive after " + _TOSTR$(MODARCHIVE_MAX_RETRIES) + " attempts (unsupported: " + _TOSTR$(skippedUnsupported) + ", errors: " + _TOSTR$(failedLoads) + ").", "warning"
+END FUNCTION
 
 ''' @brief Processes files dropped onto the window via drag & drop.
 SUB App_ProcessDroppedFiles ()
@@ -489,6 +578,7 @@ SUB App_Initialize ()
     SHARED PlaylistScrollOffset AS LONG
     SHARED CommentScrollOffset AS LONG
     SHARED ShowHelpModal AS _BYTE
+    SHARED ModArchiveMode AS _BYTE
     SHARED QuitRequested AS _BYTE
 
     WIDTH UI_SCREEN_WIDTH, UI_SCREEN_HEIGHT
@@ -518,7 +608,9 @@ SUB App_Initialize ()
     PlaylistScrollOffset = 1
     CommentScrollOffset = 1
     ShowHelpModal = _FALSE
+    ModArchiveMode = _FALSE
     QuitRequested = _FALSE
+    File_SetDownloaderProperties 120, 30
 
     ' Initialize retro softkeys on row 90 and event trapping
     KEY 1, " HELP"
@@ -670,7 +762,8 @@ DO
             CASE UI_ACTION_QUIT: EXIT DO
             CASE UI_ACTION_OPEN_FILE: App_OpenFileDialog _TRUE
             CASE UI_ACTION_OPEN_FOLDER: App_OpenFolderDialog _TRUE
-            CASE UI_ACTION_MODARCHIVE: App_PlayModArchiveRandom
+            CASE UI_ACTION_MODARCHIVE
+                DIM modArchOk AS _BYTE: modArchOk = App_PlayModArchiveRandom
             CASE UI_ACTION_PREV_TRACK: App_PlayPrevTrack
             CASE UI_ACTION_NEXT_TRACK: App_PlayNextTrack
             CASE UI_ACTION_STOP: App_StopPlayback
