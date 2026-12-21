@@ -7,9 +7,9 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'File.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
 
 CONST __MDLLOADER_MAGIC = "DMDL"
 CONST __MDLLOADER_MAX_CHANNELS = 32

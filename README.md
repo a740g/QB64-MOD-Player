@@ -71,7 +71,7 @@ $CONSOLE:ONLY
 _DEFINE A-Z AS LONG
 OPTION _EXPLICIT
 
-'$INCLUDE:'source/MODPlayer.bm'
+'$INCLUDE:'source/audio/MODPlayer.bm'
 
 DIM Player AS MODPlayer
 

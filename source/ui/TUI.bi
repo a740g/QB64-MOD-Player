@@ -5,12 +5,12 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Asc.bi'
-'$INCLUDE:'Vector2f.bi'
-'$INCLUDE:'Bounds2f.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Asc.bi'
+'$INCLUDE:'../common/Vector2f.bi'
+'$INCLUDE:'../common/Bounds2f.bi'
 '$INCLUDE:'Input.bi'
-'$INCLUDE:'Time.bi'
+'$INCLUDE:'../common/Time.bi'
 
 ' Text mode 16-color constants (compatible with SCREEN 0 and OPTION _EXPLICIT)
 CONST TUI_COLOR_BLACK& = 0&

@@ -5,11 +5,11 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Asc.bi'
-'$INCLUDE:'Vector2f.bi'
-'$INCLUDE:'Bounds2f.bi'
-'$INCLUDE:'Time.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Asc.bi'
+'$INCLUDE:'../common/Vector2f.bi'
+'$INCLUDE:'../common/Bounds2f.bi'
+'$INCLUDE:'../common/Time.bi'
 
 ' Standard ASCII Keys
 CONST KEY_SPACE& = _ASC_SPACE

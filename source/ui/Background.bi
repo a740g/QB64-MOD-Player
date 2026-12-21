@@ -5,10 +5,10 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Vector2f.bi'
-'$INCLUDE:'Bounds2f.bi'
-'$INCLUDE:'Vector3f.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Vector2f.bi'
+'$INCLUDE:'../common/Bounds2f.bi'
+'$INCLUDE:'../common/Vector3f.bi'
 
 $UNSTABLE:TYPEFIELDS
 

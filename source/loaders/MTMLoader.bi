@@ -5,12 +5,12 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'MODPlayer.bi'
-'$INCLUDE:'SoftSynth.bi'
-'$INCLUDE:'String.bi'
-'$INCLUDE:'AudioConv.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'File.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
+'$INCLUDE:'../audio/SoftSynth.bi'
+'$INCLUDE:'../common/String.bi'
+'$INCLUDE:'../audio/AudioConv.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../common/File.bi'
 
 ''' @brief Parses and loads a MultiTracker Module (MTM) from a memory buffer.
 ''' @param buffer Binary string containing the MTM module data.

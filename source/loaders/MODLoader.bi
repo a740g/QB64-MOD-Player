@@ -5,10 +5,10 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'String.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'File.bi'
-'$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../common/String.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
 
 ''' @brief Generates looped audio waveform samples for a StarTrekker AM instrument.
 ''' @param waveform Waveform type (0 = Sine, 1 = Sawtooth, 2 = Square, 3 = Noise).

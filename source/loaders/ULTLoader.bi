@@ -5,12 +5,12 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'MODPlayer.bi'
-'$INCLUDE:'SoftSynth.bi'
-'$INCLUDE:'String.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'File.bi'
-'$INCLUDE:'AudioConv.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
+'$INCLUDE:'../audio/SoftSynth.bi'
+'$INCLUDE:'../common/String.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../audio/AudioConv.bi'
 
 CONST __ULTLOADER_MAGIC_PREFIX = "MAS_UTrack_V00"
 CONST __ULTLOADER_HEADER_MIN_SIZE = 48

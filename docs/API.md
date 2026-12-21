@@ -67,8 +67,8 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
 Include headers:
 
 ```vb
-'$INCLUDE:'source/MODPlayer.bi'
-'$INCLUDE:'source/MODPlayer.bm'
+'$INCLUDE:'source/audio/MODPlayer.bi'
+'$INCLUDE:'source/audio/MODPlayer.bm'
 ```
 
 ### MODPlayer Constants
@@ -747,7 +747,7 @@ FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 Include header:
 
 ```vb
-'$INCLUDE:'source/SoftSynth.bi'
+'$INCLUDE:'source/audio/SoftSynth.bi'
 ```
 
 ### SoftSynth Constants
@@ -964,7 +964,7 @@ SUB SoftSynth_PokeSoundFrameSingle (ctx AS SoftSynth, snd AS LONG, position AS _
 Include header:
 
 ```vb
-'$INCLUDE:'source/AudioAnalyzer.bi'
+'$INCLUDE:'source/audio/AudioAnalyzer.bi'
 ```
 
 ### AudioAnalyzer Constants
@@ -1083,7 +1083,7 @@ FUNCTION AudioAnalyzer_GetPeakBin& (analyzer AS AudioAnalyzer)
 Include headers:
 
 ```vb
-'$INCLUDE:'source/Opal.bi'
+'$INCLUDE:'source/audio/Opal.bi'
 ```
 
 ### Opal Constants
@@ -1316,7 +1316,7 @@ SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, 
 Include header:
 
 ```vb
-'$INCLUDE:'source/AudioConv.bi'
+'$INCLUDE:'source/audio/AudioConv.bi'
 ```
 
 The Audio Conversion library provides high-performance audio buffer and sample format conversion utilities, stereo interleaving, and ADPCM decompression for tracker module loaders and audio playback routines.

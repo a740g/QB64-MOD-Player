@@ -5,8 +5,8 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Memory.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Memory.bi'
 
 $UNSTABLE:TYPEFIELDS
 

@@ -5,11 +5,11 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'MODPlayer.bi'
-'$INCLUDE:'SoftSynth.bi'
-'$INCLUDE:'String.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'File.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
+'$INCLUDE:'../audio/SoftSynth.bi'
+'$INCLUDE:'../common/String.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../common/File.bi'
 
 CONST __STMLOADER_HEADER_MIN_SIZE = 1104
 CONST __STMLOADER_CHANNELS = 4

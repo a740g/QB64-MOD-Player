@@ -6,10 +6,10 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'AudioConv.bi'
-'$INCLUDE:'File.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../audio/AudioConv.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
 
 CONST __STXLOADER_MAGIC_SCREAM = "!Scream!"
 CONST __STXLOADER_MAGIC_BMOD = "BMOD2STM"

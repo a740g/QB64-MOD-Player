@@ -5,8 +5,8 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Asc.bi'
-'$INCLUDE:'File.bi'
+'$INCLUDE:'../common/Asc.bi'
+'$INCLUDE:'../common/File.bi'
 '$INCLUDE:'Online.bi'
 
 CONST MODLAND_BASE_URL = "https://ftp.modland.com/pub/modules/"

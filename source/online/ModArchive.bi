@@ -5,7 +5,7 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Asc.bi'
+'$INCLUDE:'../common/Asc.bi'
 '$INCLUDE:'Online.bi'
 
 CONST MODARCHIVE_RANDOM_URL = "https://modarchive.org/index.php?request=view_random"

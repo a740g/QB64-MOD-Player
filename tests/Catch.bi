@@ -17,7 +17,7 @@ $ELSE
     $CONSOLE
 $END IF
 
-'$INCLUDE:'../source/Time.bi'
+'$INCLUDE:'../source/common/Time.bi'
 
 CONST __TEST_COLOR_HEADER = 36 ' light cyan
 CONST __TEST_COLOR_PASS = 32 ' light green

@@ -6,9 +6,9 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'File.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
 
 CONST __AMDLOADER_MAGIC_OFFSET = 1062
 CONST __AMDLOADER_MIN_SIZE = 1072

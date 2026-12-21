@@ -5,18 +5,18 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Asc.bi'
-'$INCLUDE:'Pathname.bi'
-'$INCLUDE:'Vector2f.bi'
-'$INCLUDE:'Bounds2f.bi'
-'$INCLUDE:'Vector3f.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Asc.bi'
+'$INCLUDE:'../common/Pathname.bi'
+'$INCLUDE:'../common/Vector2f.bi'
+'$INCLUDE:'../common/Bounds2f.bi'
+'$INCLUDE:'../common/Vector3f.bi'
 '$INCLUDE:'Input.bi'
 '$INCLUDE:'TUI.bi'
 '$INCLUDE:'Playlist.bi'
-'$INCLUDE:'AudioAnalyzer.bi'
+'$INCLUDE:'../audio/AudioAnalyzer.bi'
 '$INCLUDE:'Background.bi'
-'$INCLUDE:'MODPlayer.bm'
+'$INCLUDE:'../audio/MODPlayer.bm'
 
 ' View identifier constants
 CONST UI_VIEW_MODE_TRACKER% = 1%

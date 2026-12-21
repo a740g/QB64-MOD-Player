@@ -7,10 +7,10 @@ $INCLUDEONCE
 
 $UNSTABLE:TYPEFIELDS
 
-'$INCLUDE:'Math.bi'
-'$INCLUDE:'Pathname.bi'
-'$INCLUDE:'File.bi'
-'$INCLUDE:'String.bi'
+'$INCLUDE:'../common/Math.bi'
+'$INCLUDE:'../common/Pathname.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/String.bi'
 
 CONST PLAYLIST_REPEAT_NONE%% = 0%%
 CONST PLAYLIST_REPEAT_ALL%% = 1%%

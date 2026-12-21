@@ -5,10 +5,10 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'AudioConv.bi'
-'$INCLUDE:'File.bi'
-'$INCLUDE:'StringFile.bi'
-'$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../audio/AudioConv.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/StringFile.bi'
+'$INCLUDE:'../audio/MODPlayer.bi'
 
 CONST __DSMLOADER_MAX_CHANNELS = 16
 CONST __DSMLOADER_MAX_PATTERNS = 256

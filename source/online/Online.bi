@@ -5,7 +5,7 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'Pathname.bi'
+'$INCLUDE:'../common/Pathname.bi'
 
 CONST ONLINE_MAX_RETRIES& = 20&
 

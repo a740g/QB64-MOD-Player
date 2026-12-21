@@ -30,7 +30,7 @@ PROJECT = QB64MODPlayer
 SOURCES = source/QB64MODPlayer.bas
 
 # Include files (.bi and .bm files)
-INCLUDES = $(wildcard source/*.bi) $(wildcard source/*.bm)
+INCLUDES = $(wildcard source/*/*.bi) $(wildcard source/*/*.bm)
 
 # Resource files
 RESOURCES = source/QB64MODPlayer.ico
