@@ -225,6 +225,7 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled GDM"
     IF LEN(songAuthor) > 0 THEN player.song.comment = "Author: " + songAuthor
     player.song.format = MODPLAYER_FORMAT_GDM
+    player.song.hasSecondaryEffect = _TRUE
     player.song.subtype = "GDM" + _TRIM$(STR$(verMaj))
     player.song.channels = numChans
     player.song.isStereo = _TRUE
@@ -347,11 +348,11 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                         DIM trFx AS _UNSIGNED _BYTE, trOp AS _UNSIGNED _BYTE
                         __GDMLoader_TranslateEffect (k AND &H1F), fxp, trFx, trOp
                         IF slot = 0 THEN
-                            player.pattern(p).note(r, chIdx).effect = trFx
-                            player.pattern(p).note(r, chIdx).operand = trOp
+                            player.pattern(p).note(r, chIdx).effect(0) = trFx
+                            player.pattern(p).note(r, chIdx).operand(0) = trOp
                         ELSEIF slot = 1 THEN
-                            player.pattern(p).note(r, chIdx).effect2 = trFx
-                            player.pattern(p).note(r, chIdx).operand2 = trOp
+                            player.pattern(p).note(r, chIdx).effect(1) = trFx
+                            player.pattern(p).note(r, chIdx).operand(1) = trOp
                         END IF
                     END IF
                 LOOP WHILE (k AND &H20) <> 0

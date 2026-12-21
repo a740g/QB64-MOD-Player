@@ -321,7 +321,7 @@ FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                         tracks(t + j, r).note = _CLAMP(rawNote + noteDis, 1, __MODPLAYER_NOTE_NONE - 1)
                     END IF
                     IF rawInst > 0 _ANDALSO rawInst <= __SA2LOADER_INSTRUMENTS THEN tracks(t + j, r).instrument = rawInst
-                    __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t + j, r).effect, tracks(t + j, r).operand, tracks(t + j, r).note
+                    __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t + j, r).effect(0), tracks(t + j, r).operand(0), tracks(t + j, r).note
                 NEXT j
             NEXT r
             t = t + 9
@@ -343,7 +343,7 @@ FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                         tracks(t + j, r).note = _CLAMP(rawNote, 1, __MODPLAYER_NOTE_NONE - 1)
                     END IF
                     IF rawInst > 0 _ANDALSO rawInst <= __SA2LOADER_INSTRUMENTS THEN tracks(t + j, r).instrument = rawInst
-                    __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t + j, r).effect, tracks(t + j, r).operand, tracks(t + j, r).note
+                    __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t + j, r).effect(0), tracks(t + j, r).operand(0), tracks(t + j, r).note
                 NEXT j
             NEXT r
             t = t + 9
@@ -364,7 +364,7 @@ FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                     tracks(t, r).note = _CLAMP(rawNote, 1, __MODPLAYER_NOTE_NONE - 1)
                 END IF
                 IF rawInst > 0 _ANDALSO rawInst <= __SA2LOADER_INSTRUMENTS THEN tracks(t, r).instrument = rawInst
-                __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t, r).effect, tracks(t, r).operand, tracks(t, r).note
+                __SA2Loader_TranslateEffect rawFx, p1, p2, tracks(t, r).effect(0), tracks(t, r).operand(0), tracks(t, r).note
             NEXT r
             t = t + 1
         LOOP

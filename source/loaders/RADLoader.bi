@@ -269,6 +269,8 @@ FUNCTION __RADLoader_LoadV21 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.format = MODPLAYER_FORMAT_RAD
     player.song.subtype = "RAD2"
     player.song.isRADv2 = _TRUE
+    player.song.hasVolumeColumn = _TRUE
+    player.song.hasRiffs = _TRUE
     player.song.isStereo = _TRUE
     player.song.hasFMChannels = _TRUE
     player.song.usesOPL3Waveforms = _TRUE
@@ -421,14 +423,20 @@ FUNCTION __RADLoader_LoadV21 (player AS MODPlayer, buffer AS STRING) AS _BYTE
                         END IF
                         IF cellInst > 0 THEN player.pattern(p).note(rNum, chNum).instrument = cellInst
                         SELECT CASE cellFx
-                            CASE &H1: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_UP: player.pattern(p).note(rNum, chNum).operand = cellPrm
-                            CASE &H2: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_DOWN: player.pattern(p).note(rNum, chNum).operand = cellPrm
-                            CASE &H3: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO: player.pattern(p).note(rNum, chNum).operand = cellPrm
-                            CASE &H5: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand = cellPrm
-                            CASE &HA: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &H1: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_UP: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE &H2: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_DOWN: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE &H3: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_PORTAMENTO: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE &H5: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE &HA: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
                             CASE &HC: player.pattern(p).note(rNum, chNum).volume = _CLAMP(cellPrm, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
-                            CASE &HD: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PATTERN_BREAK: player.pattern(p).note(rNum, chNum).operand = _SHL(cellPrm \ 10, 4) OR (cellPrm MOD 10)
-                            CASE &HF: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_SPEED: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &HD: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_PATTERN_BREAK: player.pattern(p).note(rNum, chNum).operand(0) = _SHL(cellPrm \ 10, 4) OR (cellPrm MOD 10)
+                            CASE &HF: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_SPEED: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 18: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_IGNORE_TRANS: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 22: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_MULT: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 27: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_RIFF: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 29: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_TRANS_RIFF: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 30: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_FEEDBACK: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
+                            CASE 31: player.pattern(p).note(rNum, chNum).effect(0) = __MODPLAYER_FX_RAD_OP_VOL: player.pattern(p).note(rNum, chNum).operand(0) = cellPrm
                         END SELECT
                     END IF
                     IF lastCell THEN EXIT DO
@@ -626,8 +634,8 @@ FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(p).note(rInit, cInit).note = __MODPLAYER_NOTE_NONE
                 player.pattern(p).note(rInit, cInit).instrument = 0
                 player.pattern(p).note(rInit, cInit).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(p).note(rInit, cInit).effect = 0
-                player.pattern(p).note(rInit, cInit).operand = 0
+                player.pattern(p).note(rInit, cInit).effect(0) = 0
+                player.pattern(p).note(rInit, cInit).operand(0) = 0
             NEXT cInit
         NEXT rInit
 
@@ -692,35 +700,35 @@ FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
                         SELECT CASE fxNum
                             CASE &H1 ' Portamento Up
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_PORTAMENTO_UP
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_UP
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
 
                             CASE &H2 ' Portamento Down
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_PORTAMENTO_DOWN
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_DOWN
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
 
                             CASE &H3 ' Tone Portamento
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_PORTAMENTO
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_PORTAMENTO
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
 
                             CASE &H5 ' Tone Portamento + Volume Slide
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
 
                             CASE &HA ' Volume Slide
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_VOLUME_SLIDE
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
 
                             CASE &HC ' Set Volume
                                 player.pattern(p).note(rowNum, chanNum).volume = _CLAMP(fxParam, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
 
                             CASE &HD ' Pattern Break
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_PATTERN_BREAK
-                                player.pattern(p).note(rowNum, chanNum).operand = ((fxParam \ 10) * 16) + (fxParam MOD 10)
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = ((fxParam \ 10) * 16) + (fxParam MOD 10)
 
                             CASE &HF ' Set Speed
-                                player.pattern(p).note(rowNum, chanNum).effect = __MODPLAYER_FX_SPEED
-                                player.pattern(p).note(rowNum, chanNum).operand = fxParam
+                                player.pattern(p).note(rowNum, chanNum).effect(0) = __MODPLAYER_FX_SPEED
+                                player.pattern(p).note(rowNum, chanNum).operand(0) = fxParam
                         END SELECT
                     END IF
                 LOOP UNTIL lastNote
@@ -733,6 +741,7 @@ FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.isStereo = _FALSE
     player.song.format = MODPLAYER_FORMAT_RAD
     player.song.subtype = "RAD1"
+    player.song.hasVolumeColumn = _TRUE
     player.song.speed = spd
     player.song.defaultSpeed = spd
     player.song.BPM = songBPM

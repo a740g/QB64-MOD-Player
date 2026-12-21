@@ -932,6 +932,8 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.caption = songTitle
     player.song.comment = comments
     player.song.format = MODPLAYER_FORMAT_MDL
+    player.song.hasVolumeColumn = _TRUE
+    player.song.hasSecondaryEffect = _TRUE
 
     SELECT CASE version
         CASE &H00: player.song.subtype = "MDL0"
@@ -1093,10 +1095,10 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(patIdx).note(r, ch).note = __MODPLAYER_NOTE_NONE
                 player.pattern(patIdx).note(r, ch).instrument = 0
                 player.pattern(patIdx).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(patIdx).note(r, ch).effect = 0
-                player.pattern(patIdx).note(r, ch).operand = 0
-                player.pattern(patIdx).note(r, ch).effect2 = 0
-                player.pattern(patIdx).note(r, ch).operand2 = 0
+                player.pattern(patIdx).note(r, ch).effect(0) = 0
+                player.pattern(patIdx).note(r, ch).operand(0) = 0
+                player.pattern(patIdx).note(r, ch).effect(1) = 0
+                player.pattern(patIdx).note(r, ch).operand(1) = 0
             NEXT ch
         NEXT r
 
@@ -1223,10 +1225,10 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                             player.pattern(patIdx).note(r, ch).note = decNote
                             player.pattern(patIdx).note(r, ch).instrument = decIns
                             player.pattern(patIdx).note(r, ch).volume = decVol
-                            player.pattern(patIdx).note(r, ch).effect = decEff
-                            player.pattern(patIdx).note(r, ch).operand = decOp
-                            player.pattern(patIdx).note(r, ch).effect2 = decEff2
-                            player.pattern(patIdx).note(r, ch).operand2 = decOp2
+                            player.pattern(patIdx).note(r, ch).effect(0) = decEff
+                            player.pattern(patIdx).note(r, ch).operand(0) = decOp
+                            player.pattern(patIdx).note(r, ch).effect(1) = decEff2
+                            player.pattern(patIdx).note(r, ch).operand(1) = decOp2
                         END IF
                     END IF
                 NEXT r

@@ -88,6 +88,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.caption = songTitle
     player.song.format = MODPLAYER_FORMAT_DSM
     player.song.subtype = "DSMF"
+    player.song.hasVolumeColumn = _TRUE
     player.song.channels = numChannels
     player.song.isStereo = _TRUE
     player.song.defaultSpeed = initSpd
@@ -201,8 +202,8 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
                         player.pattern(patNum).note(r, c).note = nNote
                         player.pattern(patNum).note(r, c).instrument = nIns
                         player.pattern(patNum).note(r, c).volume = nVol
-                        player.pattern(patNum).note(r, c).effect = nFx
-                        player.pattern(patNum).note(r, c).operand = nOp
+                        player.pattern(patNum).note(r, c).effect(0) = nFx
+                        player.pattern(patNum).note(r, c).operand(0) = nOp
                     END IF
                 LOOP
             END IF
@@ -326,6 +327,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
     player.song.caption = songTitle
     player.song.format = MODPLAYER_FORMAT_DSM
     player.song.subtype = "DSm!"
+    player.song.hasVolumeColumn = _TRUE
     player.song.channels = numChannels
     player.song.isStereo = _TRUE
     player.song.instruments = numSamples
@@ -445,8 +447,8 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
                 player.pattern(p).note(r, ch).note = nNote
                 player.pattern(p).note(r, ch).instrument = d0
                 player.pattern(p).note(r, ch).volume = nVol
-                player.pattern(p).note(r, ch).effect = nFx
-                player.pattern(p).note(r, ch).operand = nOp
+                player.pattern(p).note(r, ch).effect(0) = nFx
+                player.pattern(p).note(r, ch).operand(0) = nOp
             NEXT ch
         NEXT r
     NEXT p

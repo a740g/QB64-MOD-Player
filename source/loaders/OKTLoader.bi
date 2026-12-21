@@ -367,8 +367,8 @@ FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(p).note(r, c).note = nNote
                 player.pattern(p).note(r, c).instrument = nIns
                 player.pattern(p).note(r, c).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(p).note(r, c).effect = nFx
-                player.pattern(p).note(r, c).operand = nOp
+                player.pattern(p).note(r, c).effect(0) = nFx
+                player.pattern(p).note(r, c).operand(0) = nOp
             NEXT c
         NEXT r
     NEXT p

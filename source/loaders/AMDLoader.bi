@@ -158,10 +158,10 @@ SUB __AMDLoader_DecodeEvent (b0 AS _UNSIGNED _BYTE, b1 AS _UNSIGNED _BYTE, b2 AS
     outNote.note = __MODPLAYER_NOTE_NONE
     outNote.instrument = 0
     outNote.volume = __MODPLAYER_NOTE_NO_VOLUME
-    outNote.effect = 0
-    outNote.operand = 0
-    outNote.effect2 = 0
-    outNote.operand2 = 0
+    outNote.effect(0) = 0
+    outNote.operand(0) = 0
+    outNote.effect(1) = 0
+    outNote.operand(1) = 0
 
     IF semi > 0 THEN
         DIM n AS LONG: n = CLNG(oct) * 12 + CLNG(semi)
@@ -172,7 +172,7 @@ SUB __AMDLoader_DecodeEvent (b0 AS _UNSIGNED _BYTE, b1 AS _UNSIGNED _BYTE, b2 AS
         outNote.instrument = inst
     END IF
 
-    __AMDLoader_TranslateEffect cmd, p1, p2, outNote.effect, outNote.operand
+    __AMDLoader_TranslateEffect cmd, p1, p2, outNote.effect(0), outNote.operand(0)
 END SUB
 
 ''' @brief Parses and loads an AMusic Adlib Tracker (.AMD) module from a memory buffer.

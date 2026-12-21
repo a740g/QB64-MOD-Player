@@ -155,6 +155,12 @@ CONST __MODPLAYER_FX_SFX_VOL_SUB~%% = 71~%% ' SoundFX 6xx: inst volume - xx
 CONST __MODPLAYER_FX_SFX_PITCH_ADD~%% = 72~%% ' SoundFX 7xx: slide period to base + xx
 CONST __MODPLAYER_FX_SFX_PITCH_SUB~%% = 73~%% ' SoundFX 8xx: slide period to base - xx
 CONST __MODPLAYER_FX_SA2_VOL_SET~%% = 74~%% ' SA2 Cxx: set both carrier & modulator volume (0..63)
+CONST __MODPLAYER_FX_RAD_IGNORE_TRANS~%% = 75~%% ' RAD v2.1 I: ignore instrument-riff transpose
+CONST __MODPLAYER_FX_RAD_MULT~%% = 76~%% ' RAD v2.1 M: set operator multiplier in instrument riff
+CONST __MODPLAYER_FX_RAD_RIFF~%% = 77~%% ' RAD v2.1 Rxy: trigger channel riff xy
+CONST __MODPLAYER_FX_RAD_TRANS_RIFF~%% = 78~%% ' RAD v2.1 Txy: trigger transposed channel riff xy
+CONST __MODPLAYER_FX_RAD_FEEDBACK~%% = 79~%% ' RAD v2.1 Uxy: set feedback in instrument riff
+CONST __MODPLAYER_FX_RAD_OP_VOL~%% = 80~%% ' RAD v2.1 Vxx: set operator volume in instrument riff
 CONST __MODPLAYER_MAX_ENV_POINTS~%% = 15~%% ' Maximum envelope nodes per Digitrakker envelope
 CONST __MODPLAYER_MAX_ENVELOPES~%% = 64~%% ' Maximum envelopes per type (VE/PE/FE)
 
@@ -177,11 +183,9 @@ END TYPE
 TYPE __MODPlayerNote
     note AS _UNSIGNED _BYTE ' contains info on 1 note
     instrument AS _UNSIGNED INTEGER ' instrument number to play
-    volume AS _UNSIGNED _BYTE ' volume value. Not used for MODs. 255 = no volume
-    effect AS _UNSIGNED _BYTE ' effect number
-    operand AS _UNSIGNED _BYTE ' effect parameters
-    effect2 AS _UNSIGNED _BYTE ' secondary effect number (used by dual-effect formats such as MDL)
-    operand2 AS _UNSIGNED _BYTE ' secondary effect parameters
+    volume AS _UNSIGNED _BYTE ' volume value. Not used for formats without volume column. 255 = no volume
+    effect(0 TO 1) AS _UNSIGNED _BYTE ' effect codes: 0 = primary, 1 = secondary (dual-effect formats)
+    operand(0 TO 1) AS _UNSIGNED _BYTE ' effect parameters: 0 = primary, 1 = secondary
 END TYPE
 
 TYPE __MODPlayerPattern
@@ -469,6 +473,9 @@ TYPE __MODPlayerSong
     iceSpeedToggle AS _BYTE ' ST26/Ice Tracker current parity flag
     sa2HasSpecialArp AS _BYTE ' True when SA2 module includes special arpeggio tables
     isRADv2 AS _BYTE ' True when loaded RAD module is v2.1 (OPL3 4-op + riffs)
+    hasVolumeColumn AS _BYTE ' True when the loaded format supports per-cell volume/volcmd data
+    hasSecondaryEffect AS _BYTE ' True when the loaded format supports a secondary effect slot (index 1)
+    hasRiffs AS _BYTE ' True when the loaded format supports channel/instrument sub-sequencer riffs
     isStereo AS _BYTE ' true if song uses stereo panning, false for mono
     pcmMasterGain AS SINGLE ' S3M master volume and channel attenuation multiplier for PCM channels
     fmMasterGain AS SINGLE ' OPL FM mixer gain multiplier (attenuated for mono)

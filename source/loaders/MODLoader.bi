@@ -504,8 +504,8 @@ FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, com
     NEXT
 
     player.pattern(i).note(a, b).volume = __MODPLAYER_NOTE_NO_VOLUME ' MODs don't have any volume field in the pattern
-    player.pattern(i).note(a, b).effect = byte3 AND &HF
-    player.pattern(i).note(a, b).operand = byte4
+    player.pattern(i).note(a, b).effect(0) = byte3 AND &HF
+    player.pattern(i).note(a, b).operand(0) = byte4
 
     ' Some sanity check
     IF player.pattern(i).note(a, b).instrument > player.song.instruments THEN player.pattern(i).note(a, b).instrument = 0 ' instrument 0 means no instrument. So valid sample are 1-15/31

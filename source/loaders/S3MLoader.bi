@@ -36,6 +36,7 @@ FUNCTION S3MLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     ' Check if this is really an S3M file
     IF player.song.subtype <> "SCRM" THEN EXIT FUNCTION
     player.song.format = MODPLAYER_FORMAT_S3M
+    player.song.hasVolumeColumn = _TRUE
 
     ' Seek to the beginning of the file and get the song title
     StringFile_Seek memFile, 0
@@ -519,8 +520,8 @@ FUNCTION S3MLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
             DIM chan AS LONG: FOR chan = 0 TO player.song.channels - 1
                 player.pattern(i).note(row, chan).note = __MODPLAYER_NOTE_NONE
                 player.pattern(i).note(row, chan).instrument = 0
-                player.pattern(i).note(row, chan).effect = 0
-                player.pattern(i).note(row, chan).operand = 0
+                player.pattern(i).note(row, chan).effect(0) = 0
+                player.pattern(i).note(row, chan).operand(0) = 0
                 player.pattern(i).note(row, chan).volume = __MODPLAYER_NOTE_NO_VOLUME
             NEXT chan
         NEXT row
@@ -579,180 +580,180 @@ FUNCTION S3MLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                     END IF
 
                     IF flags AND 128 THEN ' we have effect data
-                        player.pattern(i).note(row, chan).effect = StringFile_ReadByte(memFile)
-                        player.pattern(i).note(row, chan).operand = StringFile_ReadByte(memFile)
+                        player.pattern(i).note(row, chan).effect(0) = StringFile_ReadByte(memFile)
+                        player.pattern(i).note(row, chan).operand(0) = StringFile_ReadByte(memFile)
 
                         ' Convert S3M effects to MOD effects
-                        SELECT CASE player.pattern(i).note(row, chan).effect
+                        SELECT CASE player.pattern(i).note(row, chan).effect(0)
                             CASE &H0 ' None
-                                player.pattern(i).note(row, chan).operand = &H0 ' get rid of any false arpeggio if there is any param
+                                player.pattern(i).note(row, chan).operand(0) = &H0 ' get rid of any false arpeggio if there is any param
 
                             CASE &H1 ' Axx Set Speed
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_SPEED
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_SPEED
 
                             CASE &H2 ' Bxx Position Jumpp
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_POSITION_JUMP
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_POSITION_JUMP
 
                             CASE &H3 ' Cxx Pattern Break
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PATTERN_BREAK
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
 
                             CASE &H4 ' Dxy Volume Slide or Fine Volume Slide
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE
 
                             CASE &H5 ' Exx Portamento Down or Fine Portamento Down or Extra Fine Portamento Down
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
 
                             CASE &H6 ' Fxx Portamento Up or Fine Portamento Up or Extra Fine Portamento Up
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
 
                             CASE &H7 ' Gxx Tone Portamento
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PORTAMENTO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PORTAMENTO
 
                             CASE &H8 ' Hxy Vibrato
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_VIBRATO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_VIBRATO
 
                             CASE &H9 ' Ixy Tremor
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_TREMOR
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_TREMOR
 
                             CASE &HA ' Jxy Arpeggio
-                                IF player.pattern(i).note(row, chan).operand = 0 THEN
-                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
+                                IF player.pattern(i).note(row, chan).operand(0) = 0 THEN
+                                    player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_ARPEGGIO_MEMORY
                                 ELSE
-                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_ARPEGGIO
+                                    player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_ARPEGGIO
                                 END IF
 
                             CASE &HB ' Kxy Volume Slide + Vibrato
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
 
                             CASE &HC ' Lxy Volume Slide + Tone Portamento
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
 
                             CASE &HD ' Mxx Set Channel Volume
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_CHANNEL_VOLUME
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_CHANNEL_VOLUME
 
                             CASE &HE ' Nxy Channel Volume Slide
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_CHANNEL_VOLUME_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_CHANNEL_VOLUME_SLIDE
 
                             CASE &HF ' Oxx Sample Offset
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_SAMPLE_OFFSET
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET
 
                             CASE &H10 ' Pxy Panning Slide or Fine Panning Slide
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PANNING_FINE_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PANNING_FINE_SLIDE
 
                             CASE &H11 ' Qxy Retrigger + Volume Slide
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE
 
                             CASE &H12 ' Rxy Tremolo
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_TREMOLO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_TREMOLO
 
                             CASE &H13 ' Sxy Special commands
-                                SELECT CASE _SHR(player.pattern(i).note(row, chan).operand, 4)
+                                SELECT CASE _SHR(player.pattern(i).note(row, chan).operand(0), 4)
                                     CASE &H0 ' S0x Set filter (not implemented by ST3)
-                                        player.pattern(i).note(row, chan).effect = &H0
-                                        player.pattern(i).note(row, chan).operand = &H0
+                                        player.pattern(i).note(row, chan).effect(0) = &H0
+                                        player.pattern(i).note(row, chan).operand(0) = &H0
 
                                     CASE &H1 ' S1x Glissando Control
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_GLISSANDO_CONTROL, 4) OR (player.pattern(i).note(row, chan).operand AND &HF)
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_GLISSANDO_CONTROL, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF)
 
                                     CASE &H2 ' S2x Set Finetune
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_FINETUNE, 4) OR (player.pattern(i).note(row, chan).operand AND &HF)
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_FINETUNE, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF)
 
                                     CASE &H3 ' S3x Set Vibrato Waveform
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_VIBRATO_WAVEFORM, 4) OR (player.pattern(i).note(row, chan).operand AND &HF)
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_VIBRATO_WAVEFORM, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF)
 
                                     CASE &H4 ' S4x Set Tremolo Waveform
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_TREMOLO_WAVEFORM, 4) OR (player.pattern(i).note(row, chan).operand AND &HF)
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_TREMOLO_WAVEFORM, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF)
 
                                     CASE &H5 ' S5x Set Panbrello Waveform
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PANBRELLO_WAVEFORM
-                                        player.pattern(i).note(row, chan).operand = player.pattern(i).note(row, chan).operand AND &HF
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PANBRELLO_WAVEFORM
+                                        player.pattern(i).note(row, chan).operand(0) = player.pattern(i).note(row, chan).operand(0) AND &HF
 
                                     CASE &H6 ' S6x Fine Pattern Delay
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PATTERN_FINE_DELAY
-                                        player.pattern(i).note(row, chan).operand = player.pattern(i).note(row, chan).operand AND &HF
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PATTERN_FINE_DELAY
+                                        player.pattern(i).note(row, chan).operand(0) = player.pattern(i).note(row, chan).operand(0) AND &HF
 
                                     CASE &H7 ' S7x instrument control (tracker-specific)
-                                        player.pattern(i).note(row, chan).effect = &H0
-                                        player.pattern(i).note(row, chan).operand = &H0
+                                        player.pattern(i).note(row, chan).effect(0) = &H0
+                                        player.pattern(i).note(row, chan).operand(0) = &H0
 
                                     CASE &H8 ' S8x Set Panning
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_PANNING_4, 4) OR (player.pattern(i).note(row, chan).operand AND &HF)
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_PANNING_4, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF)
 
                                     CASE &H9 ' S9x Sound Control (tracker-specific)
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_SOUND_CONTROL
-                                        player.pattern(i).note(row, chan).operand = player.pattern(i).note(row, chan).operand AND &HF
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_SOUND_CONTROL
+                                        player.pattern(i).note(row, chan).operand(0) = player.pattern(i).note(row, chan).operand(0) AND &HF
 
                                     CASE &HA ' SAx Legacy stereo/panning control
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_STEREO_CONTROL
-                                        player.pattern(i).note(row, chan).operand = player.pattern(i).note(row, chan).operand AND &HF
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_STEREO_CONTROL
+                                        player.pattern(i).note(row, chan).operand(0) = player.pattern(i).note(row, chan).operand(0) AND &HF
 
                                     CASE &HB ' SB0 Pattern Loop Start
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_PATTERN_LOOP, 4) OR (player.pattern(i).note(row, chan).operand AND &HF) ' SBx
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_PATTERN_LOOP, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF) ' SBx
 
                                     CASE &HC ' SCx Note Cut
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_NOTE_CUT, 4) OR (player.pattern(i).note(row, chan).operand AND &HF) ' SCx
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_NOTE_CUT, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF) ' SCx
 
                                     CASE &HD ' SDx Note Delay
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_NOTE_DELAY, 4) OR (player.pattern(i).note(row, chan).operand AND &HF) ' SDx
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_NOTE_DELAY, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF) ' SDx
 
                                     CASE &HE ' SEx Pattern Delay
-                                        player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_EXT
-                                        player.pattern(i).note(row, chan).operand = _SHL(__MODPLAYER_FX_EXT_PATTERN_DELAY, 4) OR (player.pattern(i).note(row, chan).operand AND &HF) ' SEx
+                                        player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_EXT
+                                        player.pattern(i).note(row, chan).operand(0) = _SHL(__MODPLAYER_FX_EXT_PATTERN_DELAY, 4) OR (player.pattern(i).note(row, chan).operand(0) AND &HF) ' SEx
 
                                     CASE &HF ' SFx Funk repeat is not implemented by ST3
-                                        player.pattern(i).note(row, chan).effect = &H0
-                                        player.pattern(i).note(row, chan).operand = &H0
+                                        player.pattern(i).note(row, chan).effect(0) = &H0
+                                        player.pattern(i).note(row, chan).operand(0) = &H0
 
                                     CASE ELSE
-                                        player.pattern(i).note(row, chan).effect = &H0
-                                        player.pattern(i).note(row, chan).operand = &H0
+                                        player.pattern(i).note(row, chan).effect(0) = &H0
+                                        player.pattern(i).note(row, chan).operand(0) = &H0
                                 END SELECT
 
                             CASE &H14 ' Txx Tempo
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_TEMPO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_TEMPO
 
                             CASE &H15 ' Uxy Fine Vibrato
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_VIBRATO_FINE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_VIBRATO_FINE
 
                             CASE &H16 ' Vxx Set Global Volume
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_GLOBAL_VOLUME
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_GLOBAL_VOLUME
 
                             CASE &H17 ' Wxy Global Volume Slide
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
 
                             CASE &H18 ' Xxx Set Panning
-                                IF player.pattern(i).note(row, chan).operand <= 128 THEN
+                                IF player.pattern(i).note(row, chan).operand(0) <= 128 THEN
                                     ' Ranges from 0 (left) to 128 (right)
-                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PANNING_8
-                                    player.pattern(i).note(row, chan).operand = (player.pattern(i).note(row, chan).operand * 255&) \ 128&
-                                ELSEIF player.pattern(i).note(row, chan).operand = &HA4 THEN
+                                    player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PANNING_8
+                                    player.pattern(i).note(row, chan).operand(0) = (player.pattern(i).note(row, chan).operand(0) * 255&) \ 128&
+                                ELSEIF player.pattern(i).note(row, chan).operand(0) = &HA4 THEN
                                     ' XA4 is surround mode in S3M (matching libxmp and OpenMPT)
-                                    player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_SOUND_CONTROL
-                                    player.pattern(i).note(row, chan).operand = 1
+                                    player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_SOUND_CONTROL
+                                    player.pattern(i).note(row, chan).operand(0) = 1
                                 ELSE
                                     ' If it is anything else, then we'll simply ignore the effect
-                                    player.pattern(i).note(row, chan).effect = &H0
-                                    player.pattern(i).note(row, chan).operand = &H0
+                                    player.pattern(i).note(row, chan).effect(0) = &H0
+                                    player.pattern(i).note(row, chan).operand(0) = &H0
                                 END IF
 
                             CASE &H19 ' Yxy Panbrello
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_PANBRELLO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_PANBRELLO
 
                             CASE &H1A ' Zxx MIDI Macro (26 = 'Z')
-                                player.pattern(i).note(row, chan).effect = __MODPLAYER_FX_MIDI_MACRO
+                                player.pattern(i).note(row, chan).effect(0) = __MODPLAYER_FX_MIDI_MACRO
 
                             CASE ELSE
                                 ' Ignore reserved S3M effect numbers instead of interpreting them as another internal effect
-                                player.pattern(i).note(row, chan).effect = &H0
-                                player.pattern(i).note(row, chan).operand = &H0
+                                player.pattern(i).note(row, chan).effect(0) = &H0
+                                player.pattern(i).note(row, chan).operand(0) = &H0
                         END SELECT
                     END IF
                 END IF

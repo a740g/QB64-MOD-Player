@@ -135,72 +135,72 @@ END SUB
 SUB __PSMLoader_TranslateEffect16 (fx AS _UNSIGNED _BYTE, p1 AS _UNSIGNED _BYTE, p2 AS _UNSIGNED _BYTE, dst AS __MODPlayerNote)
     SELECT CASE fx
         CASE 1 ' Fine volume slide up
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &HA0 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &HA0 OR (p1 AND &H0F)
         CASE 2 ' Volume slide up
-            dst.effect = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand = _SHL(_CLAMP(p1, 0, 15), 4)
+            dst.effect(0) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(0) = _SHL(_CLAMP(p1, 0, 15), 4)
         CASE 3 ' Fine volume slide down
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &HB0 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &HB0 OR (p1 AND &H0F)
         CASE 4 ' Volume slide down
-            dst.effect = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand = _CLAMP(p1, 0, 15)
+            dst.effect(0) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(0) = _CLAMP(p1, 0, 15)
         CASE 10 ' Fine porta up
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H10 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H10 OR (p1 AND &H0F)
         CASE 11 ' Porta up
-            dst.effect = __MODPLAYER_FX_PORTAMENTO_UP: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_PORTAMENTO_UP: dst.operand(0) = p1
         CASE 12 ' Fine porta down
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H20 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H20 OR (p1 AND &H0F)
         CASE 13 ' Porta down
-            dst.effect = __MODPLAYER_FX_PORTAMENTO_DOWN: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_PORTAMENTO_DOWN: dst.operand(0) = p1
         CASE 14 ' Tone portamento
-            dst.effect = __MODPLAYER_FX_PORTAMENTO: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_PORTAMENTO: dst.operand(0) = p1
         CASE 15 ' Glissando
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H30 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H30 OR (p1 AND &H0F)
         CASE 16 ' Tone porta + vol slide up
-            dst.effect = __MODPLAYER_FX_PORTAMENTO: dst.operand = 0
-            dst.effect2 = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand2 = _SHL(_CLAMP(p1, 0, 15), 4)
+            dst.effect(0) = __MODPLAYER_FX_PORTAMENTO: dst.operand(0) = 0
+            dst.effect(1) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(1) = _SHL(_CLAMP(p1, 0, 15), 4)
         CASE 17 ' Tone porta + vol slide down
-            dst.effect = __MODPLAYER_FX_PORTAMENTO: dst.operand = 0
-            dst.effect2 = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand2 = _CLAMP(p1, 0, 15)
+            dst.effect(0) = __MODPLAYER_FX_PORTAMENTO: dst.operand(0) = 0
+            dst.effect(1) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(1) = _CLAMP(p1, 0, 15)
         CASE 20 ' Vibrato
-            dst.effect = __MODPLAYER_FX_VIBRATO: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_VIBRATO: dst.operand(0) = p1
         CASE 21 ' Vibrato waveform
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H40 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H40 OR (p1 AND &H0F)
         CASE 22 ' Vibrato + vol slide up
-            dst.effect = __MODPLAYER_FX_VIBRATO: dst.operand = 0
-            dst.effect2 = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand2 = _SHL(_CLAMP(p1, 0, 15), 4)
+            dst.effect(0) = __MODPLAYER_FX_VIBRATO: dst.operand(0) = 0
+            dst.effect(1) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(1) = _SHL(_CLAMP(p1, 0, 15), 4)
         CASE 23 ' Vibrato + vol slide down
-            dst.effect = __MODPLAYER_FX_VIBRATO: dst.operand = 0
-            dst.effect2 = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand2 = _CLAMP(p1, 0, 15)
+            dst.effect(0) = __MODPLAYER_FX_VIBRATO: dst.operand(0) = 0
+            dst.effect(1) = __MODPLAYER_FX_VOLUME_SLIDE: dst.operand(1) = _CLAMP(p1, 0, 15)
         CASE 30 ' Tremolo
-            dst.effect = __MODPLAYER_FX_TREMOLO: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_TREMOLO: dst.operand(0) = p1
         CASE 31 ' Tremolo waveform
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H70 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H70 OR (p1 AND &H0F)
         CASE 40 ' 3-byte sample offset (middle byte = p2)
-            dst.effect = __MODPLAYER_FX_SAMPLE_OFFSET: dst.operand = p2
+            dst.effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET: dst.operand(0) = p2
         CASE 41 ' Retrigger note
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H90 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H90 OR (p1 AND &H0F)
         CASE 42 ' Note cut
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &HC0 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &HC0 OR (p1 AND &H0F)
         CASE 43 ' Note delay
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &HD0 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &HD0 OR (p1 AND &H0F)
         CASE 50 ' Position jump
-            dst.effect = __MODPLAYER_FX_POSITION_JUMP: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_POSITION_JUMP: dst.operand(0) = p1
         CASE 51 ' Pattern break
-            dst.effect = __MODPLAYER_FX_PATTERN_BREAK: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_PATTERN_BREAK: dst.operand(0) = p1
         CASE 52 ' Pattern loop
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H60 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H60 OR (p1 AND &H0F)
         CASE 53 ' Pattern delay
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &HE0 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &HE0 OR (p1 AND &H0F)
         CASE 60 ' Set speed
-            dst.effect = __MODPLAYER_FX_SPEED: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_SPEED: dst.operand(0) = p1
         CASE 61 ' Set BPM
-            dst.effect = __MODPLAYER_FX_TEMPO: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_TEMPO: dst.operand(0) = p1
         CASE 70 ' Arpeggio
-            dst.effect = __MODPLAYER_FX_ARPEGGIO: dst.operand = p1
+            dst.effect(0) = __MODPLAYER_FX_ARPEGGIO: dst.operand(0) = p1
         CASE 71 ' Set finetune
-            dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H50 OR (p1 AND &H0F)
+            dst.effect(0) = __MODPLAYER_FX_EXT: dst.operand(0) = &H50 OR (p1 AND &H0F)
         CASE 72 ' Set balance/pan (PSM16: 15 = left, 0 = right)
             DIM invPan16 AS _UNSIGNED _BYTE: invPan16 = 15 - (p1 AND &H0F)
-            dst.effect = __MODPLAYER_FX_PANNING_8: dst.operand = _SHL(invPan16, 4) OR invPan16
+            dst.effect(0) = __MODPLAYER_FX_PANNING_8: dst.operand(0) = _SHL(invPan16, 4) OR invPan16
     END SELECT
 END SUB
 
@@ -390,6 +390,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.caption = songTitle
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled PSM"
     player.song.format = MODPLAYER_FORMAT_PSM
+    player.song.hasVolumeColumn = _TRUE
     IF isSinaria THEN player.song.subtype = "PSMs" ELSE player.song.subtype = "MASI"
     player.song.channels = numChans
     player.song.isStereo = _TRUE
@@ -526,21 +527,21 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1
                         rowLen = rowLen - 2
                         IF validCh THEN
-                            player.pattern(p).note(r, pChan).effect = __MODPLAYER_FX_SAMPLE_OFFSET
-                            player.pattern(p).note(r, pChan).operand = fxp
+                            player.pattern(p).note(r, pChan).effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET
+                            player.pattern(p).note(r, pChan).operand(0) = fxp
                         END IF
                     ELSEIF fxt = &H33 _ANDALSO StringFile_GetPosition(memFile) + 1 <= rowEnd THEN
                         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1
                         rowLen = rowLen - 1
                         IF validCh THEN
-                            player.pattern(p).note(r, pChan).effect = __MODPLAYER_FX_POSITION_JUMP
-                            player.pattern(p).note(r, pChan).operand = _SHR(fxp, 1)
+                            player.pattern(p).note(r, pChan).effect(0) = __MODPLAYER_FX_POSITION_JUMP
+                            player.pattern(p).note(r, pChan).operand(0) = _SHR(fxp, 1)
                         END IF
                     ELSEIF validCh THEN
                         DIM trFx AS _UNSIGNED _BYTE, trOp AS _UNSIGNED _BYTE
                         __PSMLoader_TranslateEffectIFF fxt, fxp, isSinaria, trFx, trOp
-                        player.pattern(p).note(r, pChan).effect = trFx
-                        player.pattern(p).note(r, pChan).operand = trOp
+                        player.pattern(p).note(r, pChan).effect(0) = trFx
+                        player.pattern(p).note(r, pChan).operand(0) = trOp
                     END IF
                 END IF
             LOOP
@@ -641,6 +642,8 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled PSM16"
     player.song.format = MODPLAYER_FORMAT_PSM
     player.song.subtype = "PS16"
+    player.song.hasVolumeColumn = _TRUE
+    player.song.hasSecondaryEffect = _TRUE
     player.song.channels = numChans
     player.song.isStereo = _TRUE
     player.song.instruments = _MAX(numIns, 1)

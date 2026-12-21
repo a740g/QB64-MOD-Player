@@ -1172,8 +1172,8 @@ SUB Test_STMLoader
     ' Row 0 notes: Ch 0 has C-4 (note 48), inst 2, effect Speed (A) operand &H40 (from 0x40)
     TEST_CHECK player.pattern(0).note(0, 0).note = 48, "Pat 0 Row 0 Ch 0 note is 48 (C-4)"
     TEST_CHECK player.pattern(0).note(0, 0).instrument = 2, "Pat 0 Row 0 Ch 0 inst is 2"
-    TEST_CHECK player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SPEED, "Pat 0 Row 0 Ch 0 effect is SPEED"
-    TEST_CHECK player.pattern(0).note(0, 0).operand = &H40, "Pat 0 Row 0 Ch 0 speed operand is &H40"
+    TEST_CHECK player.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SPEED, "Pat 0 Row 0 Ch 0 effect is SPEED"
+    TEST_CHECK player.pattern(0).note(0, 0).operand(0) = &H40, "Pat 0 Row 0 Ch 0 speed operand is &H40"
     TEST_CHECK player.pattern(0).note(0, 1).note = 60, "Pat 0 Row 0 Ch 1 note is 60 (C-5)"
     TEST_CHECK player.pattern(0).note(0, 2).note = 36, "Pat 0 Row 0 Ch 2 note is 36 (C-3)"
     TEST_CHECK player.pattern(0).note(0, 3).note = 36, "Pat 0 Row 0 Ch 3 note is 36 (C-3)"
@@ -1363,34 +1363,34 @@ SUB Test_C669_Effects
     TEST_CHECK player.pattern(0).note(0, 0).note = 36, "Ch 0 note is 36"
     TEST_CHECK player.pattern(0).note(0, 0).instrument = 1, "Ch 0 instrument is 1"
     TEST_CHECK player.pattern(0).note(0, 0).volume = 64, "Ch 0 volume is 64"
-    TEST_CHECK player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_669_PORTA_UP, "Ch 0 effect is 669 Porta Up"
-    TEST_CHECK player.pattern(0).note(0, 0).operand = 3, "Ch 0 operand is 3"
+    TEST_CHECK player.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_669_PORTA_UP, "Ch 0 effect is 669 Porta Up"
+    TEST_CHECK player.pattern(0).note(0, 0).operand(0) = 3, "Ch 0 operand is 3"
 
     ' Channel 1: Note 48 (C-2), Instrument 1, Volume 43, Effect 669 Porta Down, Operand 5
     TEST_CHECK player.pattern(0).note(0, 1).note = 48, "Ch 1 note is 48"
     TEST_CHECK player.pattern(0).note(0, 1).volume = 43, "Ch 1 volume is 43"
-    TEST_CHECK player.pattern(0).note(0, 1).effect = __MODPLAYER_FX_669_PORTA_DOWN, "Ch 1 effect is 669 Porta Down"
-    TEST_CHECK player.pattern(0).note(0, 1).operand = 5, "Ch 1 operand is 5"
+    TEST_CHECK player.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_669_PORTA_DOWN, "Ch 1 effect is 669 Porta Down"
+    TEST_CHECK player.pattern(0).note(0, 1).operand(0) = 5, "Ch 1 operand is 5"
 
     ' Channel 2: Note 24 (C-0), Volume 0, Effect 669 Tone Porta, Operand 8
     TEST_CHECK player.pattern(0).note(0, 2).note = 24, "Ch 2 note is 24"
     TEST_CHECK player.pattern(0).note(0, 2).volume = 0, "Ch 2 volume is 0"
-    TEST_CHECK player.pattern(0).note(0, 2).effect = __MODPLAYER_FX_669_TONE_PORTA, "Ch 2 effect is 669 Tone Porta"
-    TEST_CHECK player.pattern(0).note(0, 2).operand = 8, "Ch 2 operand is 8"
+    TEST_CHECK player.pattern(0).note(0, 2).effect(0) = __MODPLAYER_FX_669_TONE_PORTA, "Ch 2 effect is 669 Tone Porta"
+    TEST_CHECK player.pattern(0).note(0, 2).operand(0) = 8, "Ch 2 operand is 8"
 
     ' Channel 3: Note none, Volume 30, Effect 669 Freq Adjust, Operand 2
     TEST_CHECK player.pattern(0).note(0, 3).note = __MODPLAYER_NOTE_NONE, "Ch 3 has no note"
     TEST_CHECK player.pattern(0).note(0, 3).volume = 30, "Ch 3 volume is 30"
-    TEST_CHECK player.pattern(0).note(0, 3).effect = __MODPLAYER_FX_669_FREQ_ADJUST, "Ch 3 effect is 669 Freq Adjust"
-    TEST_CHECK player.pattern(0).note(0, 3).operand = 2, "Ch 3 operand is 2"
+    TEST_CHECK player.pattern(0).note(0, 3).effect(0) = __MODPLAYER_FX_669_FREQ_ADJUST, "Ch 3 effect is 669 Freq Adjust"
+    TEST_CHECK player.pattern(0).note(0, 3).operand(0) = 2, "Ch 3 operand is 2"
 
     ' Channel 4: Vibrato effect 669 Vibrato
-    TEST_CHECK player.pattern(0).note(0, 4).effect = __MODPLAYER_FX_669_VIBRATO, "Ch 4 effect is 669 Vibrato"
-    TEST_CHECK player.pattern(0).note(0, 4).operand = 4, "Ch 4 operand is 4"
+    TEST_CHECK player.pattern(0).note(0, 4).effect(0) = __MODPLAYER_FX_669_VIBRATO, "Ch 4 effect is 669 Vibrato"
+    TEST_CHECK player.pattern(0).note(0, 4).operand(0) = 4, "Ch 4 operand is 4"
 
     ' Channel 5: Set speed effect __MODPLAYER_FX_SPEED
-    TEST_CHECK player.pattern(0).note(0, 5).effect = __MODPLAYER_FX_SPEED, "Ch 5 effect is Set Speed"
-    TEST_CHECK player.pattern(0).note(0, 5).operand = 7, "Ch 5 operand is 7"
+    TEST_CHECK player.pattern(0).note(0, 5).effect(0) = __MODPLAYER_FX_SPEED, "Ch 5 effect is Set Speed"
+    TEST_CHECK player.pattern(0).note(0, 5).operand(0) = 7, "Ch 5 operand is 7"
 
     MODPlayer_Finalize player
     TEST_CASE_END
@@ -1406,10 +1406,10 @@ SUB Test_C669_Effects
 
     DIM pExt AS MODPlayer
     TEST_REQUIRE C669Loader_LoadFromMemory(pExt, b), "Extended UNIS 669 loaded"
-    TEST_CHECK pExt.pattern(0).note(0, 6).effect = __MODPLAYER_FX_669_PAN_SLIDE, "Ch 6 balance effect is 669 pan slide"
-    TEST_CHECK pExt.pattern(0).note(0, 6).operand = 0, "Ch 6 operand is 0 (slide left)"
-    TEST_CHECK pExt.pattern(0).note(0, 7).effect = __MODPLAYER_FX_EXT, "Ch 7 slot retrig effect is &H0E"
-    TEST_CHECK pExt.pattern(0).note(0, 7).operand = &H94, "Ch 7 operand is &H94 (retrig)"
+    TEST_CHECK pExt.pattern(0).note(0, 6).effect(0) = __MODPLAYER_FX_669_PAN_SLIDE, "Ch 6 balance effect is 669 pan slide"
+    TEST_CHECK pExt.pattern(0).note(0, 6).operand(0) = 0, "Ch 6 operand is 0 (slide left)"
+    TEST_CHECK pExt.pattern(0).note(0, 7).effect(0) = __MODPLAYER_FX_EXT, "Ch 7 slot retrig effect is &H0E"
+    TEST_CHECK pExt.pattern(0).note(0, 7).operand(0) = &H94, "Ch 7 operand is &H94 (retrig)"
     MODPlayer_Finalize pExt
 
     ' Runtime linear-Hz semantics check (cmd 01, 24, 31/30, 41, 54, 61)
@@ -1501,7 +1501,7 @@ SUB Test_C669_Effects
     MODPlayer_Finalize pReal
 
     TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/669/Living In Danger.669"), "Load Living In Danger.669"
-    TEST_CHECK pReal.pattern(0).note(6, 3).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(0).note(6, 3).operand = 1, "Living In Danger p0 r6 ch3 is 31 freq adjust"
+    TEST_CHECK pReal.pattern(0).note(6, 3).effect(0) = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(0).note(6, 3).operand(0) = 1, "Living In Danger p0 r6 ch3 is 31 freq adjust"
     pReal.song.tickPattern = 0
     pReal.song.tickPatternRow = 6
     __MODPlayer_UpdateRow pReal
@@ -1509,8 +1509,8 @@ SUB Test_C669_Effects
     MODPlayer_Finalize pReal
 
     TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/669/Centre Fugue.669"), "Load Centre Fugue.669"
-    TEST_CHECK pReal.pattern(12).note(0, 7).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(12).note(0, 7).operand = &H0A, "Centre Fugue p12 r0 ch7 keeps 3A"
-    TEST_CHECK pReal.pattern(12).note(0, 7).effect2 = __MODPLAYER_FX_SPEED AND pReal.pattern(12).note(0, 7).operand2 = 4, "Centre Fugue p12 r0 ch7 injects tempo 4 into effect2"
+    TEST_CHECK pReal.pattern(12).note(0, 7).effect(0) = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(12).note(0, 7).operand(0) = &H0A, "Centre Fugue p12 r0 ch7 keeps 3A"
+    TEST_CHECK pReal.pattern(12).note(0, 7).effect(1) = __MODPLAYER_FX_SPEED AND pReal.pattern(12).note(0, 7).operand(1) = 4, "Centre Fugue p12 r0 ch7 injects tempo 4 into effect2"
     MODPlayer_Finalize pReal
     TEST_CASE_END
 END SUB
@@ -1591,6 +1591,7 @@ SUB Test_RADLoader
     TEST_REQUIRE MODPlayer_LoadFromMemory(pV2, rv2), "Load synthetic RAD v2.1"
     TEST_CHECK pV2.song.format = MODPLAYER_FORMAT_RAD AND pV2.song.subtype = "RAD2", "RAD v2.1 format/subtype"
     TEST_CHECK pV2.song.isRADv2 AND pV2.song.isStereo AND pV2.song.usesOPL3Waveforms, "RAD v2.1 flags set"
+    TEST_CHECK pV2.song.hasVolumeColumn AND pV2.song.hasRiffs AND NOT pV2.song.hasSecondaryEffect, "RAD v2.1 capability flags set"
     TEST_CHECK pV2.song.defaultBPM = 150 AND pV2.radv2.hertz = 60, "RAD v2.1 custom BPM 150 -> 60 Hz"
     TEST_CHECK pV2.radv2.inst(0).ops(0, 1) = &H85, "RAD v2.1 flips KSL bits (0x45 -> 0x85)"
     TEST_CHECK pV2.radv2.inst(1).algorithm = 7, "RAD v2.1 MIDI instrument skipped cleanly"
@@ -1891,10 +1892,10 @@ SUB Test_ULTLoader
     FOR uPat = 0 TO pUlt.song.patterns - 1
         FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
             FOR uCh = 0 TO pUlt.song.channels - 1
-                IF pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand, 4) = 6 THEN
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect(0) = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand(0), 4) = 6 THEN
                     foundWrongE8Loop = _TRUE
                 END IF
-                IF pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand2, 4) = 6 THEN
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect(1) = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand(1), 4) = 6 THEN
                     foundWrongE8Loop = _TRUE
                 END IF
             NEXT uCh
@@ -1909,7 +1910,7 @@ SUB Test_ULTLoader
     FOR uPat = 0 TO pUlt.song.patterns - 1
         FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
             FOR uCh = 0 TO pUlt.song.channels - 1
-                IF (pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand, 4) = 6) OR (pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand2, 4) = 6) THEN
+                IF (pUlt.pattern(uPat).note(uRow, uCh).effect(0) = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand(0), 4) = 6) OR (pUlt.pattern(uPat).note(uRow, uCh).effect(1) = __MODPLAYER_FX_EXT AND _SHR(pUlt.pattern(uPat).note(uRow, uCh).operand(1), 4) = 6) THEN
                     foundE6Loop = _TRUE
                 END IF
             NEXT uCh
@@ -1924,7 +1925,7 @@ SUB Test_ULTLoader
     FOR uPat = 0 TO pUlt.song.patterns - 1
         FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
             FOR uCh = 0 TO pUlt.song.channels - 1
-                IF pUlt.pattern(uPat).note(uRow, uCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).operand2 = 4 THEN
+                IF pUlt.pattern(uPat).note(uRow, uCh).effect(0) = __MODPLAYER_FX_HIGH_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).effect(1) = __MODPLAYER_FX_SAMPLE_OFFSET AND pUlt.pattern(uPat).note(uRow, uCh).operand(1) = 4 THEN
                     foundDual9 = _TRUE
                 END IF
             NEXT uCh
@@ -2015,7 +2016,7 @@ SUB Test_ULTLoader
     ' 2. Shakinna.ult: pattern 10 ch 5 uses 502 on row 1 and reverts to forward on row 3
     DIM pRev AS MODPlayer
     TEST_REQUIRE ULTLoader_LoadFromDisk(pRev, "mods/ult/Shakinna.ult"), "Load Shakinna.ult"
-    TEST_CHECK pRev.pattern(10).note(1, 5).effect = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pRev.pattern(10).note(1, 5).operand = 2, "Shakinna p10 r1 ch5 decoded as 502 reverse"
+    TEST_CHECK pRev.pattern(10).note(1, 5).effect(0) = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pRev.pattern(10).note(1, 5).operand(0) = 2, "Shakinna p10 r1 ch5 decoded as 502 reverse"
     pRev.song.tickPattern = 10
     pRev.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pRev
@@ -2217,8 +2218,8 @@ SUB Test_MDLLoader
     TEST_CHECK pReg.instrument(15).length > 0, "Sample 16 (slot 15) loaded past gaps"
     TEST_CHECK pReg.instrument(16).length > 0, "Sample 17 (slot 16) loaded past gaps"
     TEST_CHECK pReg.instrument(18).length > 0, "Sample 19 (slot 18) loaded past gaps"
-    TEST_CHECK pReg.pattern(0).note(0, 2).effect = __MODPLAYER_FX_GLOBAL_VOLUME, "Row 0 ch 2 uses FX_GLOBAL_VOLUME"
-    TEST_CHECK pReg.pattern(0).note(0, 2).operand = 16, "Row 0 ch 2 C40 sets global vol to 16"
+    TEST_CHECK pReg.pattern(0).note(0, 2).effect(0) = __MODPLAYER_FX_GLOBAL_VOLUME, "Row 0 ch 2 uses FX_GLOBAL_VOLUME"
+    TEST_CHECK pReg.pattern(0).note(0, 2).operand(0) = 16, "Row 0 ch 2 C40 sets global vol to 16"
 
     MODPlayer_Play pReg
     pReg.song.tick = pReg.song.speed
@@ -2252,8 +2253,8 @@ SUB Test_MDLLoader
     TEST_CHECK pReg.instrument(20).length = 14396, "Sample 21 16-bit byte length is 14396"
     TEST_CHECK pReg.instrument(21).length = 64740, "Sample 22 16-bit byte length is 64740"
     DIM pFloat0 AS LONG: pFloat0 = pReg.order(0)
-    TEST_CHECK pReg.pattern(pFloat0).note(0, 2).effect = __MODPLAYER_FX_TEMPO AND pReg.pattern(pFloat0).note(0, 2).operand = 141, "Floating row 0 ch 2 keeps fx2 78D"
-    TEST_CHECK pReg.pattern(pFloat0).note(0, 4).effect = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pFloat0).note(0, 4).operand = 64, "Floating row 0 ch 4 keeps CFF global vol"
+    TEST_CHECK pReg.pattern(pFloat0).note(0, 2).effect(0) = __MODPLAYER_FX_TEMPO AND pReg.pattern(pFloat0).note(0, 2).operand(0) = 141, "Floating row 0 ch 2 keeps fx2 78D"
+    TEST_CHECK pReg.pattern(pFloat0).note(0, 4).effect(0) = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pFloat0).note(0, 4).operand(0) = 64, "Floating row 0 ch 4 keeps CFF global vol"
     MODPlayer_Finalize pReg
 
     ' 3. Harmony.mdl: sample ID gap (34 loaded), 16-bit lengths/loops in bytes, dual 78C+F03 and fx2 CFF
@@ -2264,22 +2265,22 @@ SUB Test_MDLLoader
     TEST_CHECK pReg.instrument(0).loopStart = 446, "Harmony sample 1 loopStart is 446 bytes"
     TEST_CHECK pReg.instrument(0).loopEnd = 45942, "Harmony sample 1 loopEnd is 45942 bytes (even-aligned)"
     DIM pHarm0 AS LONG: pHarm0 = pReg.order(0)
-    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect = __MODPLAYER_FX_TEMPO AND pReg.pattern(pHarm0).note(0, 0).operand = 140, "Harmony row 0 ch 0 has 78C tempo 140"
-    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect2 = __MODPLAYER_FX_SPEED AND pReg.pattern(pHarm0).note(0, 0).operand2 = 3, "Harmony row 0 ch 0 keeps dual fx2 F03 speed 3"
-    TEST_CHECK pReg.pattern(pHarm0).note(0, 1).effect = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pHarm0).note(0, 1).operand = 64, "Harmony row 0 ch 1 keeps fx2 CFF global vol"
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect(0) = __MODPLAYER_FX_TEMPO AND pReg.pattern(pHarm0).note(0, 0).operand(0) = 140, "Harmony row 0 ch 0 has 78C tempo 140"
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 0).effect(1) = __MODPLAYER_FX_SPEED AND pReg.pattern(pHarm0).note(0, 0).operand(1) = 3, "Harmony row 0 ch 0 keeps dual fx2 F03 speed 3"
+    TEST_CHECK pReg.pattern(pHarm0).note(0, 1).effect(0) = __MODPLAYER_FX_GLOBAL_VOLUME AND pReg.pattern(pHarm0).note(0, 1).operand(0) = 64, "Harmony row 0 ch 1 keeps fx2 CFF global vol"
     MODPlayer_Finalize pReg
 
     ' 4. Heartbreak Helicopter.mdl: 16-bit length in bytes, G04 scaled, EF0 -01 parsed as offset 1
     TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/mdl/Heartbreak Helicopter.mdl"), "Load Heartbreak Helicopter.mdl"
     TEST_CHECK pReg.instrument(2).length = 59920, "Heartbreak sample 3 16-bit byte length is 59920 (not doubled)"
     DIM pHB0 AS LONG: pHB0 = pReg.order(0)
-    TEST_CHECK pReg.pattern(pHB0).note(1, 10).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND pReg.pattern(pHB0).note(1, 10).operand = &H10, "Heartbreak row 1 ch 10 G04 -> slide up 1"
+    TEST_CHECK pReg.pattern(pHB0).note(1, 10).effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND pReg.pattern(pHB0).note(1, 10).operand(0) = &H10, "Heartbreak row 1 ch 10 G04 -> slide up 1"
     DIM foundEF AS _BYTE: foundEF = _FALSE
     DIM ePat AS LONG, eRow AS LONG, eCh AS LONG
     FOR ePat = 0 TO pReg.song.patterns - 1
         FOR eRow = 0 TO pReg.pattern(ePat).rows - 1
             FOR eCh = 0 TO pReg.song.channels - 1
-                IF pReg.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand = 0 AND pReg.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand2 = 1 THEN
+                IF pReg.pattern(ePat).note(eRow, eCh).effect(0) = __MODPLAYER_FX_HIGH_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand(0) = 0 AND pReg.pattern(ePat).note(eRow, eCh).effect(1) = __MODPLAYER_FX_SAMPLE_OFFSET AND pReg.pattern(ePat).note(eRow, eCh).operand(1) = 1 THEN
                     foundEF = _TRUE
                     EXIT FOR
                 END IF
@@ -2350,7 +2351,7 @@ SUB Test_MDLLoader
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
             FOR eCh = 0 TO pEnv.song.channels - 1
-                IF pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_MDL_SET_ENVELOPE AND pEnv.pattern(ePat).note(eRow, eCh).operand = 3 THEN
+                IF pEnv.pattern(ePat).note(eRow, eCh).effect(0) = __MODPLAYER_FX_MDL_SET_ENVELOPE AND pEnv.pattern(ePat).note(eRow, eCh).operand(0) = 3 THEN
                     found9xx = _TRUE
                     EXIT FOR
                 END IF
@@ -2368,7 +2369,7 @@ SUB Test_MDLLoader
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
             FOR eCh = 0 TO pEnv.song.channels - 1
-                IF (pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand = 0) OR (pEnv.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand2 = 0) THEN
+                IF (pEnv.pattern(ePat).note(eRow, eCh).effect(0) = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand(0) = 0) OR (pEnv.pattern(ePat).note(eRow, eCh).effect(1) = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pEnv.pattern(ePat).note(eRow, eCh).operand(1) = 0) THEN
                     foundE8x = _TRUE
                     EXIT FOR
                 END IF
@@ -2386,7 +2387,7 @@ SUB Test_MDLLoader
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
             FOR eCh = 0 TO pEnv.song.channels - 1
-                IF pEnv.pattern(ePat).note(eRow, eCh).effect = __MODPLAYER_FX_HIGH_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand = 1 AND pEnv.pattern(ePat).note(eRow, eCh).effect2 = __MODPLAYER_FX_SAMPLE_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand2 = &HBF THEN
+                IF pEnv.pattern(ePat).note(eRow, eCh).effect(0) = __MODPLAYER_FX_HIGH_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand(0) = 1 AND pEnv.pattern(ePat).note(eRow, eCh).effect(1) = __MODPLAYER_FX_SAMPLE_OFFSET AND pEnv.pattern(ePat).note(eRow, eCh).operand(1) = &HBF THEN
                     foundEF1 = _TRUE
                     EXIT FOR
                 END IF
@@ -2474,10 +2475,10 @@ SUB Test_MDLLoader
         mdlStartPan = pMdlSeq.channel(0).panning
         pMdlSeq.song.tickPattern = 0
         pMdlSeq.song.tickPatternRow = 0
-        pMdlSeq.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PANNING_FINE_SLIDE
-        pMdlSeq.pattern(0).note(0, 0).operand = &H02
-        pMdlSeq.pattern(0).note(0, 0).effect2 = 0
-        pMdlSeq.pattern(0).note(0, 0).operand2 = 0
+        pMdlSeq.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PANNING_FINE_SLIDE
+        pMdlSeq.pattern(0).note(0, 0).operand(0) = &H02
+        pMdlSeq.pattern(0).note(0, 0).effect(1) = 0
+        pMdlSeq.pattern(0).note(0, 0).operand(1) = 0
         __MODPlayer_UpdateTick pMdlSeq
         TEST_CHECK pMdlSeq.channel(0).panning > mdlStartPan, "MDL E2x pans right on silent channel"
     NEXT mdlPass
@@ -2654,91 +2655,91 @@ SUB Test_AMFLoader
     DIM ac AS __MODPlayerNote
 
     ' 0x82 volume slide with S3M memory and clamping
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H82, 2
-    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &H20, "0x82 +2 -> vol fine slide up 2"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand(0) = &H20, "0x82 +2 -> vol fine slide up 2"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H82, &HFE
-    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &H02, "0x82 -2 -> vol fine slide down 2"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand(0) = &H02, "0x82 -2 -> vol fine slide down 2"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H82, 0
-    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = 0, "0x82 0 -> vol fine slide memory"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand(0) = 0, "0x82 0 -> vol fine slide memory"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H82, 20
-    TEST_CHECK ac.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand = &HF0, "0x82 +20 clamped to +15"
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND ac.operand(0) = &HF0, "0x82 +20 clamped to +15"
 
     ' 0x84 portamento up/down with 0x00 and 0x80 memory
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H84, 4
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand = 4, "0x84 +4 -> porta down 4"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand(0) = 4, "0x84 +4 -> porta down 4"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H84, 0
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand = 0, "0x84 0 -> porta down memory"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND ac.operand(0) = 0, "0x84 0 -> porta down memory"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H84, &HFC
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand = 4, "0x84 -4 -> porta up 4"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand(0) = 4, "0x84 -4 -> porta up 4"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H84, &H80
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand = 0, "0x84 0x80 -> porta up memory"
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND ac.operand(0) = 0, "0x84 0x80 -> porta up memory"
 
     ' 0x8A / 0x8B combined slides with S3M memory
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H8A, &HFE
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE AND ac.operand = &H02, "0x8A -2 -> porta+vol fine slide"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE AND ac.operand(0) = &H02, "0x8A -2 -> porta+vol fine slide"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H8B, 2
-    TEST_CHECK ac.effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE AND ac.operand = &H20, "0x8B +2 -> vib+vol fine slide"
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE AND ac.operand(0) = &H20, "0x8B +2 -> vib+vol fine slide"
 
     ' 0x91 fine volume slide (0 ignored)
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H91, 8
-    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &HA8, "0x91 +8 -> EA8"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_EXT AND ac.operand(0) = &HA8, "0x91 +8 -> EA8"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H91, &HFA
-    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &HB6, "0x91 -6 -> EB6"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_EXT AND ac.operand(0) = &HB6, "0x91 -6 -> EB6"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H91, 0
-    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x91 0 ignored"
+    TEST_CHECK ac.effect(0) = 0 AND ac.operand(0) = 0, "0x91 0 ignored"
 
     ' 0x92 fine porta and 0x96 extra fine porta (both 4x period scale; |param| > 15 ignored for 0x96)
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H92, &HFE
-    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H12, "0x92 -2 -> E12"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_EXT AND ac.operand(0) = &H12, "0x92 -2 -> E12"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H96, 4
-    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H24, "0x96 +4 -> E24 (4x scale)"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_EXT AND ac.operand(0) = &H24, "0x96 +4 -> E24 (4x scale)"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H96, &HFC
-    TEST_CHECK ac.effect = __MODPLAYER_FX_EXT AND ac.operand = &H14, "0x96 -4 -> E14 (4x scale)"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_EXT AND ac.operand(0) = &H14, "0x96 -4 -> E14 (4x scale)"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H96, &HF0
-    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x96 -16 ignored"
+    TEST_CHECK ac.effect(0) = 0 AND ac.operand(0) = 0, "0x96 -16 ignored"
 
     ' 0x95 tempo (< 32 ignored)
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H95, 137
-    TEST_CHECK ac.effect = __MODPLAYER_FX_TEMPO AND ac.operand = 137, "0x95 137 -> tempo 137"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_TEMPO AND ac.operand(0) = 137, "0x95 137 -> tempo 137"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H95, 16
-    TEST_CHECK ac.effect = 0 AND ac.operand = 0, "0x95 16 ignored"
+    TEST_CHECK ac.effect(0) = 0 AND ac.operand(0) = 0, "0x95 16 ignored"
 
     ' 0x97 panning (100 = surround)
-    ac.effect = 0: ac.operand = 0
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H97, 100
-    TEST_CHECK ac.effect = __MODPLAYER_FX_SOUND_CONTROL AND ac.operand = 1, "0x97 100 -> surround on"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_SOUND_CONTROL AND ac.operand(0) = 1, "0x97 100 -> surround on"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H97, 0
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PANNING_8 AND ac.operand = 128, "0x97 0 -> center pan 128"
-    ac.effect = 0: ac.operand = 0
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PANNING_8 AND ac.operand(0) = 128, "0x97 0 -> center pan 128"
+    ac.effect(0) = 0: ac.operand(0) = 0
     __AMFLoader_TranslateEffect ac, &H97, &HC1
-    TEST_CHECK ac.effect = __MODPLAYER_FX_PANNING_8 AND ac.operand = 2, "0x97 -63 -> left pan 2"
+    TEST_CHECK ac.effect(0) = __MODPLAYER_FX_PANNING_8 AND ac.operand(0) = 2, "0x97 -63 -> left pan 2"
 
     ' Real modules: note offset (-12), stereo panning applied to SoftSynth, and tremor release
     DIM pAmf AS MODPlayer
     TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/amf/Canon In D Remix.amf"), "Load Canon In D Remix.amf"
     TEST_CHECK pAmf.pattern(0).note(0, 5).note = 50, "Canon p0 r0 ch5 note = 0x3E - 12 = 50"
-    TEST_CHECK pAmf.pattern(0).note(0, 5).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND pAmf.pattern(0).note(0, 5).operand = 1, "Canon ch5 0x84:FF -> porta up 1"
-    TEST_CHECK pAmf.pattern(0).note(0, 7).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND pAmf.pattern(0).note(0, 7).operand = 1, "Canon ch7 0x84:01 -> porta down 1"
+    TEST_CHECK pAmf.pattern(0).note(0, 5).effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND pAmf.pattern(0).note(0, 5).operand(0) = 1, "Canon ch5 0x84:FF -> porta up 1"
+    TEST_CHECK pAmf.pattern(0).note(0, 7).effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND pAmf.pattern(0).note(0, 7).operand(0) = 1, "Canon ch7 0x84:01 -> porta down 1"
     TEST_CHECK pAmf.synth.voices(0).panPosition < -0.9! AND pAmf.synth.voices(1).panPosition > 0.9!, "Canon initial stereo panning applied to SoftSynth"
     MODPlayer_Finalize pAmf
 
@@ -3452,8 +3453,8 @@ SUB Test_S3M_Markers
     pA94.song.tickPattern = pA94.order(pA94.song.orderPosition)
     pA94.song.tickPatternRow = 0
     ' Simulate B 03 effect in pattern note
-    pA94.pattern(pA94.song.tickPattern).note(0, 0).effect = __MODPLAYER_FX_POSITION_JUMP
-    pA94.pattern(pA94.song.tickPattern).note(0, 0).operand = 3
+    pA94.pattern(pA94.song.tickPattern).note(0, 0).effect(0) = __MODPLAYER_FX_POSITION_JUMP
+    pA94.pattern(pA94.song.tickPattern).note(0, 0).operand(0) = 3
     __MODPlayer_UpdateRow pA94
     ' Bxx with target 3 should skip marker 3 and advance orderPosition to 4
     TEST_CHECK pA94.song.orderPosition = 4, "Bxx position jump to marker 3 advances to order 4"
@@ -3478,8 +3479,8 @@ SUB Test_S3M_Effects
     player.song.tickPattern = 0
     player.song.tickPatternRow = 0
     player.pattern(0).note(0, 0).note = __MODPLAYER_NOTE_NONE
-    player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_ARPEGGIO
-    player.pattern(0).note(0, 0).operand = &H37
+    player.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_ARPEGGIO
+    player.pattern(0).note(0, 0).operand(0) = &H37
     __MODPlayer_UpdateRow player
     TEST_CHECK player.channel(0).lastArpeggio = &H37, "J37 sets lastArpeggio to &H37"
 
@@ -3493,8 +3494,8 @@ SUB Test_S3M_Effects
     TEST_CHECK SoftSynth_GetVoiceFrequency(player.synth, 0) = expectedFreq1, "Tick 1 arpeggio frequency matches note+3"
 
     ' Now test J00 (recall memory)
-    player.pattern(0).note(0, 0).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
-    player.pattern(0).note(0, 0).operand = 0
+    player.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_ARPEGGIO_MEMORY
+    player.pattern(0).note(0, 0).operand(0) = 0
     __MODPlayer_UpdateRow player
     TEST_CHECK player.channel(0).lastArpeggio = &H37, "J00 preserves lastArpeggio"
     player.song.tick = 2
@@ -3518,8 +3519,8 @@ SUB Test_S3M_Effects
     playerPB.song.tickPatternRow = 10
 
     ' Simulate C64 (operand &H64 = 6*10 + 4 = 64) -> ST3 ignores row >= 64
-    playerPB.pattern(playerPB.song.tickPattern).note(10, 0).effect = __MODPLAYER_FX_PATTERN_BREAK
-    playerPB.pattern(playerPB.song.tickPattern).note(10, 0).operand = &H64
+    playerPB.pattern(playerPB.song.tickPattern).note(10, 0).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+    playerPB.pattern(playerPB.song.tickPattern).note(10, 0).operand(0) = &H64
     __MODPlayer_UpdateRow playerPB
     TEST_CHECK playerPB.song.orderPosition = 2, "C64 does not advance order (ignored)"
     TEST_CHECK playerPB.song.patternRow = 10, "C64 does not change row (ignored)"
@@ -3540,8 +3541,8 @@ SUB Test_S3M_Effects
     playerFM.pattern(patternFM).note(0, 4).note = 48
     playerFM.pattern(patternFM).note(0, 4).instrument = 1
     playerFM.pattern(patternFM).note(0, 4).volume = __MODPLAYER_NOTE_NO_VOLUME
-    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_ARPEGGIO
-    playerFM.pattern(patternFM).note(0, 4).operand = &H37
+    playerFM.pattern(patternFM).note(0, 4).effect(0) = __MODPLAYER_FX_ARPEGGIO
+    playerFM.pattern(patternFM).note(0, 4).operand(0) = &H37
     playerFM.song.tick = 0
     __MODPlayer_UpdateRow playerFM
     TEST_CHECK playerFM.channel(4).oplFNum = 690 AND playerFM.channel(4).oplBlock = 3, "Arpeggio starts at C-4"
@@ -3552,15 +3553,15 @@ SUB Test_S3M_Effects
 
     playerFM.pattern(patternFM).note(0, 4).note = __MODPLAYER_NOTE_NONE
     playerFM.pattern(patternFM).note(0, 4).instrument = 0
-    playerFM.pattern(patternFM).note(0, 4).effect = 0
-    playerFM.pattern(patternFM).note(0, 4).operand = 0
+    playerFM.pattern(patternFM).note(0, 4).effect(0) = 0
+    playerFM.pattern(patternFM).note(0, 4).operand(0) = 0
     playerFM.song.tick = 0
     __MODPlayer_UpdateRow playerFM
     playerFM.song.tick = 1
     __MODPlayer_UpdateTick playerFM
     TEST_CHECK playerFM.channel(4).oplFNum = 690 AND playerFM.channel(4).oplBlock = 3, "Empty row restores and holds C-4"
 
-    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_ARPEGGIO_MEMORY
+    playerFM.pattern(patternFM).note(0, 4).effect(0) = __MODPLAYER_FX_ARPEGGIO_MEMORY
     playerFM.song.tick = 0
     __MODPlayer_UpdateRow playerFM
     playerFM.song.tick = 2
@@ -3568,8 +3569,8 @@ SUB Test_S3M_Effects
     TEST_CHECK playerFM.channel(4).oplFNum = 518 AND playerFM.channel(4).oplBlock = 4, "J00 recalls the seven-semitone step on tick two"
     TEST_CHECK playerFM.channel(4).oplKeyOn, "FM voice remains keyed through arpeggio changes"
 
-    playerFM.pattern(patternFM).note(0, 4).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
-    playerFM.pattern(patternFM).note(0, 4).operand = 4
+    playerFM.pattern(patternFM).note(0, 4).effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+    playerFM.pattern(patternFM).note(0, 4).operand(0) = 4
     playerFM.song.tick = 0
     __MODPlayer_UpdateRow playerFM
     TEST_CHECK playerFM.channel(4).period = 1140, "F04 starts from the last arpeggio step"
@@ -3597,8 +3598,8 @@ SUB Test_S3M_Effects
     playerG.pattern(patternG).note(0, channelG).note = 50
     playerG.pattern(patternG).note(0, channelG).instrument = 0
     playerG.pattern(patternG).note(0, channelG).volume = __MODPLAYER_NOTE_NO_VOLUME
-    playerG.pattern(patternG).note(0, channelG).effect = __MODPLAYER_FX_PORTAMENTO
-    playerG.pattern(patternG).note(0, channelG).operand = 4
+    playerG.pattern(patternG).note(0, channelG).effect(0) = __MODPLAYER_FX_PORTAMENTO
+    playerG.pattern(patternG).note(0, channelG).operand(0) = 4
     playerG.song.tick = 0
     __MODPlayer_UpdateRow playerG
     playerG.song.tick = 1
@@ -3606,7 +3607,7 @@ SUB Test_S3M_Effects
     TEST_CHECK playerG.channel(channelG).period = 1712, "The G04 row with a note keeps the previous pitch"
 
     playerG.pattern(patternG).note(0, channelG).note = __MODPLAYER_NOTE_NONE
-    playerG.pattern(patternG).note(0, channelG).operand = 0
+    playerG.pattern(patternG).note(0, channelG).operand(0) = 0
     playerG.song.tick = 0
     __MODPlayer_UpdateRow playerG
     TEST_CHECK playerG.channel(channelG).period = 1524, "The target pitch takes effect on the next row"
@@ -3708,8 +3709,8 @@ SUB Test_MOD_Effects
     DIM pOff AS MODPlayer
     TEST_REQUIRE MODPlayer_LoadFromDisk(pOff, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     ' Simulate row tick with 902 (offset = 512 bytes)
-    pOff.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SAMPLE_OFFSET
-    pOff.pattern(0).note(0, 0).operand = 2
+    pOff.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET
+    pOff.pattern(0).note(0, 0).operand(0) = 2
     pOff.pattern(0).note(0, 0).note = 36 ' C-3
     pOff.pattern(0).note(0, 0).instrument = 1
     pOff.song.tickPattern = 0
@@ -3719,8 +3720,8 @@ SUB Test_MOD_Effects
     TEST_CHECK pOff.channel(0).startPosition = 512, "902 sets startPosition to 512"
 
     ' Now test 900 recalls previous offset
-    pOff.pattern(0).note(1, 0).effect = __MODPLAYER_FX_SAMPLE_OFFSET
-    pOff.pattern(0).note(1, 0).operand = 0
+    pOff.pattern(0).note(1, 0).effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET
+    pOff.pattern(0).note(1, 0).operand(0) = 0
     pOff.pattern(0).note(1, 0).note = 36
     pOff.pattern(0).note(1, 0).instrument = 1
     pOff.song.tickPatternRow = 1
@@ -3734,8 +3735,8 @@ SUB Test_MOD_Effects
     TEST_REQUIRE MODPlayer_LoadFromDisk(pCut, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pCut.pattern(0).note(0, 0).note = 36
     pCut.pattern(0).note(0, 0).instrument = 1
-    pCut.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
-    pCut.pattern(0).note(0, 0).operand = &HC0 ' EC0
+    pCut.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT
+    pCut.pattern(0).note(0, 0).operand(0) = &HC0 ' EC0
     pCut.song.tickPattern = 0
     pCut.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pCut
@@ -3749,11 +3750,11 @@ SUB Test_MOD_Effects
     DIM origSpeed AS LONG: origSpeed = pSpd.song.speed
     DIM chClear AS LONG
     FOR chClear = 0 TO pSpd.song.channels - 1
-        pSpd.pattern(0).note(0, chClear).effect = 0
-        pSpd.pattern(0).note(0, chClear).operand = 0
+        pSpd.pattern(0).note(0, chClear).effect(0) = 0
+        pSpd.pattern(0).note(0, chClear).operand(0) = 0
     NEXT chClear
-    pSpd.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SPEED_TEMPO
-    pSpd.pattern(0).note(0, 0).operand = 0 ' F00
+    pSpd.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SPEED_TEMPO
+    pSpd.pattern(0).note(0, 0).operand(0) = 0 ' F00
     pSpd.song.tickPattern = 0
     pSpd.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pSpd
@@ -3765,15 +3766,15 @@ SUB Test_MOD_Effects
     DIM pFlt AS MODPlayer
     TEST_REQUIRE MODPlayer_LoadFromDisk(pFlt, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     ' E00 turns filter on
-    pFlt.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
-    pFlt.pattern(0).note(0, 0).operand = &H00 ' E00
+    pFlt.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT
+    pFlt.pattern(0).note(0, 0).operand(0) = &H00 ' E00
     pFlt.song.tickPattern = 0
     pFlt.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pFlt
     TEST_CHECK pFlt.song.useAmigaLPF, "E00 sets useAmigaLPF = _TRUE"
 
     ' E01 turns filter off
-    pFlt.pattern(0).note(0, 0).operand = &H01 ' E01
+    pFlt.pattern(0).note(0, 0).operand(0) = &H01 ' E01
     __MODPlayer_UpdateRow pFlt
     TEST_CHECK_FALSE pFlt.song.useAmigaLPF, "E01 sets useAmigaLPF = _FALSE"
     MODPlayer_Finalize pFlt
@@ -3785,8 +3786,8 @@ SUB Test_MOD_Effects
     pFine.channel(0).period = 10 ' very small period
     pFine.pattern(0).note(0, 0).note = __MODPLAYER_NOTE_NONE
     pFine.pattern(0).note(0, 0).instrument = 0
-    pFine.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
-    pFine.pattern(0).note(0, 0).operand = &H1F ' E1F (subtract 15 * 4 = 60)
+    pFine.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT
+    pFine.pattern(0).note(0, 0).operand(0) = &H1F ' E1F (subtract 15 * 4 = 60)
     pFine.song.tickPattern = 0
     pFine.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pFine
@@ -3794,8 +3795,8 @@ SUB Test_MOD_Effects
     pFine.channel(1).period = 0
     pFine.pattern(0).note(0, 1).note = __MODPLAYER_NOTE_NONE
     pFine.pattern(0).note(0, 1).instrument = 0
-    pFine.pattern(0).note(0, 1).effect = __MODPLAYER_FX_EXT
-    pFine.pattern(0).note(0, 1).operand = &H24 ' E24 on silent channel
+    pFine.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_EXT
+    pFine.pattern(0).note(0, 1).operand(0) = &H24 ' E24 on silent channel
     __MODPlayer_UpdateRow pFine
     TEST_CHECK pFine.channel(1).period = 0, "E2x does not modify period on un-triggered channel"
     MODPlayer_Finalize pFine
@@ -3806,13 +3807,13 @@ SUB Test_MOD_Effects
     TEST_REQUIRE MODPlayer_LoadFromDisk(pFt, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pFt.pattern(0).note(0, 0).note = 48
     pFt.pattern(0).note(0, 0).instrument = 1
-    pFt.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
-    pFt.pattern(0).note(0, 0).operand = &H50 ' E50 = 0 (8363 Hz)
+    pFt.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT
+    pFt.pattern(0).note(0, 0).operand(0) = &H50 ' E50 = 0 (8363 Hz)
     pFt.song.tickPattern = 0
     pFt.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pFt
     TEST_CHECK pFt.channel(0).c2Spd = 8363, "MOD E50 selects finetune 0 (8363 Hz)"
-    pFt.pattern(0).note(0, 0).operand = &H58 ' E58 = -8 (7895 Hz)
+    pFt.pattern(0).note(0, 0).operand(0) = &H58 ' E58 = -8 (7895 Hz)
     __MODPlayer_UpdateRow pFt
     TEST_CHECK pFt.channel(0).c2Spd = 7895, "MOD E58 selects finetune -8 (7895 Hz)"
     MODPlayer_Finalize pFt
@@ -3825,8 +3826,8 @@ SUB Test_MOD_Effects
     pVib.channel(0).vibratoPosition = 12
     pVib.pattern(0).note(0, 0).note = 50
     pVib.pattern(0).note(0, 0).instrument = 0
-    pVib.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO
-    pVib.pattern(0).note(0, 0).operand = 4
+    pVib.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PORTAMENTO
+    pVib.pattern(0).note(0, 0).operand(0) = 4
     pVib.song.tickPattern = 0
     pVib.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pVib
@@ -3863,16 +3864,16 @@ SUB Test_MTM_Effects
     TEST_REQUIRE MODPlayer_LoadFromDisk(pBreak, "mods/mtm/cougarstory-ii.mtm"), "Load MTM base for pattern break test"
     ' Clear effects on row 0 across channels
     DIM ch AS LONG: FOR ch = 0 TO pBreak.song.channels - 1
-        pBreak.pattern(0).note(0, ch).effect = 0
-        pBreak.pattern(0).note(0, ch).operand = 0
+        pBreak.pattern(0).note(0, ch).effect(0) = 0
+        pBreak.pattern(0).note(0, ch).operand(0) = 0
     NEXT ch
     ' Put D10 on channel 0 (row 16 in hex)
     pBreak.song.orderPosition = 0
     pBreak.song.patternRow = 0
     pBreak.song.tickPattern = 0
     pBreak.song.tickPatternRow = 0
-    pBreak.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PATTERN_BREAK
-    pBreak.pattern(0).note(0, 0).operand = &H10 ' Hex 16
+    pBreak.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+    pBreak.pattern(0).note(0, 0).operand(0) = &H10 ' Hex 16
     __MODPlayer_UpdateRow pBreak
     pBreak.song.patternRow = pBreak.song.patternRow + 1
     TEST_CHECK pBreak.song.orderPosition = 1, "Order advances to 1 on D10"
@@ -3883,7 +3884,7 @@ SUB Test_MTM_Effects
     pBreak.song.patternRow = 0
     pBreak.song.tickPattern = 0
     pBreak.song.tickPatternRow = 0
-    pBreak.pattern(0).note(0, 0).operand = &H1A ' Hex 26
+    pBreak.pattern(0).note(0, 0).operand(0) = &H1A ' Hex 26
     __MODPlayer_UpdateRow pBreak
     pBreak.song.patternRow = pBreak.song.patternRow + 1
     TEST_CHECK pBreak.song.patternRow = 26, "D1A jumps to hex row 26"
@@ -3895,8 +3896,8 @@ SUB Test_MTM_Effects
     TEST_REQUIRE MODPlayer_LoadFromDisk(pTempo, "mods/mtm/cougarstory-ii.mtm"), "Load MTM base for tempo test"
     ' Clear row 0 effects
     FOR ch = 0 TO pTempo.song.channels - 1
-        pTempo.pattern(0).note(0, ch).effect = 0
-        pTempo.pattern(0).note(0, ch).operand = 0
+        pTempo.pattern(0).note(0, ch).effect(0) = 0
+        pTempo.pattern(0).note(0, ch).operand(0) = 0
     NEXT ch
 
     ' Enable MTM tempo mode
@@ -3904,8 +3905,8 @@ SUB Test_MTM_Effects
     pTempo.song.speed = 3
     pTempo.song.BPM = 140
     ' Set speed 5 -> should reset BPM to 125
-    pTempo.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SPEED_TEMPO
-    pTempo.pattern(0).note(0, 0).operand = 5
+    pTempo.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SPEED_TEMPO
+    pTempo.pattern(0).note(0, 0).operand(0) = 5
     pTempo.song.tickPattern = 0
     pTempo.song.tickPatternRow = 0
     __MODPlayer_UpdateRow pTempo
@@ -3913,14 +3914,14 @@ SUB Test_MTM_Effects
     TEST_CHECK pTempo.song.BPM = 125, "F05 in MTM mode resets BPM to 125"
 
     ' Set tempo 150 -> should reset speed to 6
-    pTempo.pattern(0).note(0, 0).operand = 150
+    pTempo.pattern(0).note(0, 0).operand(0) = 150
     __MODPlayer_UpdateRow pTempo
     TEST_CHECK pTempo.song.BPM = 150, "F96 sets BPM to 150"
     TEST_CHECK pTempo.song.speed = 6, "F96 in MTM mode resets speed to 6"
 
     ' Disable MTM tempo mode (DMP mode)
     pTempo.song.useMTMTempoMode = _FALSE
-    pTempo.pattern(0).note(0, 0).operand = 4
+    pTempo.pattern(0).note(0, 0).operand(0) = 4
     __MODPlayer_UpdateRow pTempo
     TEST_CHECK pTempo.song.speed = 4, "F04 in DMP mode sets speed to 4"
     TEST_CHECK pTempo.song.BPM = 150, "F04 in DMP mode leaves BPM at 150"
@@ -4059,61 +4060,61 @@ SUB Test_FAR_Effects
     ' Ch 0: note 1 -> 36, vol 16 -> 64, effect E12 (fine porta up 2)
     TEST_CHECK pSynth.pattern(0).note(0, 0).note = 36, "Ch 0 note 1 mapped to 36 (C-3)"
     TEST_CHECK pSynth.pattern(0).note(0, 0).volume = 64, "Ch 0 vol 16 mapped to 64"
-    TEST_CHECK pSynth.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT, "Ch 0 effect is FX_EXT"
-    TEST_CHECK pSynth.pattern(0).note(0, 0).operand = &H12, "Ch 0 operand is &H12 (E12 fine porta up)"
+    TEST_CHECK pSynth.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT, "Ch 0 effect is FX_EXT"
+    TEST_CHECK pSynth.pattern(0).note(0, 0).operand(0) = &H12, "Ch 0 operand is &H12 (E12 fine porta up)"
 
     ' Ch 1: note 2 -> 37, vol 1 -> 0, effect E23 (fine porta down 3)
     TEST_CHECK pSynth.pattern(0).note(0, 1).note = 37, "Ch 1 note 2 mapped to 37 (C#3)"
     TEST_CHECK pSynth.pattern(0).note(0, 1).volume = 0, "Ch 1 vol 1 mapped to 0"
-    TEST_CHECK pSynth.pattern(0).note(0, 1).effect = __MODPLAYER_FX_EXT, "Ch 1 effect is FX_EXT"
-    TEST_CHECK pSynth.pattern(0).note(0, 1).operand = &H23, "Ch 1 operand is &H23 (E23 fine porta down)"
+    TEST_CHECK pSynth.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_EXT, "Ch 1 effect is FX_EXT"
+    TEST_CHECK pSynth.pattern(0).note(0, 1).operand(0) = &H23, "Ch 1 operand is &H23 (E23 fine porta down)"
 
     ' Ch 2: note 13 -> 48, effect 3xx (Tone porta 4 -> operand 15)
     TEST_CHECK pSynth.pattern(0).note(0, 2).note = 48, "Ch 2 note 13 mapped to 48"
-    TEST_CHECK pSynth.pattern(0).note(0, 2).effect = __MODPLAYER_FX_PORTAMENTO, "Ch 2 effect is tone portamento"
-    TEST_CHECK pSynth.pattern(0).note(0, 2).operand = 15, "Ch 2 operand is 15 (60 \ 4)"
+    TEST_CHECK pSynth.pattern(0).note(0, 2).effect(0) = __MODPLAYER_FX_PORTAMENTO, "Ch 2 effect is tone portamento"
+    TEST_CHECK pSynth.pattern(0).note(0, 2).operand(0) = 15, "Ch 2 operand is 15 (60 \ 4)"
 
     ' Ch 3: note 25 -> 60, vol &H28 -> 29, effect E93 (Retrigger every 3 ticks)
     TEST_CHECK pSynth.pattern(0).note(0, 3).note = 60, "Ch 3 note 25 mapped to 60"
     TEST_CHECK pSynth.pattern(0).note(0, 3).volume = 29, "Ch 3 vol &H28 major adjust mapped to 29"
-    TEST_CHECK pSynth.pattern(0).note(0, 3).effect = __MODPLAYER_FX_EXT, "Ch 3 effect is FX_EXT"
-    TEST_CHECK pSynth.pattern(0).note(0, 3).operand = &H93, "Ch 3 operand is &H93 (E93 retrigger 3 ticks)"
+    TEST_CHECK pSynth.pattern(0).note(0, 3).effect(0) = __MODPLAYER_FX_EXT, "Ch 3 effect is FX_EXT"
+    TEST_CHECK pSynth.pattern(0).note(0, 3).operand(0) = &H93, "Ch 3 operand is &H93 (E93 retrigger 3 ticks)"
 
     ' Ch 4: Vibrato depth 6 -> FX_VIBRATO operand 6
-    TEST_CHECK pSynth.pattern(0).note(0, 4).effect = __MODPLAYER_FX_VIBRATO, "Ch 4 effect is vibrato"
-    TEST_CHECK pSynth.pattern(0).note(0, 4).operand = 6, "Ch 4 operand is 6 (vibrato depth)"
+    TEST_CHECK pSynth.pattern(0).note(0, 4).effect(0) = __MODPLAYER_FX_VIBRATO, "Ch 4 effect is vibrato"
+    TEST_CHECK pSynth.pattern(0).note(0, 4).operand(0) = 6, "Ch 4 operand is 6 (vibrato depth)"
 
     ' Ch 5: Vibrato speed 4 -> FX_VIBRATO operand &H40
-    TEST_CHECK pSynth.pattern(0).note(0, 5).effect = __MODPLAYER_FX_VIBRATO, "Ch 5 effect is vibrato"
-    TEST_CHECK pSynth.pattern(0).note(0, 5).operand = &H40, "Ch 5 operand is &H40 (vibrato speed 4)"
+    TEST_CHECK pSynth.pattern(0).note(0, 5).effect(0) = __MODPLAYER_FX_VIBRATO, "Ch 5 effect is vibrato"
+    TEST_CHECK pSynth.pattern(0).note(0, 5).operand(0) = &H40, "Ch 5 operand is &H40 (vibrato speed 4)"
 
     ' Ch 6: Volume slide up 2 -> FX_VOLUME_SLIDE operand &H20
-    TEST_CHECK pSynth.pattern(0).note(0, 6).effect = __MODPLAYER_FX_VOLUME_SLIDE, "Ch 6 effect is volume slide"
-    TEST_CHECK pSynth.pattern(0).note(0, 6).operand = &H20, "Ch 6 operand is &H20 (volume slide up 2)"
+    TEST_CHECK pSynth.pattern(0).note(0, 6).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE, "Ch 6 effect is volume slide"
+    TEST_CHECK pSynth.pattern(0).note(0, 6).operand(0) = &H20, "Ch 6 operand is &H20 (volume slide up 2)"
 
     ' Ch 7: Volume slide down 3 -> FX_VOLUME_SLIDE operand &H03
-    TEST_CHECK pSynth.pattern(0).note(0, 7).effect = __MODPLAYER_FX_VOLUME_SLIDE, "Ch 7 effect is volume slide"
-    TEST_CHECK pSynth.pattern(0).note(0, 7).operand = &H03, "Ch 7 operand is &H03 (volume slide down 3)"
+    TEST_CHECK pSynth.pattern(0).note(0, 7).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE, "Ch 7 effect is volume slide"
+    TEST_CHECK pSynth.pattern(0).note(0, 7).operand(0) = &H03, "Ch 7 operand is &H03 (volume slide down 3)"
 
     ' Ch 8: Sustained vibrato speed 5 -> FX_VIBRATO operand &H50
-    TEST_CHECK pSynth.pattern(0).note(0, 8).effect = __MODPLAYER_FX_VIBRATO, "Ch 8 effect is vibrato"
-    TEST_CHECK pSynth.pattern(0).note(0, 8).operand = &H50, "Ch 8 operand is &H50 (sustained vibrato speed 5)"
+    TEST_CHECK pSynth.pattern(0).note(0, 8).effect(0) = __MODPLAYER_FX_VIBRATO, "Ch 8 effect is vibrato"
+    TEST_CHECK pSynth.pattern(0).note(0, 8).operand(0) = &H50, "Ch 8 operand is &H50 (sustained vibrato speed 5)"
 
     ' Ch 9: Slide to volume / set volume 7 -> vol = _MIN(7*4+4, 64) = 32
     TEST_CHECK pSynth.pattern(0).note(0, 9).volume = 32, "Ch 9 volume set to 32"
-    TEST_CHECK pSynth.pattern(0).note(0, 9).effect = 0, "Ch 9 effect is 0"
+    TEST_CHECK pSynth.pattern(0).note(0, 9).effect(0) = 0, "Ch 9 effect is 0"
 
     ' Ch 10: Panning 4 -> FX_PANNING_8 operand 68 (4 * 17)
-    TEST_CHECK pSynth.pattern(0).note(0, 10).effect = __MODPLAYER_FX_PANNING_8, "Ch 10 effect is panning 8"
-    TEST_CHECK pSynth.pattern(0).note(0, 10).operand = 68, "Ch 10 operand is 68 (4 * 17)"
+    TEST_CHECK pSynth.pattern(0).note(0, 10).effect(0) = __MODPLAYER_FX_PANNING_8, "Ch 10 effect is panning 8"
+    TEST_CHECK pSynth.pattern(0).note(0, 10).operand(0) = 68, "Ch 10 operand is 68 (4 * 17)"
 
     ' Ch 11: Note delay 1 -> FX_EXT operand &HD4 (6\2 + 1 = 4 ticks delay)
-    TEST_CHECK pSynth.pattern(0).note(0, 11).effect = __MODPLAYER_FX_EXT, "Ch 11 effect is FX_EXT"
-    TEST_CHECK pSynth.pattern(0).note(0, 11).operand = &HD4, "Ch 11 operand is &HD4 (ED4 note delay)"
+    TEST_CHECK pSynth.pattern(0).note(0, 11).effect(0) = __MODPLAYER_FX_EXT, "Ch 11 effect is FX_EXT"
+    TEST_CHECK pSynth.pattern(0).note(0, 11).operand(0) = &HD4, "Ch 11 operand is &HD4 (ED4 note delay)"
 
     ' Ch 12: Set speed 5 -> FX_SPEED_TEMPO operand 5
-    TEST_CHECK pSynth.pattern(0).note(0, 12).effect = __MODPLAYER_FX_SPEED_TEMPO, "Ch 12 effect is speed/tempo"
-    TEST_CHECK pSynth.pattern(0).note(0, 12).operand = 5, "Ch 12 operand is 5"
+    TEST_CHECK pSynth.pattern(0).note(0, 12).effect(0) = __MODPLAYER_FX_SPEED_TEMPO, "Ch 12 effect is speed/tempo"
+    TEST_CHECK pSynth.pattern(0).note(0, 12).operand(0) = 5, "Ch 12 operand is 5"
 
     ' Ch 13: Instrument without note is ignored
     TEST_CHECK pSynth.pattern(0).note(0, 13).note = __MODPLAYER_NOTE_NONE, "Ch 13 note is none"
@@ -4121,12 +4122,12 @@ SUB Test_FAR_Effects
 
     ' Ch 15: Muted channel
     TEST_CHECK pSynth.pattern(0).note(0, 15).note = __MODPLAYER_NOTE_NONE, "Muted channel 15 note is none"
-    TEST_CHECK pSynth.pattern(0).note(0, 15).effect = 0, "Muted channel 15 effect is 0"
+    TEST_CHECK pSynth.pattern(0).note(0, 15).effect(0) = 0, "Muted channel 15 effect is 0"
     TEST_CHECK pSynth.channel(15).channelVolume = 0, "Muted channel 15 channelVolume is 0"
 
     ' Pattern Break at row 11 (breakRow = 10 -> row 11)
-    TEST_CHECK pSynth.pattern(0).note(11, 0).effect = __MODPLAYER_FX_PATTERN_BREAK, "Row 11 has pattern break injected"
-    TEST_CHECK pSynth.pattern(0).note(11, 0).operand = 0, "Row 11 pattern break operand is 0"
+    TEST_CHECK pSynth.pattern(0).note(11, 0).effect(0) = __MODPLAYER_FX_PATTERN_BREAK, "Row 11 has pattern break injected"
+    TEST_CHECK pSynth.pattern(0).note(11, 0).operand(0) = 0, "Row 11 pattern break operand is 0"
 
     ' Channel and Sample settings
     TEST_CHECK pSynth.channel(0).panning = 0, "Ch 0 panning is 0 (left)"
@@ -4260,43 +4261,43 @@ SUB Test_STM_Effects
     TEST_CHECK pSynth.pattern(0).note(0, 0).note = 24, "Row 0 Ch 0 note is 24 (C-2)"
     TEST_CHECK pSynth.pattern(0).note(0, 0).instrument = 1, "Row 0 Ch 0 inst is 1"
     TEST_CHECK pSynth.pattern(0).note(0, 0).volume = 64, "Row 0 Ch 0 vol is 64"
-    TEST_CHECK pSynth.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SPEED, "Row 0 Ch 0 effect is SPEED"
-    TEST_CHECK pSynth.pattern(0).note(0, 0).operand = &H50, "Row 0 Ch 0 operand is &H50"
+    TEST_CHECK pSynth.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SPEED, "Row 0 Ch 0 effect is SPEED"
+    TEST_CHECK pSynth.pattern(0).note(0, 0).operand(0) = &H50, "Row 0 Ch 0 operand is &H50"
 
     TEST_CHECK pSynth.pattern(0).note(0, 1).note = 25, "Row 0 Ch 1 note is 25 (C#2)"
     TEST_CHECK pSynth.pattern(0).note(0, 1).volume = 40, "Row 0 Ch 1 vol is 40"
-    TEST_CHECK pSynth.pattern(0).note(0, 1).effect = __MODPLAYER_FX_POSITION_JUMP, "Row 0 Ch 1 effect is POSITION_JUMP"
-    TEST_CHECK pSynth.pattern(0).note(0, 1).operand = 3, "Row 0 Ch 1 operand is 3"
+    TEST_CHECK pSynth.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_POSITION_JUMP, "Row 0 Ch 1 effect is POSITION_JUMP"
+    TEST_CHECK pSynth.pattern(0).note(0, 1).operand(0) = 3, "Row 0 Ch 1 operand is 3"
 
     TEST_CHECK pSynth.pattern(0).note(0, 2).note = 26, "Row 0 Ch 2 note is 26 (D-2)"
     TEST_CHECK pSynth.pattern(0).note(0, 2).volume = 20, "Row 0 Ch 2 vol is 20"
-    TEST_CHECK pSynth.pattern(0).note(0, 2).effect = __MODPLAYER_FX_PATTERN_BREAK, "Row 0 Ch 2 effect is PATTERN_BREAK"
-    TEST_CHECK pSynth.pattern(0).note(0, 2).operand = 0, "Row 0 Ch 2 operand is 0"
+    TEST_CHECK pSynth.pattern(0).note(0, 2).effect(0) = __MODPLAYER_FX_PATTERN_BREAK, "Row 0 Ch 2 effect is PATTERN_BREAK"
+    TEST_CHECK pSynth.pattern(0).note(0, 2).operand(0) = 0, "Row 0 Ch 2 operand is 0"
 
     TEST_CHECK pSynth.pattern(0).note(0, 3).note = 27, "Row 0 Ch 3 note is 27 (D#2)"
     TEST_CHECK pSynth.pattern(0).note(0, 3).volume = 10, "Row 0 Ch 3 vol is 10"
-    TEST_CHECK pSynth.pattern(0).note(0, 3).effect = __MODPLAYER_FX_VOLUME_SLIDE, "Row 0 Ch 3 effect is VOLUME_SLIDE"
-    TEST_CHECK pSynth.pattern(0).note(0, 3).operand = 2, "Row 0 Ch 3 operand is 2 (slide down 2)"
+    TEST_CHECK pSynth.pattern(0).note(0, 3).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE, "Row 0 Ch 3 effect is VOLUME_SLIDE"
+    TEST_CHECK pSynth.pattern(0).note(0, 3).operand(0) = 2, "Row 0 Ch 3 operand is 2 (slide down 2)"
 
     ' Row 1: Slides
-    TEST_CHECK pSynth.pattern(0).note(1, 0).effect = __MODPLAYER_FX_VOLUME_SLIDE, "Row 1 Ch 0 effect is VOLUME_SLIDE"
-    TEST_CHECK pSynth.pattern(0).note(1, 0).operand = &H30, "Row 1 Ch 0 operand is &H30 (slide up 3)"
-    TEST_CHECK pSynth.pattern(0).note(1, 1).effect = __MODPLAYER_FX_PORTAMENTO_DOWN, "Row 1 Ch 1 effect is PORTAMENTO_DOWN"
-    TEST_CHECK pSynth.pattern(0).note(1, 1).operand = 5, "Row 1 Ch 1 operand is 5"
-    TEST_CHECK pSynth.pattern(0).note(1, 2).effect = __MODPLAYER_FX_PORTAMENTO_UP, "Row 1 Ch 2 effect is PORTAMENTO_UP"
-    TEST_CHECK pSynth.pattern(0).note(1, 2).operand = 4, "Row 1 Ch 2 operand is 4"
-    TEST_CHECK pSynth.pattern(0).note(1, 3).effect = __MODPLAYER_FX_PORTAMENTO, "Row 1 Ch 3 effect is PORTAMENTO"
-    TEST_CHECK pSynth.pattern(0).note(1, 3).operand = 8, "Row 1 Ch 3 operand is 8"
+    TEST_CHECK pSynth.pattern(0).note(1, 0).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE, "Row 1 Ch 0 effect is VOLUME_SLIDE"
+    TEST_CHECK pSynth.pattern(0).note(1, 0).operand(0) = &H30, "Row 1 Ch 0 operand is &H30 (slide up 3)"
+    TEST_CHECK pSynth.pattern(0).note(1, 1).effect(0) = __MODPLAYER_FX_PORTAMENTO_DOWN, "Row 1 Ch 1 effect is PORTAMENTO_DOWN"
+    TEST_CHECK pSynth.pattern(0).note(1, 1).operand(0) = 5, "Row 1 Ch 1 operand is 5"
+    TEST_CHECK pSynth.pattern(0).note(1, 2).effect(0) = __MODPLAYER_FX_PORTAMENTO_UP, "Row 1 Ch 2 effect is PORTAMENTO_UP"
+    TEST_CHECK pSynth.pattern(0).note(1, 2).operand(0) = 4, "Row 1 Ch 2 operand is 4"
+    TEST_CHECK pSynth.pattern(0).note(1, 3).effect(0) = __MODPLAYER_FX_PORTAMENTO, "Row 1 Ch 3 effect is PORTAMENTO"
+    TEST_CHECK pSynth.pattern(0).note(1, 3).operand(0) = 8, "Row 1 Ch 3 operand is 8"
 
     ' Row 2: Vibrato, Tremor, Arpeggio, Zero Operand Suppression
-    TEST_CHECK pSynth.pattern(0).note(2, 0).effect = __MODPLAYER_FX_VIBRATO, "Row 2 Ch 0 effect is VIBRATO"
-    TEST_CHECK pSynth.pattern(0).note(2, 0).operand = &H45, "Row 2 Ch 0 operand is &H45"
-    TEST_CHECK pSynth.pattern(0).note(2, 1).effect = __MODPLAYER_FX_TREMOR, "Row 2 Ch 1 effect is TREMOR"
-    TEST_CHECK pSynth.pattern(0).note(2, 1).operand = &H32, "Row 2 Ch 1 operand is &H32"
-    TEST_CHECK pSynth.pattern(0).note(2, 2).effect = __MODPLAYER_FX_ARPEGGIO, "Row 2 Ch 2 effect is ARPEGGIO"
-    TEST_CHECK pSynth.pattern(0).note(2, 2).operand = &H12, "Row 2 Ch 2 operand is &H12"
-    TEST_CHECK pSynth.pattern(0).note(2, 3).effect = 0, "Row 2 Ch 3 zero operand suppresses effect"
-    TEST_CHECK pSynth.pattern(0).note(2, 3).operand = 0, "Row 2 Ch 3 operand is 0"
+    TEST_CHECK pSynth.pattern(0).note(2, 0).effect(0) = __MODPLAYER_FX_VIBRATO, "Row 2 Ch 0 effect is VIBRATO"
+    TEST_CHECK pSynth.pattern(0).note(2, 0).operand(0) = &H45, "Row 2 Ch 0 operand is &H45"
+    TEST_CHECK pSynth.pattern(0).note(2, 1).effect(0) = __MODPLAYER_FX_TREMOR, "Row 2 Ch 1 effect is TREMOR"
+    TEST_CHECK pSynth.pattern(0).note(2, 1).operand(0) = &H32, "Row 2 Ch 1 operand is &H32"
+    TEST_CHECK pSynth.pattern(0).note(2, 2).effect(0) = __MODPLAYER_FX_ARPEGGIO, "Row 2 Ch 2 effect is ARPEGGIO"
+    TEST_CHECK pSynth.pattern(0).note(2, 2).operand(0) = &H12, "Row 2 Ch 2 operand is &H12"
+    TEST_CHECK pSynth.pattern(0).note(2, 3).effect(0) = 0, "Row 2 Ch 3 zero operand suppresses effect"
+    TEST_CHECK pSynth.pattern(0).note(2, 3).operand(0) = 0, "Row 2 Ch 3 operand is 0"
 
     ' Row 3: Special Notes
     TEST_CHECK pSynth.pattern(0).note(3, 0).note = __MODPLAYER_NOTE_KEY_OFF, "Row 3 Ch 0 is KEY_OFF"
@@ -4323,7 +4324,7 @@ SUB Test_STM_Effects
     TEST_REQUIRE STMLoader_LoadFromMemory(pVer, stmVer220), "Load version 2.20 STM module"
     TEST_CHECK pVer.song.defaultSpeed = 6, "Decimal tempo 60 yields speed 6"
     TEST_CHECK pVer.song.defaultBPM = 125, "Decimal tempo 60 yields 125 BPM"
-    TEST_CHECK pVer.pattern(0).note(0, 0).operand = &H80, "Decimal op 80 in ver 2.20 yields tempoByte &H80"
+    TEST_CHECK pVer.pattern(0).note(0, 0).operand(0) = &H80, "Decimal op 80 in ver 2.20 yields tempoByte &H80"
     MODPlayer_Finalize pVer
     TEST_CASE_END
 END SUB
@@ -7030,6 +7031,93 @@ SUB Test_UI_Views
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_SFX) = "SFX", "Format name SFX"
     TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_SA2) = "SA2", "Format name SA2"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Dynamic tracker layout, volume column, and unique effect mnemonics"
+    ' 1. Verify all 81 effect mnemonics (0..80) are 2 chars and strictly unique (no collisions)
+    DIM fxSeen(0 TO 80) AS STRING
+    DIM fxIdx AS LONG, fxJ AS LONG, fxUnique AS _BYTE: fxUnique = _TRUE
+    DIM fxAllLen2 AS _BYTE: fxAllLen2 = _TRUE
+    FOR fxIdx = 0 TO 80
+        fxSeen(fxIdx) = UI_GetEffectCode(fxIdx)
+        IF LEN(fxSeen(fxIdx)) <> 2 THEN fxAllLen2 = _FALSE
+        FOR fxJ = 0 TO fxIdx - 1
+            IF fxSeen(fxJ) = fxSeen(fxIdx) THEN fxUnique = _FALSE
+        NEXT fxJ
+    NEXT fxIdx
+    TEST_CHECK fxAllLen2, "All 81 effect mnemonics are 2 characters wide"
+    TEST_CHECK fxUnique, "All 81 effect mnemonics are unique without collisions"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_ICE_SPEED) = "IS", "Ice Speed mnemonic IS"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_SFX_VOL_ADD) = "V+", "SFX vol add mnemonic V+"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_RAD_RIFF) = "RF", "RAD v2 riff mnemonic RF"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_RAD_TRANS_RIFF) = "TF", "RAD v2 trans riff mnemonic TF"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_RAD_OP_VOL) = "OV", "RAD v2 op vol mnemonic OV"
+    TEST_CHECK UI_GetEffectCode(__MODPLAYER_FX_SA2_VOL_SET) = "SV", "SA2 vol set mnemonic SV"
+
+    ' 2. Volume column lossless 3-char formatting
+    DIM vTxt AS STRING, vCol AS _UNSIGNED LONG
+    UI_FormatVolumeColumn __MODPLAYER_NOTE_NO_VOLUME, vTxt, vCol
+    TEST_CHECK vTxt = "---", "Empty volume column renders ---"
+    UI_FormatVolumeColumn 64, vTxt, vCol
+    TEST_CHECK vTxt = " 64" AND vCol = TUI_COLOR_LIGHT_GREEN, "Numeric volume 64 renders green"
+    UI_FormatVolumeColumn 68, vTxt, vCol
+    TEST_CHECK vTxt = "a03" AND vCol = TUI_COLOR_LIGHT_GREEN, "S3M fine vol up renders a03"
+    UI_FormatVolumeColumn 125, vTxt, vCol
+    TEST_CHECK vTxt = "g00" AND vCol = TUI_COLOR_LIGHT_CYAN, "S3M tone porta volcmd renders g00"
+    UI_FormatVolumeColumn 192, vTxt, vCol
+    TEST_CHECK vTxt = "p64" AND vCol = TUI_COLOR_LIGHT_MAGENTA, "S3M pan volcmd 192 renders p64"
+
+    ' 3. Dynamic layout adapts cleanly across format capability profiles within 140 cols
+    DIM lp AS MODPlayer, tl AS UI_TrackerFormatLayout, tx AS LONG, tw AS LONG
+    REDIM lp.pattern(0 TO 0) AS __MODPLAYERPATTERN
+    lp.pattern(0).rows = 64
+    lp.song.patterns = 1
+    lp.song.instruments = 31
+
+    ' Base (MOD/MTM/OKT/ST26/SFX/AMD/SA2)
+    lp.song.hasVolumeColumn = _FALSE: lp.song.hasSecondaryEffect = _FALSE: lp.song.hasRiffs = _FALSE
+    UI_ComputeTrackerLayout lp, tl
+    TEST_CHECK tl.maxVisibleChans = 8 AND tl.volColX = -1 AND tl.fx2ColX = -1 AND tl.instDigits = 2, "Base layout: 8 ch, no VOL, no FX2"
+    UI_GetTrackerLayoutEx tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
+    TEST_CHECK tw = 140 AND tx = 3, "Base 8-ch fills exact 140 cols"
+
+    ' Volume column (S3M/STM/STX/PTM/DSM/AMF/FAR/RAD1)
+    lp.song.hasVolumeColumn = _TRUE: lp.song.hasSecondaryEffect = _FALSE
+    UI_ComputeTrackerLayout lp, tl
+    TEST_CHECK tl.maxVisibleChans = 6 AND tl.volColX > 0 AND tl.fx2ColX = -1, "VOL layout: 6 ch with VOL, no FX2"
+
+    ' RAD v2.1 (VOL + 127 insts + riffs)
+    lp.song.instruments = 127: lp.song.hasRiffs = _TRUE
+    UI_ComputeTrackerLayout lp, tl
+    TEST_CHECK tl.maxVisibleChans = 6 AND tl.instDigits = 3 AND tl.hasRiffs, "RAD v2.1 layout: 6 ch, 3-digit INS, riffs"
+
+    ' GDM (FX2 only, no VOL)
+    lp.song.instruments = 32: lp.song.hasVolumeColumn = _FALSE: lp.song.hasSecondaryEffect = _TRUE: lp.song.hasRiffs = _FALSE
+    UI_ComputeTrackerLayout lp, tl
+    TEST_CHECK tl.maxVisibleChans = 6 AND tl.volColX = -1 AND tl.fx2ColX > 0, "GDM layout: 6 ch, no VOL, with FX2"
+
+    ' MDL (VOL + FX2 + 255 insts)
+    lp.song.instruments = 255: lp.song.hasVolumeColumn = _TRUE: lp.song.hasSecondaryEffect = _TRUE
+    UI_ComputeTrackerLayout lp, tl
+    TEST_CHECK tl.maxVisibleChans = 5 AND tl.instDigits = 3 AND tl.volColX > 0 AND tl.fx2ColX > 0, "MDL layout: 5 ch, 3-digit INS, VOL + FX2"
+    UI_GetTrackerLayoutEx tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
+    TEST_CHECK tw = 140 AND tx = 3, "MDL 5-ch fills exact 140 cols"
+
+    ' Verify real PSM MASI vs PS16 differ in secondary effect capability
+    DIM capP AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(capP, "mods/psm/one must fall 1.psm"), "Load MASI PSM for capability check"
+    TEST_CHECK capP.song.hasVolumeColumn AND NOT capP.song.hasSecondaryEffect, "IFF MASI PSM has VOL only (no FX2)"
+    MODPlayer_Finalize capP
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(capP, "mods/psm/epic pinball - song0.psm"), "Load PS16 PSM for capability check"
+    TEST_CHECK capP.song.hasVolumeColumn AND capP.song.hasSecondaryEffect, "MASI 16 PSM has VOL and FX2"
+    MODPlayer_Finalize capP
+
+    ' Verify RAD v2.1 extended command Rxy unpacks into pattern effect(0)
+    TEST_REQUIRE MODPlayer_LoadFromDisk(capP, "mods/rad/farmer - opl3 groov.rad"), "Load OPL3 groov for RAD2 fx check"
+    TEST_CHECK capP.song.hasRiffs AND capP.song.hasVolumeColumn AND NOT capP.song.hasSecondaryEffect, "OPL3 groov capability flags"
+    TEST_CHECK capP.pattern(0).note(4, 1).effect(0) = __MODPLAYER_FX_RAD_RIFF AND capP.pattern(0).note(4, 1).operand(0) = 3, "RAD2 R03 unpacked into pattern effect(0)"
+    MODPlayer_Finalize capP
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for STX, OKT, DSM, PTM, HSC, AMD, GDM, and PSM loaders and engine effects.
@@ -7094,8 +7182,8 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.instrument(0).volume = 50, "Instrument volume parsed"
     TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) > 0!, "Signed STX sample byte +10 stays positive"
     TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) < 0!, "Signed STX sample byte -6 stays negative"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE, "STX Dxy maps to volume fine slide"
-    TEST_CHECK p.pattern(0).note(0, 0).operand = &H02, "STX D02 operand preserved"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE, "STX Dxy maps to volume fine slide"
+    TEST_CHECK p.pattern(0).note(0, 0).operand(0) = &H02, "STX D02 operand preserved"
     MODPlayer_Finalize p
     TEST_CASE_END
 
@@ -7125,8 +7213,8 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.song.channels = 6, "6 split channels"
     TEST_CHECK p.pattern(0).rows = 2, "Dynamic 2-row PBOD parsed"
     TEST_CHECK p.song.defaultSpeed = 4, "SPEE parsed"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_OKT_ARP3, "OKT fx 10 -> OKT_ARP3"
-    TEST_CHECK p.pattern(0).note(0, 1).effect = __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN, "OKT fx 13 -> ROW_NOTE_SLIDE_DOWN"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_OKT_ARP3, "OKT fx 10 -> OKT_ARP3"
+    TEST_CHECK p.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN, "OKT fx 13 -> ROW_NOTE_SLIDE_DOWN"
     TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) - (80! / 128!)) < 0.02!, "7-bit sample +40 scaled to +80/128"
     TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) - (-80! / 128!)) < 0.02!, "7-bit sample -40 scaled to -80/128"
     MODPlayer_Finalize p
@@ -7206,7 +7294,7 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.song.usePTMVolTable, "PTM non-linear volume curve enabled"
     TEST_CHECK p.instrument(0).bytesPerSample = 2, "16-bit sample flag parsed"
     TEST_CHECK p.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP, "Bidi loop flag parsed"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, "PTM 0x15 -> NOTE_SLIDE_DOWN_RETRIG"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, "PTM 0x15 -> NOTE_SLIDE_DOWN_RETRIG"
     TEST_CHECK __MODPlayer_GetPTMVolume(0) = 0!, "PTM vol curve(0) = 0"
     TEST_CHECK __MODPlayer_GetPTMVolume(1) = 5! / 64!, "PTM vol curve(1) = 5/64"
     TEST_CHECK __MODPlayer_GetPTMVolume(64) = 1!, "PTM vol curve(64) = 1"
@@ -7233,9 +7321,9 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.instrument(0).adlib(3) = &HC5, "HSC carrier KSL bit 7 flipped when bit 6 set"
     TEST_CHECK _CAST(_BYTE, p.instrument(0).adlib(11)) = -2, "HSC signed finetune shifted right by 4"
     TEST_CHECK p.pattern(0).note(0, 0).instrument = 3, "HSC high-bit note pulls instrument from effect byte"
-    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_HSC_FADE_IN, "HSC 0x03 -> HSC_FADE_IN"
-    TEST_CHECK p.pattern(0).note(2, 0).effect = __MODPLAYER_FX_FM_CAR_VOL, "HSC 0xA4 -> FM_CAR_VOL"
-    TEST_CHECK p.pattern(0).note(2, 0).operand = 47, "HSC 0xA4 converts attenuation to vol 47"
+    TEST_CHECK p.pattern(0).note(1, 0).effect(0) = __MODPLAYER_FX_HSC_FADE_IN, "HSC 0x03 -> HSC_FADE_IN"
+    TEST_CHECK p.pattern(0).note(2, 0).effect(0) = __MODPLAYER_FX_FM_CAR_VOL, "HSC 0xA4 -> FM_CAR_VOL"
+    TEST_CHECK p.pattern(0).note(2, 0).operand(0) = 47, "HSC 0xA4 converts attenuation to vol 47"
     MODPlayer_Finalize p
     TEST_CASE_END
 
@@ -7261,8 +7349,8 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.song.subtype = "AMDu", "Subtype is AMDu"
     TEST_CHECK p.song.caption = "AMD Synth", "AMD title parsed"
     TEST_CHECK p.instrument(0).adlib(0) = &H21 AND p.instrument(0).adlib(1) = &H22 AND p.instrument(0).adlib(10) = &H05, "AMD OPL registers reordered"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_FM_INST_VOL, "AMD cmd 4 -> FM_INST_VOL"
-    TEST_CHECK p.pattern(0).note(0, 0).operand = 37, "AMD convvol(50) = 37"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_FM_INST_VOL, "AMD cmd 4 -> FM_INST_VOL"
+    TEST_CHECK p.pattern(0).note(0, 0).operand(0) = 37, "AMD convvol(50) = 37"
     MODPlayer_Finalize p
 
     ' Packed AMD 0x11
@@ -7271,8 +7359,8 @@ SUB Test_QuickWinLoaders
     DIM amdPacked AS STRING: amdPacked = MKI$(1) + MKI$(0) + CHR$(&H80 OR 63) + CHR$(12) + CHR$(&H19) + CHR$(&H14) ' skip 63 rows, row 63 ext 12 (cell vibrato 2)
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, amdHdr + amdTrkOrd + amdPacked), "Auto-detect and load packed AMD"
     TEST_CHECK p.song.subtype = "AMDp", "Subtype is AMDp"
-    TEST_CHECK p.pattern(0).note(63, 0).effect = __MODPLAYER_FX_FM_CELL_VIBRATO, "AMD packed E12 -> FM_CELL_VIBRATO"
-    TEST_CHECK p.pattern(0).note(63, 0).operand = 2, "AMD packed E12 operand = 2"
+    TEST_CHECK p.pattern(0).note(63, 0).effect(0) = __MODPLAYER_FX_FM_CELL_VIBRATO, "AMD packed E12 -> FM_CELL_VIBRATO"
+    TEST_CHECK p.pattern(0).note(63, 0).operand(0) = 2, "AMD packed E12 operand = 2"
     MODPlayer_Finalize p
     TEST_CASE_END
 
@@ -7311,10 +7399,10 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.song.channels = 2, "2-pass scan detected 2 channels"
     TEST_CHECK p.song.defaultGlobalVolume = 56, "Global vol parsed"
     TEST_CHECK p.instrument(0).bytesPerSample = 2, "16-bit sample flag parsed"
-    TEST_CHECK p.pattern(0).note(0, 1).effect = __MODPLAYER_FX_VOLUME_SLIDE, "2GDM EAx translated to volume slide"
-    TEST_CHECK p.pattern(0).note(0, 1).operand = &H3F, "2GDM EA3 translated to &H3F"
-    TEST_CHECK p.pattern(0).note(0, 1).effect2 = __MODPLAYER_FX_TEMPO, "Secondary effect slot decoded as TEMPO"
-    TEST_CHECK p.pattern(0).note(0, 1).operand2 = 140, "Secondary tempo operand = 140"
+    TEST_CHECK p.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE, "2GDM EAx translated to volume slide"
+    TEST_CHECK p.pattern(0).note(0, 1).operand(0) = &H3F, "2GDM EA3 translated to &H3F"
+    TEST_CHECK p.pattern(0).note(0, 1).effect(1) = __MODPLAYER_FX_TEMPO, "Secondary effect slot decoded as TEMPO"
+    TEST_CHECK p.pattern(0).note(0, 1).operand(1) = 140, "Secondary tempo operand = 140"
     TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) < -0.9!, "Unsigned 16-bit 0 converted to -1.0"
     TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) > 0.45!, "Unsigned 16-bit 49152 converted to +0.5"
     MODPlayer_Finalize p
@@ -7332,8 +7420,8 @@ SUB Test_QuickWinLoaders
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, psmIff), "Auto-detect and load synthetic IFF PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM, "Format is PSM"
     TEST_CHECK p.song.subtype = "MASI", "Subtype is MASI"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE, "PSM IFF 0x10 -> PORTAMENTO_VOLUME_SLIDE"
-    TEST_CHECK p.pattern(0).note(0, 0).operand = &H30, "PSM IFF 0x10 preserves fxp high nibble (&H30, not libxmp fxt bug)"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE, "PSM IFF 0x10 -> PORTAMENTO_VOLUME_SLIDE"
+    TEST_CHECK p.pattern(0).note(0, 0).operand(0) = &H30, "PSM IFF 0x10 preserves fxp high nibble (&H30, not libxmp fxt bug)"
     TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) - (15! / 128!)) < 0.02!, "PSM delta S8 decoded"
     MODPlayer_Finalize p
 
@@ -7362,9 +7450,9 @@ SUB Test_QuickWinLoaders
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, p16Buf), "Auto-detect and load synthetic MASI 16 PSM"
     TEST_CHECK p.song.subtype = "PS16", "Subtype is PS16"
     TEST_CHECK p.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP, "MASI 16 bidi loop parsed"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO, "MASI 16 fx 16 primary = PORTAMENTO"
-    TEST_CHECK p.pattern(0).note(0, 0).effect2 = __MODPLAYER_FX_VOLUME_SLIDE, "MASI 16 fx 16 secondary = VOLUME_SLIDE"
-    TEST_CHECK p.pattern(0).note(0, 0).operand2 = &H40, "MASI 16 fx 16 vslide up = &H40"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PORTAMENTO, "MASI 16 fx 16 primary = PORTAMENTO"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(1) = __MODPLAYER_FX_VOLUME_SLIDE, "MASI 16 fx 16 secondary = VOLUME_SLIDE"
+    TEST_CHECK p.pattern(0).note(0, 0).operand(1) = &H40, "MASI 16 fx 16 vslide up = &H40"
     MODPlayer_Finalize p
     TEST_CASE_END
 
@@ -7447,8 +7535,8 @@ SUB Test_QuickWinLoaders
     DIM st26Buf AS STRING: st26Buf = st26Hdr + st26Ins + st26Ord + "IT10" + st26Trk + STRING$(8, 64)
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, st26Buf), "Load synthetic IT10"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_ST26 AND p.song.subtype = "IT10", "IT10 format/subtype"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_ICE_SPEED AND p.pattern(0).note(0, 0).operand = &H63, "IT10 F63 -> ICE_SPEED"
-    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_SPEED AND p.pattern(0).note(1, 0).operand = 3, "IT10 F30 -> SPEED 3"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_ICE_SPEED AND p.pattern(0).note(0, 0).operand(0) = &H63, "IT10 F63 -> ICE_SPEED"
+    TEST_CHECK p.pattern(0).note(1, 0).effect(0) = __MODPLAYER_FX_SPEED AND p.pattern(0).note(1, 0).operand(0) = 3, "IT10 F30 -> SPEED 3"
     MODPlayer_Play p
     p.song.tickPattern = 0: p.song.tickPatternRow = 0
     __MODPlayer_UpdateRow p
@@ -7480,10 +7568,10 @@ SUB Test_QuickWinLoaders
     sfxBuf = sfxBuf + sfxPat + STRING$(8, 32)
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, sfxBuf), "Load synthetic SFX v1.3"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_SFX AND p.song.subtype = "SFX1", "SFX1 format/subtype"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SFX_VOL_ADD, "SFX 5xx mapped"
-    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_SFX_VOL_SUB, "SFX 6xx mapped"
-    TEST_CHECK p.pattern(0).note(2, 0).effect = __MODPLAYER_FX_SFX_PITCH_ADD, "SFX 7xx mapped"
-    TEST_CHECK p.pattern(0).note(3, 0).effect = __MODPLAYER_FX_SFX_PITCH_SUB, "SFX 8xx mapped"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_SFX_VOL_ADD, "SFX 5xx mapped"
+    TEST_CHECK p.pattern(0).note(1, 0).effect(0) = __MODPLAYER_FX_SFX_VOL_SUB, "SFX 6xx mapped"
+    TEST_CHECK p.pattern(0).note(2, 0).effect(0) = __MODPLAYER_FX_SFX_PITCH_ADD, "SFX 7xx mapped"
+    TEST_CHECK p.pattern(0).note(3, 0).effect(0) = __MODPLAYER_FX_SFX_PITCH_SUB, "SFX 8xx mapped"
     MODPlayer_Play p
     p.song.tickPattern = 0: p.song.tickPatternRow = 0
     __MODPlayer_UpdateRow p
@@ -7513,7 +7601,7 @@ SUB Test_QuickWinLoaders
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, sa2Buf), "Load synthetic SA2 v9"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_SA2 AND p.song.subtype = "SAT9", "SA2 v9 format/subtype"
     TEST_CHECK p.channel(0).isMuted = _FALSE AND p.channel(1).isMuted = _TRUE, "SA2 v9 active channel mask applied"
-    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PATTERN_BREAK AND p.pattern(0).note(0, 0).operand = &H16, "SA2 D10 hex->BCD &H16"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_PATTERN_BREAK AND p.pattern(0).note(0, 0).operand(0) = &H16, "SA2 D10 hex->BCD &H16"
     MODPlayer_Play p
     TEST_CHECK p.channel(0).isMuted = _FALSE AND p.channel(1).isMuted = _TRUE, "SA2 v9 active mask preserved on Play"
     MODPlayer_Finalize p

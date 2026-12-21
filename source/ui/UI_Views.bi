@@ -33,9 +33,26 @@ CONST UI_TRACKER_VISIBLE_CHANNELS& = 8&
 CONST UI_TRACKER_GRID_X& = 3&
 CONST UI_TRACKER_GRID_W& = 140&
 CONST UI_TRACKER_PATCOL_W& = 11&
-CONST UI_TRACKER_CHAN_STRIDE& = 16& ' 1 divider + 1 pad + 13 content + 1 pad
+CONST UI_TRACKER_CHAN_STRIDE& = 16& ' Default base stride: 1 divider + 1 pad + 13 content + 1 pad
 CONST UI_MIXER_VISIBLE_CHANNELS& = 16&
 CONST UI_MIXER_STRIP_STRIDE& = 8& ' 1 divider + 1 pad + 5 content + 1 pad
+
+' Dynamic tracker layout calculated from loaded module capabilities
+TYPE UI_TrackerFormatLayout
+    hasVol AS _BYTE
+    hasFx2 AS _BYTE
+    hasRiffs AS _BYTE
+    instDigits AS LONG
+    noteGap AS LONG
+    patColW AS LONG
+    volColX AS LONG
+    instColX AS LONG
+    fx1ColX AS LONG
+    fx2ColX AS LONG
+    contentW AS LONG
+    chanStride AS LONG
+    maxVisibleChans AS LONG
+END TYPE
 
 ' Application UI action events
 CONST UI_ACTION_NONE%% = 0%%
@@ -564,10 +581,20 @@ END FUNCTION
 ''' @return TUI_COLOR_* foreground color constant.
 FUNCTION UI_GetEffectColor (nFx AS LONG, onHighlight AS _BYTE) AS LONG
     SELECT CASE nFx
-        CASE __MODPLAYER_FX_PORTAMENTO_UP, __MODPLAYER_FX_PORTAMENTO_DOWN, _
+        CASE __MODPLAYER_FX_ARPEGGIO, __MODPLAYER_FX_ARPEGGIO_MEMORY, _
+             __MODPLAYER_FX_PORTAMENTO_UP, __MODPLAYER_FX_PORTAMENTO_DOWN, _
              __MODPLAYER_FX_PORTAMENTO, __MODPLAYER_FX_VIBRATO, _
              __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN, __MODPLAYER_FX_PORTA_EXTRA_FINE_UP, _
-             __MODPLAYER_FX_VIBRATO_FINE
+             __MODPLAYER_FX_VIBRATO_FINE, __MODPLAYER_FX_669_PORTA_UP, _
+             __MODPLAYER_FX_669_PORTA_DOWN, __MODPLAYER_FX_669_TONE_PORTA, _
+             __MODPLAYER_FX_669_FREQ_ADJUST, __MODPLAYER_FX_669_VIBRATO, _
+             __MODPLAYER_FX_NOTE_SLIDE_DOWN, __MODPLAYER_FX_NOTE_SLIDE_UP, _
+             __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG, _
+             __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN, __MODPLAYER_FX_ROW_NOTE_SLIDE_UP, _
+             __MODPLAYER_FX_OKT_ARP3, __MODPLAYER_FX_OKT_ARP4, __MODPLAYER_FX_OKT_ARP5, _
+             __MODPLAYER_FX_FM_FINE_SLIDE_UP, __MODPLAYER_FX_FM_FINE_SLIDE_DOWN, _
+             __MODPLAYER_FX_SFX_PITCH_ADD, __MODPLAYER_FX_SFX_PITCH_SUB, _
+             __MODPLAYER_FX_RAD_MULT
             UI_GetEffectColor = TUI_COLOR_LIGHT_CYAN
 
         CASE __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE, __MODPLAYER_FX_VIBRATO_VOLUME_SLIDE, _
@@ -576,15 +603,20 @@ FUNCTION UI_GetEffectColor (nFx AS LONG, onHighlight AS _BYTE) AS LONG
              __MODPLAYER_FX_TREMOR, __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE, _
              __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE, __MODPLAYER_FX_CHANNEL_VOLUME, _
              __MODPLAYER_FX_CHANNEL_VOLUME_SLIDE, __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE, _
-             __MODPLAYER_FX_GLOBAL_VOLUME, __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE
+             __MODPLAYER_FX_GLOBAL_VOLUME, __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE, _
+             __MODPLAYER_FX_FM_CAR_VOL, __MODPLAYER_FX_FM_MOD_VOL, __MODPLAYER_FX_FM_INST_VOL, _
+             __MODPLAYER_FX_FM_FINE_VOL_UP, __MODPLAYER_FX_FM_FINE_VOL_DOWN, _
+             __MODPLAYER_FX_HSC_FADE_IN, __MODPLAYER_FX_SFX_VOL_ADD, __MODPLAYER_FX_SFX_VOL_SUB, _
+             __MODPLAYER_FX_SA2_VOL_SET, __MODPLAYER_FX_RAD_OP_VOL
             UI_GetEffectColor = TUI_COLOR_LIGHT_GREEN
 
         CASE __MODPLAYER_FX_PANNING_8, __MODPLAYER_FX_PANNING_FINE_SLIDE, _
              __MODPLAYER_FX_PANBRELLO_WAVEFORM, __MODPLAYER_FX_PANBRELLO, _
-             __MODPLAYER_FX_STEREO_CONTROL
+             __MODPLAYER_FX_STEREO_CONTROL, __MODPLAYER_FX_669_PAN_SLIDE
             UI_GetEffectColor = TUI_COLOR_LIGHT_MAGENTA
 
-        CASE __MODPLAYER_FX_SAMPLE_OFFSET, __MODPLAYER_FX_HIGH_OFFSET
+        CASE __MODPLAYER_FX_SAMPLE_OFFSET, __MODPLAYER_FX_HIGH_OFFSET, _
+             __MODPLAYER_FX_MDL_SAMPLE_STATUS, __MODPLAYER_FX_SOUND_CONTROL
             IF onHighlight THEN
                 UI_GetEffectColor = TUI_COLOR_BRIGHT_WHITE
             ELSE
@@ -592,14 +624,207 @@ FUNCTION UI_GetEffectColor (nFx AS LONG, onHighlight AS _BYTE) AS LONG
             END IF
 
         CASE __MODPLAYER_FX_POSITION_JUMP, __MODPLAYER_FX_PATTERN_BREAK, _
-             __MODPLAYER_FX_SPEED_TEMPO, __MODPLAYER_FX_SPEED, __MODPLAYER_FX_TEMPO
+             __MODPLAYER_FX_SPEED_TEMPO, __MODPLAYER_FX_SPEED, __MODPLAYER_FX_TEMPO, _
+             __MODPLAYER_FX_PATTERN_FINE_DELAY, __MODPLAYER_FX_ICE_SPEED, _
+             __MODPLAYER_FX_RAD_RIFF, __MODPLAYER_FX_RAD_TRANS_RIFF
             UI_GetEffectColor = TUI_COLOR_LIGHT_RED
 
+        CASE __MODPLAYER_FX_FM_FEEDBACK, __MODPLAYER_FX_FM_RHYTHM_MODE, _
+             __MODPLAYER_FX_FM_RHYTHM_KEY, __MODPLAYER_FX_FM_CELL_TREMOLO, _
+             __MODPLAYER_FX_FM_CELL_VIBRATO, __MODPLAYER_FX_MDL_SET_ENVELOPE, _
+             __MODPLAYER_FX_MIDI_MACRO, __MODPLAYER_FX_RAD_FEEDBACK, _
+             __MODPLAYER_FX_RAD_IGNORE_TRANS
+            UI_GetEffectColor = TUI_COLOR_YELLOW
+
         CASE ELSE
-            ' Arpeggio / arpeggio memory, extended Exy, fine delay, sound control, MIDI macro
             UI_GetEffectColor = TUI_COLOR_LIGHT_CYAN
     END SELECT
 END FUNCTION
+
+''' @brief Returns a unique 2-character display mnemonic for any tracker effect code.
+''' @param nFx Effect code (__MODPLAYER_FX_*).
+''' @return 2-character uppercase mnemonic string.
+FUNCTION UI_GetEffectCode (nFx AS LONG) AS STRING
+    SELECT CASE nFx
+        CASE 0 TO 15: UI_GetEffectCode = RIGHT$("0" + HEX$(nFx), 2)
+        CASE __MODPLAYER_FX_SPEED: UI_GetEffectCode = "SP"
+        CASE __MODPLAYER_FX_VOLUME_FINE_SLIDE: UI_GetEffectCode = "DV"
+        CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN: UI_GetEffectCode = "PD"
+        CASE __MODPLAYER_FX_PORTA_EXTRA_FINE_UP: UI_GetEffectCode = "PU"
+        CASE __MODPLAYER_FX_TREMOR: UI_GetEffectCode = "TR"
+        CASE __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE: UI_GetEffectCode = "VV"
+        CASE __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE: UI_GetEffectCode = "PV"
+        CASE __MODPLAYER_FX_CHANNEL_VOLUME: UI_GetEffectCode = "CV"
+        CASE __MODPLAYER_FX_CHANNEL_VOLUME_SLIDE: UI_GetEffectCode = "CS"
+        CASE __MODPLAYER_FX_PANNING_FINE_SLIDE: UI_GetEffectCode = "PS"
+        CASE __MODPLAYER_FX_NOTE_RETRIGGER_VOL_SLIDE: UI_GetEffectCode = "RT"
+        CASE __MODPLAYER_FX_PANBRELLO_WAVEFORM: UI_GetEffectCode = "PW"
+        CASE __MODPLAYER_FX_PATTERN_FINE_DELAY: UI_GetEffectCode = "FD"
+        CASE __MODPLAYER_FX_SOUND_CONTROL: UI_GetEffectCode = "SC"
+        CASE __MODPLAYER_FX_HIGH_OFFSET: UI_GetEffectCode = "HO"
+        CASE __MODPLAYER_FX_TEMPO: UI_GetEffectCode = "TM"
+        CASE __MODPLAYER_FX_VIBRATO_FINE: UI_GetEffectCode = "FV"
+        CASE __MODPLAYER_FX_GLOBAL_VOLUME: UI_GetEffectCode = "GV"
+        CASE __MODPLAYER_FX_GLOBAL_VOLUME_SLIDE: UI_GetEffectCode = "GS"
+        CASE __MODPLAYER_FX_PANBRELLO: UI_GetEffectCode = "PB"
+        CASE __MODPLAYER_FX_MIDI_MACRO: UI_GetEffectCode = "MD"
+        CASE __MODPLAYER_FX_STEREO_CONTROL: UI_GetEffectCode = "SA"
+        CASE __MODPLAYER_FX_ARPEGGIO_MEMORY: UI_GetEffectCode = "AM"
+        CASE __MODPLAYER_FX_MDL_SET_ENVELOPE: UI_GetEffectCode = "EN"
+        CASE __MODPLAYER_FX_MDL_SAMPLE_STATUS: UI_GetEffectCode = "LS"
+        CASE __MODPLAYER_FX_669_PORTA_UP: UI_GetEffectCode = "6U"
+        CASE __MODPLAYER_FX_669_PORTA_DOWN: UI_GetEffectCode = "6D"
+        CASE __MODPLAYER_FX_669_TONE_PORTA: UI_GetEffectCode = "6T"
+        CASE __MODPLAYER_FX_669_FREQ_ADJUST: UI_GetEffectCode = "6F"
+        CASE __MODPLAYER_FX_669_VIBRATO: UI_GetEffectCode = "6V"
+        CASE __MODPLAYER_FX_669_PAN_SLIDE: UI_GetEffectCode = "6P"
+        CASE __MODPLAYER_FX_NOTE_SLIDE_DOWN: UI_GetEffectCode = "ND"
+        CASE __MODPLAYER_FX_NOTE_SLIDE_UP: UI_GetEffectCode = "NU"
+        CASE __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG: UI_GetEffectCode = "DR"
+        CASE __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG: UI_GetEffectCode = "UR"
+        CASE __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN: UI_GetEffectCode = "RD"
+        CASE __MODPLAYER_FX_ROW_NOTE_SLIDE_UP: UI_GetEffectCode = "RU"
+        CASE __MODPLAYER_FX_OKT_ARP3: UI_GetEffectCode = "A3"
+        CASE __MODPLAYER_FX_OKT_ARP4: UI_GetEffectCode = "A4"
+        CASE __MODPLAYER_FX_OKT_ARP5: UI_GetEffectCode = "A5"
+        CASE __MODPLAYER_FX_FM_CAR_VOL: UI_GetEffectCode = "FC"
+        CASE __MODPLAYER_FX_FM_MOD_VOL: UI_GetEffectCode = "FM"
+        CASE __MODPLAYER_FX_FM_INST_VOL: UI_GetEffectCode = "FI"
+        CASE __MODPLAYER_FX_FM_FEEDBACK: UI_GetEffectCode = "FB"
+        CASE __MODPLAYER_FX_FM_RHYTHM_MODE: UI_GetEffectCode = "RM"
+        CASE __MODPLAYER_FX_FM_RHYTHM_KEY: UI_GetEffectCode = "RK"
+        CASE __MODPLAYER_FX_FM_CELL_TREMOLO: UI_GetEffectCode = "CT"
+        CASE __MODPLAYER_FX_FM_CELL_VIBRATO: UI_GetEffectCode = "CB"
+        CASE __MODPLAYER_FX_FM_FINE_VOL_UP: UI_GetEffectCode = "VU"
+        CASE __MODPLAYER_FX_FM_FINE_VOL_DOWN: UI_GetEffectCode = "VD"
+        CASE __MODPLAYER_FX_FM_FINE_SLIDE_UP: UI_GetEffectCode = "SU"
+        CASE __MODPLAYER_FX_FM_FINE_SLIDE_DOWN: UI_GetEffectCode = "SD"
+        CASE __MODPLAYER_FX_HSC_FADE_IN: UI_GetEffectCode = "IN"
+        CASE __MODPLAYER_FX_ICE_SPEED: UI_GetEffectCode = "IS"
+        CASE __MODPLAYER_FX_SFX_VOL_ADD: UI_GetEffectCode = "V+"
+        CASE __MODPLAYER_FX_SFX_VOL_SUB: UI_GetEffectCode = "V-"
+        CASE __MODPLAYER_FX_SFX_PITCH_ADD: UI_GetEffectCode = "P+"
+        CASE __MODPLAYER_FX_SFX_PITCH_SUB: UI_GetEffectCode = "P-"
+        CASE __MODPLAYER_FX_SA2_VOL_SET: UI_GetEffectCode = "SV"
+        CASE __MODPLAYER_FX_RAD_IGNORE_TRANS: UI_GetEffectCode = "RI"
+        CASE __MODPLAYER_FX_RAD_MULT: UI_GetEffectCode = "ML"
+        CASE __MODPLAYER_FX_RAD_RIFF: UI_GetEffectCode = "RF"
+        CASE __MODPLAYER_FX_RAD_TRANS_RIFF: UI_GetEffectCode = "TF"
+        CASE __MODPLAYER_FX_RAD_FEEDBACK: UI_GetEffectCode = "UF"
+        CASE __MODPLAYER_FX_RAD_OP_VOL: UI_GetEffectCode = "OV"
+        CASE ELSE: UI_GetEffectCode = RIGHT$("0" + HEX$(nFx), 2)
+    END SELECT
+END FUNCTION
+
+''' @brief Formats a pattern cell's volume/volcmd byte into a lossless 3-character display string and color.
+''' @param vol Volume column byte (0-64 numeric, 65-192 S3M volcmd, 255 empty).
+''' @param outText Output 3-character string.
+''' @param outColor Output VGA foreground color constant.
+SUB UI_FormatVolumeColumn (vol AS _UNSIGNED _BYTE, outText AS STRING, outColor AS _UNSIGNED LONG)
+    IF vol = __MODPLAYER_NOTE_NO_VOLUME THEN
+        outText = "---"
+        outColor = TUI_COLOR_GRAY
+    ELSEIF vol <= __MODPLAYER_INSTRUMENT_VOLUME_MAX THEN
+        outText = RIGHT$("  " + _TOSTR$(vol), 3)
+        outColor = TUI_COLOR_LIGHT_GREEN
+    ELSEIF vol <= 74 THEN
+        outText = "a0" + _TOSTR$(vol - 65)
+        outColor = TUI_COLOR_LIGHT_GREEN
+    ELSEIF vol <= 84 THEN
+        outText = "b0" + _TOSTR$(vol - 75)
+        outColor = TUI_COLOR_LIGHT_GREEN
+    ELSEIF vol <= 94 THEN
+        outText = "c0" + _TOSTR$(vol - 85)
+        outColor = TUI_COLOR_LIGHT_GREEN
+    ELSEIF vol <= 104 THEN
+        outText = "d0" + _TOSTR$(vol - 95)
+        outColor = TUI_COLOR_LIGHT_GREEN
+    ELSEIF vol <= 114 THEN
+        outText = "e0" + _TOSTR$(vol - 105)
+        outColor = TUI_COLOR_LIGHT_CYAN
+    ELSEIF vol <= 124 THEN
+        outText = "f0" + _TOSTR$(vol - 115)
+        outColor = TUI_COLOR_LIGHT_CYAN
+    ELSEIF vol = 125 THEN
+        outText = "g00"
+        outColor = TUI_COLOR_LIGHT_CYAN
+    ELSEIF vol = 126 THEN
+        outText = "h00"
+        outColor = TUI_COLOR_LIGHT_CYAN
+    ELSEIF vol >= 128 _ANDALSO vol <= 192 THEN
+        outText = "p" + RIGHT$("0" + _TOSTR$(vol - 128), 2)
+        outColor = TUI_COLOR_LIGHT_MAGENTA
+    ELSE
+        outText = "???"
+        outColor = TUI_COLOR_GRAY
+    END IF
+END SUB
+
+''' @brief Computes dynamic tracker column offsets and viewport capacity from loaded module capabilities.
+''' @param player The active MODPlayer instance.
+''' @param outLayout Output layout descriptor.
+SUB UI_ComputeTrackerLayout (player AS MODPlayer, outLayout AS UI_TrackerFormatLayout)
+    outLayout.hasVol = player.song.hasVolumeColumn
+    outLayout.hasFx2 = player.song.hasSecondaryEffect
+    outLayout.hasRiffs = player.song.hasRiffs
+    IF player.song.instruments > 99 THEN outLayout.instDigits = 3 ELSE outLayout.instDigits = 2
+
+    DIM maxPatRows AS LONG: maxPatRows = 64
+    DIM pIdx AS LONG
+    FOR pIdx = 0 TO CLNG(player.song.patterns) - 1
+        IF player.pattern(pIdx).rows > maxPatRows THEN maxPatRows = player.pattern(pIdx).rows
+    NEXT pIdx
+
+    DIM patDigits AS LONG: patDigits = _IIF(player.song.patterns > 100, 3, 2)
+    DIM rowDigits AS LONG: rowDigits = _IIF(maxPatRows > 100, 3, 2)
+    outLayout.patColW = _MAX(9, patDigits + 1 + rowDigits + 2)
+    IF outLayout.patColW < 11 _ANDALSO NOT outLayout.hasVol _ANDALSO NOT outLayout.hasFx2 THEN
+        outLayout.patColW = 11
+    END IF
+
+    ' Base content: NOTE(3) + gap + S#(2 or 3) + [1 + VOL(3)] + 1 + FX OP(5) + [1 + F2 O2(5)]
+    IF NOT outLayout.hasVol _ANDALSO NOT outLayout.hasFx2 _ANDALSO outLayout.instDigits = 2 THEN
+        outLayout.noteGap = 2 ' Matches compact 13-col layout (8 channels * 16 + 11 + 1 = 140)
+    ELSE
+        outLayout.noteGap = 1
+    END IF
+
+    outLayout.instColX = 3 + outLayout.noteGap
+    DIM curX AS LONG: curX = outLayout.instColX + outLayout.instDigits + 1
+    IF outLayout.hasVol THEN
+        outLayout.volColX = curX
+        curX = curX + 4
+    ELSE
+        outLayout.volColX = -1
+    END IF
+
+    outLayout.fx1ColX = curX
+    curX = curX + 5
+    IF outLayout.hasFx2 THEN
+        outLayout.fx2ColX = curX + 1
+        curX = curX + 6
+    ELSE
+        outLayout.fx2ColX = -1
+    END IF
+
+    outLayout.contentW = curX
+    outLayout.chanStride = outLayout.contentW + 3 ' divider + 1 pad left + contentW + 1 pad right
+    outLayout.maxVisibleChans = _CLAMP((UI_TRACKER_GRID_W - outLayout.patColW - 1) \ outLayout.chanStride, 1, UI_TRACKER_VISIBLE_CHANNELS)
+END SUB
+
+''' @brief Computes starting column and total width to center a tracker matrix with explicit column sizes.
+''' @param visCount Number of visible channels.
+''' @param patColW Width of the PAT:ROW column.
+''' @param chanStride Total character width per channel column including divider and padding.
+''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
+''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
+SUB UI_GetTrackerLayoutEx (visCount AS LONG, patColW AS LONG, chanStride AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+    DIM safeStride AS LONG: safeStride = _MAX(1, chanStride)
+    DIM maxVis AS LONG: maxVis = _CLAMP((UI_TRACKER_GRID_W - patColW - 1) \ safeStride, 1, UI_TRACKER_VISIBLE_CHANNELS)
+    DIM clampedVis AS LONG: clampedVis = _CLAMP(visCount, 1, maxVis)
+    outMatrixW = patColW + clampedVis * safeStride + 1
+    outStartX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - outMatrixW) \ 2
+END SUB
 
 ''' @brief Draws the centered channel-range label (row 9) and horizontal channel scrollbar (row 10).
 ''' @param totalChans Total channels in the active module.
@@ -631,14 +856,77 @@ END FUNCTION
 ''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
 ''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
 SUB UI_GetTrackerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
-    DIM clampedVis AS LONG: clampedVis = _CLAMP(visCount, 1, UI_TRACKER_VISIBLE_CHANNELS)
-    outMatrixW = UI_TRACKER_PATCOL_W + clampedVis * UI_TRACKER_CHAN_STRIDE + 1
-    outStartX = UI_TRACKER_GRID_X + (UI_TRACKER_GRID_W - outMatrixW) \ 2
+    UI_GetTrackerLayoutEx visCount, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, outStartX, outMatrixW
 END SUB
 
-''' @brief Renders View 1: Multi-channel tracker pattern matrix with 8-channel viewport.
+''' @brief Renders a single centered text label inside a fixed-width cell region.
+''' @param x Start column.
+''' @param y Screen row.
+''' @param w Region width in characters.
+''' @param text Text to center.
+''' @param fg Foreground color.
+''' @param bg Background color.
+SUB __UI_PrintCentered (x AS LONG, y AS LONG, w AS LONG, text AS STRING, fg AS _UNSIGNED LONG, bg AS _UNSIGNED LONG)
+    DIM padL AS LONG: padL = _MAX(0, (w - LEN(text)) \ 2)
+    COLOR fg, bg
+    _PRINTSTRING (x, y), LEFT$(SPACE$(padL) + text + SPACE$(w), w)
+END SUB
+
+''' @brief Renders one 5-character tracker effect slot (2-char mnemonic, space, 2-hex operand).
+''' @param x Start column.
+''' @param y Screen row.
+''' @param nFx Effect code (__MODPLAYER_FX_*).
+''' @param nOp Effect operand byte.
+''' @param isMuted _TRUE when the owning channel is muted.
+''' @param isPlayhead _TRUE when drawing on the blue playhead row.
+''' @param emptyFg Color for inactive cells.
+''' @param mutedFg Color for muted cells.
+''' @param rowBg Background color of the row.
+SUB __UI_DrawEffectSlot (x AS LONG, y AS LONG, nFx AS LONG, nOp AS LONG, isMuted AS _BYTE, isPlayhead AS _BYTE, emptyFg AS _UNSIGNED LONG, mutedFg AS _UNSIGNED LONG, rowBg AS _UNSIGNED LONG)
+    DIM fxCodeStr AS STRING, opStr AS STRING, hasFx AS _BYTE
+    IF nFx = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN
+        fxCodeStr = UI_GetEffectCode(nFx)
+        opStr = RIGHT$("0" + HEX$(nOp), 2)
+        hasFx = _TRUE
+    ELSEIF nFx = 0 _ANDALSO nOp = 0 THEN
+        fxCodeStr = "--"
+        opStr = "--"
+        hasFx = _FALSE
+    ELSE
+        fxCodeStr = UI_GetEffectCode(nFx)
+        opStr = RIGHT$("0" + HEX$(nOp), 2)
+        hasFx = _TRUE
+    END IF
+
+    IF isMuted THEN
+        COLOR mutedFg, rowBg
+        _PRINTSTRING (x, y), fxCodeStr + " " + opStr
+    ELSEIF hasFx THEN
+        COLOR UI_GetEffectColor(nFx, isPlayhead), rowBg
+        _PRINTSTRING (x, y), fxCodeStr
+        COLOR TUI_COLOR_WHITE, rowBg
+        _PRINTSTRING (x + 3, y), opStr
+    ELSE
+        COLOR emptyFg, rowBg
+        _PRINTSTRING (x, y), fxCodeStr + " " + opStr
+    END IF
+END SUB
+
+''' @brief Converts a 2-bit RAD v2.1 panning field (0=center, 1=right, 2=left, 3=off) to a 1-char badge.
+''' @param pVal 2-bit panning code.
+''' @return Single character "C", "R", "L", or "-".
+FUNCTION __UI_RADv2PanChar (pVal AS _UNSIGNED _BYTE) AS STRING
+    SELECT CASE pVal AND 3
+        CASE 0: __UI_RADv2PanChar = "C"
+        CASE 1: __UI_RADv2PanChar = "R"
+        CASE 2: __UI_RADv2PanChar = "L"
+        CASE ELSE: __UI_RADv2PanChar = "-"
+    END SELECT
+END FUNCTION
+
+''' @brief Renders View 1: Dynamic format-aware multi-channel tracker pattern matrix.
 ''' @param player The active MODPlayer instance.
-''' @param chanOffset In/Out: 0-based channel viewport offset (0, 8, 16, 24...).
+''' @param chanOffset In/Out: 0-based channel viewport offset.
 SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     IF NOT player.song.isPlaying THEN EXIT SUB
 
@@ -648,23 +936,44 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     DIM curPat AS LONG: curPat = player.order(player.song.orderPosition)
     IF curPat < 0 _ORELSE curPat >= player.song.patterns THEN EXIT SUB
 
+    DIM layout AS UI_TrackerFormatLayout
+    UI_ComputeTrackerLayout player, layout
+
     DIM visCount AS LONG
-    visCount = __UI_DrawChannelScrollHeader(totalChans, UI_TRACKER_VISIBLE_CHANNELS, chanOffset, 10, 78)
+    visCount = __UI_DrawChannelScrollHeader(totalChans, layout.maxVisibleChans, chanOffset, 10, 78)
     DIM matrixX AS LONG, matrixW AS LONG
-    UI_GetTrackerLayout visCount, matrixX, matrixW
-    DIM div0X AS LONG: div0X = matrixX + UI_TRACKER_PATCOL_W
+    UI_GetTrackerLayoutEx visCount, layout.patColW, layout.chanStride, matrixX, matrixW
+    DIM div0X AS LONG: div0X = matrixX + layout.patColW
     DIM endDivX AS LONG: endDivX = matrixX + matrixW - 1
+
+    ' Row 11: Optional riff/OPL3 capability strip (shown only for formats with sub-sequencer riffs)
+    IF layout.hasRiffs _ANDALSO player.song.isRADv2 THEN
+        DIM chRiffCnt AS LONG, instRiffCnt AS LONG, ri AS LONG, rc AS LONG
+        FOR ri = 0 TO 9
+            FOR rc = 0 TO 9
+                IF player.radv2.riffOff(ri, rc) > 0 THEN chRiffCnt = chRiffCnt + 1
+            NEXT rc
+        NEXT ri
+        FOR ri = 0 TO 126
+            IF player.radv2.inst(ri).riffOff > 0 THEN instRiffCnt = instRiffCnt + 1
+        NEXT ri
+        DIM riffBar AS STRING
+        riffBar = "OPL3 4-op/Riffs  Hz:" + _TOSTR$(player.radv2.hertz) + "  Ch Riffs:" + _TOSTR$(chRiffCnt) + "  Inst Riffs:" + _TOSTR$(instRiffCnt) + "  [RF/TF=chan riff  RI/ML/OV/UF=inst riff]"
+        IF LEN(riffBar) > UI_TRACKER_GRID_W THEN riffBar = LEFT$(riffBar, UI_TRACKER_GRID_W)
+        __UI_PrintCentered UI_TRACKER_GRID_X, 11, UI_TRACKER_GRID_W, riffBar, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+    END IF
 
     ' Pattern Header Row (row 12)
     COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (matrixX, 12), SPACE$(matrixW)
-    _PRINTSTRING (matrixX, 12), "  PAT:ROW  "
+    __UI_PrintCentered matrixX, 12, layout.patColW, "PAT:ROW", TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
 
+    DIM instHdr AS STRING: instHdr = _IIF(layout.instDigits = 3, "INS", "S#")
     DIM vc AS LONG
     FOR vc = 0 TO visCount - 1
         DIM ch AS LONG: ch = chanOffset + vc
-        DIM divX AS LONG: divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
-        DIM chBadgeX AS LONG: chBadgeX = divX + 2
+        DIM divX AS LONG: divX = div0X + vc * layout.chanStride
+        DIM cellX AS LONG: cellX = divX + 2
 
         COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
         _PRINTSTRING (divX, 12), __UI_GLYPH_VLINE
@@ -678,7 +987,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         END IF
 
         DIM chAct AS _BYTE
-        IF TUI_ChannelBadge(chBadgeX, 12, ch, badgeText, MODPlayer_IsChannelMuted(player, ch), MODPlayer_IsChannelSoloed(player, ch), chAct) THEN
+        IF TUI_ChannelBadge(cellX, 12, ch, badgeText, MODPlayer_IsChannelMuted(player, ch), MODPlayer_IsChannelSoloed(player, ch), chAct) THEN
             IF chAct = TUI_CHANNEL_ACTION_MUTE THEN
                 MODPlayer_ToggleChannelMute player, ch
             ELSEIF chAct = TUI_CHANNEL_ACTION_SOLO THEN
@@ -687,7 +996,14 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         END IF
 
         COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
-        _PRINTSTRING (chBadgeX + 4, 12), " S# FX OP"
+        _PRINTSTRING (cellX + layout.instColX, 12), instHdr
+        IF layout.hasVol THEN _PRINTSTRING (cellX + layout.volColX, 12), "VOL"
+        IF layout.hasFx2 THEN
+            _PRINTSTRING (cellX + layout.fx1ColX, 12), "F1 O1"
+            _PRINTSTRING (cellX + layout.fx2ColX, 12), "F2 O2"
+        ELSE
+            _PRINTSTRING (cellX + layout.fx1ColX, 12), "FX OP"
+        END IF
     NEXT vc
     COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (endDivX, 12), __UI_GLYPH_VLINE
@@ -724,6 +1040,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         END IF
     WEND
 
+    DIM emptyInstStr AS STRING: emptyInstStr = STRING$(layout.instDigits, "-")
     DIM r AS LONG
     FOR r = 13 TO 86
         DIM isValidRow AS _BYTE: isValidRow = _FALSE
@@ -777,57 +1094,44 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                 hdrFg = TUI_COLOR_WHITE
             END IF
 
-            DIM rowHdr AS STRING
-            DIM pStr AS STRING: pStr = _TOSTR$(drawP)
-            IF LEN(pStr) < 2 THEN pStr = "0" + pStr
-            DIM rStr AS STRING: rStr = _TOSTR$(dispRow)
-            IF LEN(rStr) < 2 THEN rStr = "0" + rStr
-            DIM coreHdr AS STRING: coreHdr = pStr + ":" + rStr
-            DIM hdrPadL AS LONG: hdrPadL = _MAX(0, (UI_TRACKER_PATCOL_W - LEN(coreHdr)) \ 2)
-            rowHdr = LEFT$(SPACE$(hdrPadL) + coreHdr + SPACE$(UI_TRACKER_PATCOL_W), UI_TRACKER_PATCOL_W)
-            COLOR hdrFg, rowBg
-            _PRINTSTRING (matrixX, r), rowHdr
+            DIM pStr AS STRING: pStr = RIGHT$("0" + _TOSTR$(drawP), 2)
+            IF drawP >= 100 THEN pStr = _TOSTR$(drawP)
+            DIM rStr AS STRING: rStr = RIGHT$("0" + _TOSTR$(dispRow), 2)
+            IF dispRow >= 100 THEN rStr = _TOSTR$(dispRow)
+            __UI_PrintCentered matrixX, r, layout.patColW, pStr + ":" + rStr, hdrFg, rowBg
 
             DIM mutedFg AS _UNSIGNED LONG
             IF isPlayhead THEN mutedFg = TUI_COLOR_WHITE ELSE mutedFg = TUI_COLOR_GRAY
 
             FOR vc = 0 TO visCount - 1
                 ch = chanOffset + vc
-                divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
-                DIM cellX AS LONG: cellX = divX + 2
+                divX = div0X + vc * layout.chanStride
+                cellX = divX + 2
+                DIM chMuted AS _BYTE: chMuted = MODPlayer_IsChannelMuted(player, ch)
 
-                ' Leading divider (1 space left and 1 space right of each 13-col channel slot)
                 COLOR divFg, rowBg
                 _PRINTSTRING (divX, r), __UI_GLYPH_VLINE
 
                 DIM nNote AS LONG: nNote = player.pattern(drawP).note(dispRow, ch).note
                 DIM nSmp AS LONG: nSmp = player.pattern(drawP).note(dispRow, ch).instrument
-                DIM nFx AS LONG: nFx = player.pattern(drawP).note(dispRow, ch).effect
-                DIM nOp AS LONG: nOp = player.pattern(drawP).note(dispRow, ch).operand
+                DIM nVol AS _UNSIGNED _BYTE: nVol = player.pattern(drawP).note(dispRow, ch).volume
+                DIM nFx0 AS LONG: nFx0 = player.pattern(drawP).note(dispRow, ch).effect(0)
+                DIM nOp0 AS LONG: nOp0 = player.pattern(drawP).note(dispRow, ch).operand(0)
 
                 DIM noteStr AS STRING: noteStr = UI_GetNoteName(nNote)
                 DIM smpStr AS STRING
-                IF nSmp = 0 THEN smpStr = "--" ELSE smpStr = RIGHT$("0" + _TOSTR$(nSmp), 2)
-
-                DIM fxCodeStr AS STRING, opStr AS STRING
-                DIM hasFx AS _BYTE
-                IF nFx = __MODPLAYER_FX_ARPEGGIO_MEMORY THEN
-                    fxCodeStr = "00"
-                    opStr = "00"
-                    hasFx = _TRUE
-                ELSEIF nFx = 0 _ANDALSO nOp = 0 THEN
-                    fxCodeStr = "--"
-                    opStr = "--"
-                    hasFx = _FALSE
+                IF nSmp = 0 THEN
+                    smpStr = emptyInstStr
+                ELSEIF layout.instDigits = 3 THEN
+                    smpStr = RIGHT$("00" + _TOSTR$(nSmp), 3)
                 ELSE
-                    fxCodeStr = RIGHT$("0" + HEX$(nFx), 2)
-                    opStr = RIGHT$("0" + HEX$(nOp), 2)
-                    hasFx = _TRUE
+                    smpStr = RIGHT$("0" + _TOSTR$(nSmp), 2)
                 END IF
 
-                IF MODPlayer_IsChannelMuted(player, ch) THEN
+                IF chMuted THEN
                     COLOR mutedFg, rowBg
-                    _PRINTSTRING (cellX, r), noteStr + "  " + smpStr + " " + fxCodeStr + " " + opStr
+                    _PRINTSTRING (cellX, r), noteStr
+                    _PRINTSTRING (cellX + layout.instColX, r), smpStr
                 ELSE
                     IF nNote = __MODPLAYER_NOTE_NONE THEN
                         COLOR emptyFg, rowBg
@@ -839,17 +1143,27 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
                     _PRINTSTRING (cellX, r), noteStr
 
                     IF nSmp = 0 THEN COLOR emptyFg, rowBg ELSE COLOR TUI_COLOR_YELLOW, rowBg
-                    _PRINTSTRING (cellX + 5, r), smpStr
+                    _PRINTSTRING (cellX + layout.instColX, r), smpStr
+                END IF
 
-                    IF hasFx THEN
-                        COLOR UI_GetEffectColor(nFx, isPlayhead), rowBg
-                        _PRINTSTRING (cellX + 8, r), fxCodeStr
-                        COLOR TUI_COLOR_WHITE, rowBg
-                        _PRINTSTRING (cellX + 11, r), opStr
-                    ELSE
+                IF layout.hasVol THEN
+                    DIM volStr AS STRING, volCol AS _UNSIGNED LONG
+                    UI_FormatVolumeColumn nVol, volStr, volCol
+                    IF chMuted THEN
+                        COLOR mutedFg, rowBg
+                    ELSEIF nVol = __MODPLAYER_NOTE_NO_VOLUME THEN
                         COLOR emptyFg, rowBg
-                        _PRINTSTRING (cellX + 8, r), fxCodeStr + " " + opStr
+                    ELSE
+                        COLOR volCol, rowBg
                     END IF
+                    _PRINTSTRING (cellX + layout.volColX, r), volStr
+                END IF
+
+                __UI_DrawEffectSlot cellX + layout.fx1ColX, r, nFx0, nOp0, chMuted, isPlayhead, emptyFg, mutedFg, rowBg
+                IF layout.hasFx2 THEN
+                    DIM nFx1 AS LONG: nFx1 = player.pattern(drawP).note(dispRow, ch).effect(1)
+                    DIM nOp1 AS LONG: nOp1 = player.pattern(drawP).note(dispRow, ch).operand(1)
+                    __UI_DrawEffectSlot cellX + layout.fx2ColX, r, nFx1, nOp1, chMuted, isPlayhead, emptyFg, mutedFg, rowBg
                 END IF
             NEXT vc
             COLOR divFg, rowBg
@@ -863,26 +1177,62 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             END IF
         ELSE
             COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-            _PRINTSTRING (matrixX, r), "   --:--   " + SPACE$(matrixW - UI_TRACKER_PATCOL_W)
+            _PRINTSTRING (matrixX, r), SPACE$(matrixW)
+            __UI_PrintCentered matrixX, r, layout.patColW, "--:--", TUI_COLOR_GRAY, TUI_COLOR_BLACK
         END IF
     NEXT r
 
-    ' Row 87: Voice volume & balance for visible channels
-    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLACK
-    _PRINTSTRING (matrixX, 87), "  VOL/PAN  "
+    ' Row 87: Live volume, panning, and (for riff-capable formats) active riff indicators
+    __UI_PrintCentered matrixX, 87, layout.patColW, "VOL/PAN", TUI_COLOR_WHITE, TUI_COLOR_BLACK
     FOR vc = 0 TO visCount - 1
         ch = chanOffset + vc
-        divX = div0X + vc * UI_TRACKER_CHAN_STRIDE
+        divX = div0X + vc * layout.chanStride
         cellX = divX + 2
         COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
         _PRINTSTRING (divX, 87), __UI_GLYPH_VLINE
 
-        DIM vV AS LONG: vV = _CLAMP(CLNG(SoftSynth_GetVoiceVolume(player.synth, ch) * 100!), 0, 100)
-        DIM vB AS LONG: vB = _CLAMP(CLNG(SoftSynth_GetVoiceBalance(player.synth, ch) * 100!), -100, 100)
-        DIM vpStr AS STRING
-        vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + "  P:" + RIGHT$("    " + _TOSTR$(vB), 4)
-        COLOR TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
-        _PRINTSTRING (cellX, 87), vpStr
+        DIM vV AS LONG, vB AS LONG, vpStr AS STRING
+        DIM chIsFM AS _BYTE
+        chIsFM = (player.channel(ch).subtype >= __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(ch).subtype <= __MODPLAYER_INSTRUMENT_FM_HIHAT)
+
+        IF chIsFM THEN
+            IF MODPlayer_IsChannelMuted(player, ch) THEN
+                vV = 0
+            ELSE
+                vV = _CLAMP((CLNG(player.channel(ch).volume) * 100) \ 64, 0, 100)
+            END IF
+            IF layout.hasRiffs _ANDALSO player.song.isRADv2 THEN
+                DIM rPanStr AS STRING: rPanStr = "--"
+                DIM rInstIdx AS LONG: rInstIdx = player.radv2.chan(ch).instIdx
+                IF rInstIdx >= 0 _ANDALSO rInstIdx <= 126 THEN
+                    rPanStr = __UI_RADv2PanChar(player.radv2.inst(rInstIdx).panning0) + __UI_RADv2PanChar(player.radv2.inst(rInstIdx).panning1)
+                END IF
+                DIM rActStr AS STRING: rActStr = _IIF(player.radv2.chan(ch).riff.speedCnt > 0, "R", ".")
+                DIM iActStr AS STRING: iActStr = _IIF(player.radv2.chan(ch).iRiff.speedCnt > 0, "I", ".")
+                vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + " P:" + rPanStr + " " + rActStr + iActStr
+                __UI_PrintCentered cellX, 87, layout.contentW, vpStr, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+                IF rActStr = "R" _ORELSE iActStr = "I" THEN
+                    DIM riStart AS LONG: riStart = cellX + _MAX(0, (layout.contentW - LEN(vpStr)) \ 2) + LEN(vpStr) - 2
+                    IF rActStr = "R" THEN
+                        COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+                        _PRINTSTRING (riStart, 87), "R"
+                    END IF
+                    IF iActStr = "I" THEN
+                        COLOR TUI_COLOR_YELLOW, TUI_COLOR_BLACK
+                        _PRINTSTRING (riStart + 1, 87), "I"
+                    END IF
+                END IF
+            ELSE
+                vB = _CLAMP(((CLNG(player.channel(ch).panning) - 128) * 100) \ 128, -100, 100)
+                vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + _IIF(layout.contentW >= 13, "  P:", " P:") + RIGHT$("    " + _TOSTR$(vB), 4)
+                __UI_PrintCentered cellX, 87, layout.contentW, vpStr, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+            END IF
+        ELSE
+            vV = _CLAMP(CLNG(SoftSynth_GetVoiceVolume(player.synth, ch) * 100!), 0, 100)
+            vB = _CLAMP(CLNG(SoftSynth_GetVoiceBalance(player.synth, ch) * 100!), -100, 100)
+            vpStr = "V:" + RIGHT$("   " + _TOSTR$(vV), 3) + _IIF(layout.contentW >= 13, "  P:", " P:") + RIGHT$("    " + _TOSTR$(vB), 4)
+            __UI_PrintCentered cellX, 87, layout.contentW, vpStr, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_BLACK
+        END IF
     NEXT vc
     COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
     _PRINTSTRING (endDivX, 87), __UI_GLYPH_VLINE

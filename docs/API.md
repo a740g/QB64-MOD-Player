@@ -108,6 +108,14 @@ CONST MODPLAYER_FORMAT_SA2~%  = 21~% ' Surprise! AdLib Tracker v1-v9 (.SA2 / .SA
 ### MODPlayer Types
 
 ```vb
+TYPE __MODPlayerNote
+    note AS _UNSIGNED _BYTE
+    instrument AS _UNSIGNED INTEGER
+    volume AS _UNSIGNED _BYTE
+    effect(0 TO 1) AS _UNSIGNED _BYTE ' 0 = primary, 1 = secondary (dual-effect formats)
+    operand(0 TO 1) AS _UNSIGNED _BYTE ' 0 = primary, 1 = secondary
+END TYPE
+
 TYPE __MODPlayerPattern
     rows AS _UNSIGNED INTEGER
     _DYNAMIC note(0 TO 0, 0 TO 0) AS __MODPlayerNote

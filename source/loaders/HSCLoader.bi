@@ -211,46 +211,46 @@ FUNCTION HSCLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
                     SELECT CASE bFx
                         CASE &H01 ' Pattern break to next pattern
-                            player.pattern(p).note(r, c).effect = __MODPLAYER_FX_PATTERN_BREAK
-                            player.pattern(p).note(r, c).operand = 0
+                            player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+                            player.pattern(p).note(r, c).operand(0) = 0
                         CASE &H03 ' Fade main volume in over 32 rows
-                            player.pattern(p).note(r, c).effect = __MODPLAYER_FX_HSC_FADE_IN
-                            player.pattern(p).note(r, c).operand = 0
+                            player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_HSC_FADE_IN
+                            player.pattern(p).note(r, c).operand(0) = 0
                         CASE &H05 ' Percussion (6-voice melody + rhythm) mode on
-                            player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_RHYTHM_MODE
-                            player.pattern(p).note(r, c).operand = 1
+                            player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_RHYTHM_MODE
+                            player.pattern(p).note(r, c).operand(0) = 1
                         CASE &H06 ' Percussion mode off
-                            player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_RHYTHM_MODE
-                            player.pattern(p).note(r, c).operand = 0
+                            player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_RHYTHM_MODE
+                            player.pattern(p).note(r, c).operand(0) = 0
                         CASE ELSE
                             SELECT CASE fxHi
                                 CASE &H1 ' Manual frequency slide up
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_FINE_SLIDE_UP
-                                    player.pattern(p).note(r, c).operand = fxLo
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_FINE_SLIDE_UP
+                                    player.pattern(p).note(r, c).operand(0) = fxLo
                                 CASE &H2 ' Manual frequency slide down
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_FINE_SLIDE_DOWN
-                                    player.pattern(p).note(r, c).operand = fxLo
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_FINE_SLIDE_DOWN
+                                    player.pattern(p).note(r, c).operand(0) = fxLo
                                 CASE &H5 ' Percussion key trigger mask
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_RHYTHM_KEY
-                                    player.pattern(p).note(r, c).operand = fxLo
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_RHYTHM_KEY
+                                    player.pattern(p).note(r, c).operand(0) = fxLo
                                 CASE &H6 ' Set channel feedback (0..7)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_FEEDBACK
-                                    player.pattern(p).note(r, c).operand = fxLo AND 7
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_FEEDBACK
+                                    player.pattern(p).note(r, c).operand(0) = fxLo AND 7
                                 CASE &HA ' Set carrier volume (attenuation = fxLo * 4)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_CAR_VOL
-                                    player.pattern(p).note(r, c).operand = 63 - _SHL(fxLo, 2)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_CAR_VOL
+                                    player.pattern(p).note(r, c).operand(0) = 63 - _SHL(fxLo, 2)
                                 CASE &HB ' Set modulator volume (attenuation = fxLo * 4)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_MOD_VOL
-                                    player.pattern(p).note(r, c).operand = 63 - _SHL(fxLo, 2)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_MOD_VOL
+                                    player.pattern(p).note(r, c).operand(0) = 63 - _SHL(fxLo, 2)
                                 CASE &HC ' Set instrument volume (carrier + additive mod)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_FM_INST_VOL
-                                    player.pattern(p).note(r, c).operand = 63 - _SHL(fxLo, 2)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_FM_INST_VOL
+                                    player.pattern(p).note(r, c).operand(0) = 63 - _SHL(fxLo, 2)
                                 CASE &HD ' Position jump
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_POSITION_JUMP
-                                    player.pattern(p).note(r, c).operand = fxLo
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_POSITION_JUMP
+                                    player.pattern(p).note(r, c).operand(0) = fxLo
                                 CASE &HF ' Set speed (1..16)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_SPEED
-                                    player.pattern(p).note(r, c).operand = fxLo + 1
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_SPEED
+                                    player.pattern(p).note(r, c).operand(0) = fxLo + 1
                             END SELECT
                     END SELECT
                 END IF

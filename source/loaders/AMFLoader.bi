@@ -27,17 +27,17 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
 
     SELECT CASE maskedCmd
         CASE &H01 ' Speed (ticks per row)
-            noteCell.effect = __MODPLAYER_FX_SPEED
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_SPEED
+            noteCell.operand(0) = param
 
         CASE &H02 ' Volume slide (S3M memory on 0)
-            noteCell.effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE
+            noteCell.effect(0) = __MODPLAYER_FX_VOLUME_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+                noteCell.operand(0) = _SHL(_MIN(signedParam, 15), 4)
             ELSEIF signedParam < 0 THEN
-                noteCell.operand = _MIN(-signedParam, 15)
+                noteCell.operand(0) = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = 0
+                noteCell.operand(0) = 0
             END IF
 
         CASE &H03 ' Set Volume
@@ -45,112 +45,112 @@ SUB __AMFLoader_TranslateEffect (noteCell AS __MODPlayerNote, cmd AS _UNSIGNED _
 
         CASE &H04 ' Portamento Up / Down (S3M memory on 0x00 down and 0x80 up)
             IF signedParam >= 0 THEN
-                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
-                noteCell.operand = _MIN(signedParam, &H7F)
+                noteCell.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN
+                noteCell.operand(0) = _MIN(signedParam, &H7F)
             ELSE
-                noteCell.effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
-                noteCell.operand = (-signedParam) AND &H7F
+                noteCell.effect(0) = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP
+                noteCell.operand(0) = (-signedParam) AND &H7F
             END IF
 
         CASE &H06 ' Tone Portamento (Porta to note)
-            noteCell.effect = __MODPLAYER_FX_PORTAMENTO
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_PORTAMENTO
+            noteCell.operand(0) = param
 
         CASE &H07 ' Tremor
-            noteCell.effect = __MODPLAYER_FX_TREMOR
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_TREMOR
+            noteCell.operand(0) = param
 
         CASE &H08 ' Arpeggio
-            noteCell.effect = __MODPLAYER_FX_ARPEGGIO
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_ARPEGGIO
+            noteCell.operand(0) = param
 
         CASE &H09 ' Vibrato
-            noteCell.effect = __MODPLAYER_FX_VIBRATO
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_VIBRATO
+            noteCell.operand(0) = param
 
         CASE &H0A ' Tone Portamento + Volume Slide (S3M memory on 0)
-            noteCell.effect = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
+            noteCell.effect(0) = __MODPLAYER_FX_PORTA_VOL_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+                noteCell.operand(0) = _SHL(_MIN(signedParam, 15), 4)
             ELSEIF signedParam < 0 THEN
-                noteCell.operand = _MIN(-signedParam, 15)
+                noteCell.operand(0) = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = 0
+                noteCell.operand(0) = 0
             END IF
 
         CASE &H0B ' Vibrato + Volume Slide (S3M memory on 0)
-            noteCell.effect = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
+            noteCell.effect(0) = __MODPLAYER_FX_VIBRATO_VOL_FINE_SLIDE
             IF signedParam > 0 THEN
-                noteCell.operand = _SHL(_MIN(signedParam, 15), 4)
+                noteCell.operand(0) = _SHL(_MIN(signedParam, 15), 4)
             ELSEIF signedParam < 0 THEN
-                noteCell.operand = _MIN(-signedParam, 15)
+                noteCell.operand(0) = _MIN(-signedParam, 15)
             ELSE
-                noteCell.operand = 0
+                noteCell.operand(0) = 0
             END IF
 
         CASE &H0C ' Pattern Break
-            noteCell.effect = __MODPLAYER_FX_PATTERN_BREAK
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+            noteCell.operand(0) = param
 
         CASE &H0D ' Position Jump
-            noteCell.effect = __MODPLAYER_FX_POSITION_JUMP
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_POSITION_JUMP
+            noteCell.operand(0) = param
 
         CASE &H0F ' Retrigger
-            noteCell.effect = __MODPLAYER_FX_EXT
-            noteCell.operand = &H90 OR (param AND &H0F)
+            noteCell.effect(0) = __MODPLAYER_FX_EXT
+            noteCell.operand(0) = &H90 OR (param AND &H0F)
 
         CASE &H10 ' Sample Offset
-            noteCell.effect = __MODPLAYER_FX_SAMPLE_OFFSET
-            noteCell.operand = param
+            noteCell.effect(0) = __MODPLAYER_FX_SAMPLE_OFFSET
+            noteCell.operand(0) = param
 
         CASE &H11 ' Fine Volume Slide
             IF signedParam > 0 THEN
-                noteCell.effect = __MODPLAYER_FX_EXT
-                noteCell.operand = &HA0 OR _MIN(signedParam, 15)
+                noteCell.effect(0) = __MODPLAYER_FX_EXT
+                noteCell.operand(0) = &HA0 OR _MIN(signedParam, 15)
             ELSEIF signedParam < 0 THEN
-                noteCell.effect = __MODPLAYER_FX_EXT
-                noteCell.operand = &HB0 OR _MIN(-signedParam, 15)
+                noteCell.effect(0) = __MODPLAYER_FX_EXT
+                noteCell.operand(0) = &HB0 OR _MIN(-signedParam, 15)
             END IF
 
         CASE &H12 ' Fine Portamento (4 Amiga period units per step)
-            noteCell.effect = __MODPLAYER_FX_EXT
+            noteCell.effect(0) = __MODPLAYER_FX_EXT
             IF signedParam < 0 THEN
-                noteCell.operand = &H10 OR ((-signedParam) AND &H0F)
+                noteCell.operand(0) = &H10 OR ((-signedParam) AND &H0F)
             ELSE
-                noteCell.operand = &H20 OR (param AND &H0F)
+                noteCell.operand(0) = &H20 OR (param AND &H0F)
             END IF
 
         CASE &H13 ' Note Delay
-            noteCell.effect = __MODPLAYER_FX_EXT
-            noteCell.operand = &HD0 OR (param AND &H0F)
+            noteCell.effect(0) = __MODPLAYER_FX_EXT
+            noteCell.operand(0) = &HD0 OR (param AND &H0F)
 
         CASE &H14 ' Note Cut
-            noteCell.effect = __MODPLAYER_FX_EXT
-            noteCell.operand = &HC0 OR (param AND &H0F)
+            noteCell.effect(0) = __MODPLAYER_FX_EXT
+            noteCell.operand(0) = &HC0 OR (param AND &H0F)
 
         CASE &H15 ' Set Tempo (BPM)
             IF param >= 32 THEN
-                noteCell.effect = __MODPLAYER_FX_TEMPO
-                noteCell.operand = param
+                noteCell.effect(0) = __MODPLAYER_FX_TEMPO
+                noteCell.operand(0) = param
             END IF
 
         CASE &H16 ' Extra Fine Portamento (matches OpenMPT: same 4x period scale as 0x92, ignored if |param| > 15)
             IF signedParam < 0 _ANDALSO (-signedParam) <= 15 THEN
-                noteCell.effect = __MODPLAYER_FX_EXT
-                noteCell.operand = &H10 OR (-signedParam)
+                noteCell.effect(0) = __MODPLAYER_FX_EXT
+                noteCell.operand(0) = &H10 OR (-signedParam)
             ELSEIF signedParam > 0 _ANDALSO signedParam <= 15 THEN
-                noteCell.effect = __MODPLAYER_FX_EXT
-                noteCell.operand = &H20 OR signedParam
+                noteCell.effect(0) = __MODPLAYER_FX_EXT
+                noteCell.operand(0) = &H20 OR signedParam
             END IF
 
         CASE &H17 ' Panning (100 = surround)
             IF param = 100 THEN
-                noteCell.effect = __MODPLAYER_FX_SOUND_CONTROL
-                noteCell.operand = 1
+                noteCell.effect(0) = __MODPLAYER_FX_SOUND_CONTROL
+                noteCell.operand(0) = 1
             ELSE
-                noteCell.effect = __MODPLAYER_FX_PANNING_8
-                noteCell.operand = _CLAMP((signedParam + 64) * 2, 0, 255)
+                noteCell.effect(0) = __MODPLAYER_FX_PANNING_8
+                noteCell.operand(0) = _CLAMP((signedParam + 64) * 2, 0, 255)
             END IF
     END SELECT
 END SUB
@@ -403,8 +403,8 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
                 player.pattern(ord).note(r, ch).note = __MODPLAYER_NOTE_NONE
                 player.pattern(ord).note(r, ch).instrument = 0
                 player.pattern(ord).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(ord).note(r, ch).effect = 0
-                player.pattern(ord).note(r, ch).operand = 0
+                player.pattern(ord).note(r, ch).effect(0) = 0
+                player.pattern(ord).note(r, ch).operand(0) = 0
             NEXT ch
         NEXT r
 
@@ -426,8 +426,8 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
                         IF evRow < patRows THEN
                             IF evCmd < &H7F THEN
                                 IF evCmd = 0 _ANDALSO evVal = 0 THEN
-                                    player.pattern(ord).note(evRow, ch).effect = __MODPLAYER_FX_EXT
-                                    player.pattern(ord).note(evRow, ch).operand = &HC0
+                                    player.pattern(ord).note(evRow, ch).effect(0) = __MODPLAYER_FX_EXT
+                                    player.pattern(ord).note(evRow, ch).operand(0) = &HC0
                                 ELSE
                                     IF evCmd >= 12 _ANDALSO (CLNG(evCmd) - 12) < __MODPLAYER_NOTE_NONE THEN
                                         player.pattern(ord).note(evRow, ch).note = evCmd - 12
@@ -479,6 +479,7 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
     player.song.caption = songTitle
     player.song.subtype = "AMF"
     player.song.format = MODPLAYER_FORMAT_AMF
+    player.song.hasVolumeColumn = _TRUE
     player.song.pcmMasterGain = 48.0! / 128.0!
     player.song.isStereo = _TRUE
     player.song.hasFMChannels = _FALSE
@@ -593,8 +594,8 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
 
                 player.pattern(p).note(r, ch).instrument = nInst
                 player.pattern(p).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(p).note(r, ch).effect = nCmd
-                player.pattern(p).note(r, ch).operand = nParam
+                player.pattern(p).note(r, ch).effect(0) = nCmd
+                player.pattern(p).note(r, ch).operand(0) = nParam
             NEXT ch
         NEXT r
     NEXT p

@@ -175,27 +175,27 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
             mtmTrack(i, j).instrument = _SHL(byte1 AND &H3, 4) OR _SHR(byte2, 4)
             IF mtmTrack(i, j).instrument > player.song.instruments THEN mtmTrack(i, j).instrument = 0 ' sanity check
 
-            mtmTrack(i, j).effect = byte2 AND &HF
-            mtmTrack(i, j).operand = byte3
+            mtmTrack(i, j).effect(0) = byte2 AND &HF
+            mtmTrack(i, j).operand(0) = byte3
             mtmTrack(i, j).volume = __MODPLAYER_NOTE_NO_VOLUME
 
             ' MTM fix: when the effect is volume-slide, slide-up always overrides slide-down
-            IF mtmTrack(i, j).effect = &HA _ANDALSO (mtmTrack(i, j).operand AND &HF0) <> 0 THEN
-                mtmTrack(i, j).operand = mtmTrack(i, j).operand AND &HF0
+            IF mtmTrack(i, j).effect(0) = &HA _ANDALSO (mtmTrack(i, j).operand(0) AND &HF0) <> 0 THEN
+                mtmTrack(i, j).operand(0) = mtmTrack(i, j).operand(0) AND &HF0
             END IF
 
             ' MultiTracker does not support 8xx panning (only E8x)
-            IF mtmTrack(i, j).effect = &H8 THEN
-                mtmTrack(i, j).effect = 0
-                mtmTrack(i, j).operand = 0
+            IF mtmTrack(i, j).effect(0) = &H8 THEN
+                mtmTrack(i, j).effect(0) = 0
+                mtmTrack(i, j).operand(0) = 0
             END IF
 
             ' MultiTracker unsupported extended effects (E0x, E3x, E4x, E6x, E7x, EFx)
-            IF mtmTrack(i, j).effect = &HE THEN
-                SELECT CASE mtmTrack(i, j).operand AND &HF0
+            IF mtmTrack(i, j).effect(0) = &HE THEN
+                SELECT CASE mtmTrack(i, j).operand(0) AND &HF0
                     CASE &H00, &H30, &H40, &H60, &H70, &HF0
-                        mtmTrack(i, j).effect = 0
-                        mtmTrack(i, j).operand = 0
+                        mtmTrack(i, j).effect(0) = 0
+                        mtmTrack(i, j).operand(0) = 0
                 END SELECT
             END IF
         NEXT j
@@ -226,8 +226,8 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 FOR k = 0 TO numRows - 1
                     player.pattern(i).note(k, j).note = __MODPLAYER_NOTE_NONE
                     player.pattern(i).note(k, j).instrument = 0
-                    player.pattern(i).note(k, j).effect = 0
-                    player.pattern(i).note(k, j).operand = 0
+                    player.pattern(i).note(k, j).effect(0) = 0
+                    player.pattern(i).note(k, j).operand(0) = 0
                     player.pattern(i).note(k, j).volume = __MODPLAYER_NOTE_NO_VOLUME
                 NEXT k
             END IF
@@ -245,8 +245,8 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         FOR k = 0 TO numRows - 1
             DIM AS _BYTE rowHasSpeed, rowHasTempo
             FOR j = 0 TO player.song.channels - 1
-                IF player.pattern(i).note(k, j).effect = __MODPLAYER_FX_SPEED_TEMPO _ANDALSO player.pattern(i).note(k, j).operand > 0 THEN
-                    IF player.pattern(i).note(k, j).operand < 32 THEN
+                IF player.pattern(i).note(k, j).effect(0) = __MODPLAYER_FX_SPEED_TEMPO _ANDALSO player.pattern(i).note(k, j).operand(0) > 0 THEN
+                    IF player.pattern(i).note(k, j).operand(0) < 32 THEN
                         hasSpeed = _TRUE
                         rowHasSpeed = _TRUE
                     ELSE

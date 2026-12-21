@@ -184,6 +184,8 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.useVolumeOptimization = _FALSE
     player.song.useFilterSFX = _FALSE
     player.song.format = MODPLAYER_FORMAT_ULT
+    player.song.hasVolumeColumn = _TRUE
+    player.song.hasSecondaryEffect = _TRUE
     player.song.isStereo = _TRUE
     player.song.hasFMChannels = _FALSE
     player.song.subtype = "ULT" + CHR$(verChar)
@@ -385,10 +387,10 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(p).note(r, ch).note = __MODPLAYER_NOTE_NONE
                 player.pattern(p).note(r, ch).instrument = 0
                 player.pattern(p).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(p).note(r, ch).effect = 0
-                player.pattern(p).note(r, ch).operand = 0
-                player.pattern(p).note(r, ch).effect2 = 0
-                player.pattern(p).note(r, ch).operand2 = 0
+                player.pattern(p).note(r, ch).effect(0) = 0
+                player.pattern(p).note(r, ch).operand(0) = 0
+                player.pattern(p).note(r, ch).effect(1) = 0
+                player.pattern(p).note(r, ch).operand(1) = 0
             NEXT ch
         NEXT r
     NEXT p
@@ -508,10 +510,10 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(dstPat).note(dstRow, ch).note = decNote
                 player.pattern(dstPat).note(dstRow, ch).instrument = decIns
                 player.pattern(dstPat).note(dstRow, ch).volume = decVol
-                player.pattern(dstPat).note(dstRow, ch).effect = decEff
-                player.pattern(dstPat).note(dstRow, ch).operand = decOp
-                player.pattern(dstPat).note(dstRow, ch).effect2 = decEff2
-                player.pattern(dstPat).note(dstRow, ch).operand2 = decOp2
+                player.pattern(dstPat).note(dstRow, ch).effect(0) = decEff
+                player.pattern(dstPat).note(dstRow, ch).operand(0) = decOp
+                player.pattern(dstPat).note(dstRow, ch).effect(1) = decEff2
+                player.pattern(dstPat).note(dstRow, ch).operand(1) = decOp2
             NEXT k
 
             chRow = chRow + repeatCount

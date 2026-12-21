@@ -157,8 +157,8 @@ FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
                     fx = __MODPLAYER_FX_SPEED
                 END IF
             END IF
-            tracks(i, r).effect = fx
-            tracks(i, r).operand = op
+            tracks(i, r).effect(0) = fx
+            tracks(i, r).operand(0) = op
         NEXT r
     NEXT i
 

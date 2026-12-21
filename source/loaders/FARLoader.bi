@@ -137,8 +137,8 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                         player.pattern(p).note(r, c).note = __MODPLAYER_NOTE_NONE
                         player.pattern(p).note(r, c).instrument = 0
                         player.pattern(p).note(r, c).volume = __MODPLAYER_NOTE_NO_VOLUME
-                        player.pattern(p).note(r, c).effect = 0
-                        player.pattern(p).note(r, c).operand = 0
+                        player.pattern(p).note(r, c).effect(0) = 0
+                        player.pattern(p).note(r, c).operand(0) = 0
                     NEXT c
                 NEXT r
             END IF
@@ -164,8 +164,8 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                             player.pattern(p).note(r, c).note = __MODPLAYER_NOTE_NONE
                             player.pattern(p).note(r, c).instrument = 0
                             player.pattern(p).note(r, c).volume = __MODPLAYER_NOTE_NO_VOLUME
-                            player.pattern(p).note(r, c).effect = 0
-                            player.pattern(p).note(r, c).operand = 0
+                            player.pattern(p).note(r, c).effect(0) = 0
+                            player.pattern(p).note(r, c).operand(0) = 0
                         ELSE
                             ' Note & Instrument
                             IF noteVal > 0 _ANDALSO noteVal <= 72 THEN
@@ -191,73 +191,73 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
                             SELECT CASE fxCmd
                                 CASE &H0
-                                    player.pattern(p).note(r, c).effect = 0
-                                    player.pattern(p).note(r, c).operand = 0
+                                    player.pattern(p).note(r, c).effect(0) = 0
+                                    player.pattern(p).note(r, c).operand(0) = 0
 
                                 CASE &H1 ' Pitch adjust up (fine portamento up)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_EXT
-                                    player.pattern(p).note(r, c).operand = &H10 OR fxParam
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_EXT
+                                    player.pattern(p).note(r, c).operand(0) = &H10 OR fxParam
 
                                 CASE &H2 ' Pitch adjust down (fine portamento down)
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_EXT
-                                    player.pattern(p).note(r, c).operand = &H20 OR fxParam
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_EXT
+                                    player.pattern(p).note(r, c).operand(0) = &H20 OR fxParam
 
                                 CASE &H3 ' Tone portamento
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_PORTAMENTO
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_PORTAMENTO
                                     IF fxParam > 0 THEN
-                                        player.pattern(p).note(r, c).operand = _CLAMP(60 \ fxParam, 1, 255)
+                                        player.pattern(p).note(r, c).operand(0) = _CLAMP(60 \ fxParam, 1, 255)
                                     ELSE
-                                        player.pattern(p).note(r, c).operand = 0
+                                        player.pattern(p).note(r, c).operand(0) = 0
                                     END IF
 
                                 CASE &H4 ' Retrigger
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_EXT
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_EXT
                                     DIM retrigTicks AS LONG: retrigTicks = (6 \ (1 + fxParam)) + 1
-                                    player.pattern(p).note(r, c).operand = &H90 OR (retrigTicks AND &H0F)
+                                    player.pattern(p).note(r, c).operand(0) = &H90 OR (retrigTicks AND &H0F)
 
                                 CASE &H5 ' Vibrato depth
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_VIBRATO
-                                    player.pattern(p).note(r, c).operand = fxParam
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_VIBRATO
+                                    player.pattern(p).note(r, c).operand(0) = fxParam
 
                                 CASE &H6 ' Vibrato speed
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_VIBRATO
-                                    player.pattern(p).note(r, c).operand = _SHL(fxParam, 4)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_VIBRATO
+                                    player.pattern(p).note(r, c).operand(0) = _SHL(fxParam, 4)
 
                                 CASE &H7 ' Volume slide up
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_VOLUME_SLIDE
-                                    player.pattern(p).note(r, c).operand = _SHL(fxParam, 4)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE
+                                    player.pattern(p).note(r, c).operand(0) = _SHL(fxParam, 4)
 
                                 CASE &H8 ' Volume slide down
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_VOLUME_SLIDE
-                                    player.pattern(p).note(r, c).operand = fxParam
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE
+                                    player.pattern(p).note(r, c).operand(0) = fxParam
 
                                 CASE &H9 ' Sustained vibrato
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_VIBRATO
-                                    player.pattern(p).note(r, c).operand = _SHL(fxParam, 4)
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_VIBRATO
+                                    player.pattern(p).note(r, c).operand(0) = _SHL(fxParam, 4)
 
                                 CASE &HA ' Slide to volume / set volume
                                     IF player.pattern(p).note(r, c).volume = __MODPLAYER_NOTE_NO_VOLUME THEN
                                         player.pattern(p).note(r, c).volume = _MIN(_SHL(fxParam, 2) + 4, 64)
                                     END IF
-                                    player.pattern(p).note(r, c).effect = 0
-                                    player.pattern(p).note(r, c).operand = 0
+                                    player.pattern(p).note(r, c).effect(0) = 0
+                                    player.pattern(p).note(r, c).operand(0) = 0
 
                                 CASE &HB ' Panning
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_PANNING_8
-                                    player.pattern(p).note(r, c).operand = fxParam * 17
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_PANNING_8
+                                    player.pattern(p).note(r, c).operand(0) = fxParam * 17
 
                                 CASE &HC ' Note offset / note delay
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_EXT
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_EXT
                                     DIM noteDelayTicks AS LONG: noteDelayTicks = (6 \ (1 + fxParam)) + 1
-                                    player.pattern(p).note(r, c).operand = &HD0 OR (noteDelayTicks AND &H0F)
+                                    player.pattern(p).note(r, c).operand(0) = &HD0 OR (noteDelayTicks AND &H0F)
 
                                 CASE &HF ' Set tempo / speed
-                                    player.pattern(p).note(r, c).effect = __MODPLAYER_FX_SPEED_TEMPO
-                                    player.pattern(p).note(r, c).operand = fxParam
+                                    player.pattern(p).note(r, c).effect(0) = __MODPLAYER_FX_SPEED_TEMPO
+                                    player.pattern(p).note(r, c).operand(0) = fxParam
 
                                 CASE ELSE
-                                    player.pattern(p).note(r, c).effect = 0
-                                    player.pattern(p).note(r, c).operand = 0
+                                    player.pattern(p).note(r, c).effect(0) = 0
+                                    player.pattern(p).note(r, c).operand(0) = 0
                             END SELECT
                         END IF
                     NEXT c
@@ -269,13 +269,13 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                     DIM bChn AS LONG: bChn = __FARLOADER_CHANNELS - 1
                     DIM chkChn AS LONG
                     FOR chkChn = 0 TO __FARLOADER_CHANNELS - 1
-                        IF player.pattern(p).note(targetBreakRow, chkChn).effect = 0 THEN
+                        IF player.pattern(p).note(targetBreakRow, chkChn).effect(0) = 0 THEN
                             bChn = chkChn
                             EXIT FOR
                         END IF
                     NEXT chkChn
-                    player.pattern(p).note(targetBreakRow, bChn).effect = __MODPLAYER_FX_PATTERN_BREAK
-                    player.pattern(p).note(targetBreakRow, bChn).operand = 0
+                    player.pattern(p).note(targetBreakRow, bChn).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+                    player.pattern(p).note(targetBreakRow, bChn).operand(0) = 0
                 END IF
             ELSE
                 StringFile_Seek memFile, StringFile_GetPosition(memFile) + (patSize - 2)
@@ -367,6 +367,7 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.caption = songTitle
     player.song.subtype = "FAR"
     player.song.format = MODPLAYER_FORMAT_FAR
+    player.song.hasVolumeColumn = _TRUE
     player.song.channels = __FARLOADER_CHANNELS
     player.song.pcmMasterGain = 32.0! / 128.0! ' Matches OpenMPT FAR pre-amp of 32
     player.song.isStereo = _TRUE

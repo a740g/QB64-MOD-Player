@@ -188,8 +188,8 @@ FUNCTION __SFXLoader_LoadVariant (player AS MODPlayer, buffer AS STRING, nIns AS
                 player.pattern(p).note(r, ch).note = nNote
                 player.pattern(p).note(r, ch).instrument = nInsCell
                 player.pattern(p).note(r, ch).volume = __MODPLAYER_NOTE_NO_VOLUME
-                player.pattern(p).note(r, ch).effect = nFx
-                player.pattern(p).note(r, ch).operand = nOp
+                player.pattern(p).note(r, ch).effect(0) = nFx
+                player.pattern(p).note(r, ch).operand(0) = nOp
             NEXT ch
         NEXT r
     NEXT p

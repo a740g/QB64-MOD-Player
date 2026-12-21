@@ -151,6 +151,9 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.iceSpeedToggle = _FALSE
     player.song.sa2HasSpecialArp = _FALSE
     player.song.isRADv2 = _FALSE
+    player.song.hasVolumeColumn = _FALSE
+    player.song.hasSecondaryEffect = _FALSE
+    player.song.hasRiffs = _FALSE
     player.song.isStereo = _FALSE
     player.radv2.active = _FALSE
     player.radv2.rawData = _STR_EMPTY
@@ -1304,12 +1307,12 @@ SUB __MODPlayer_Apply669Effect (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
         DIM outFreq AS LONG: outFreq = player.channel(nChannel).c669Freq
         DIM hasVib AS _BYTE: hasVib = _FALSE
         DIM vibParam AS _UNSIGNED _BYTE: vibParam = 0
-        IF player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect = __MODPLAYER_FX_669_VIBRATO THEN
+        IF player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0) = __MODPLAYER_FX_669_VIBRATO THEN
             hasVib = _TRUE
-            vibParam = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
-        ELSEIF player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect2 = __MODPLAYER_FX_669_VIBRATO THEN
+            vibParam = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
+        ELSEIF player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(1) = __MODPLAYER_FX_669_VIBRATO THEN
             hasVib = _TRUE
-            vibParam = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand2
+            vibParam = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(1)
         END IF
         IF hasVib _ANDALSO (tick AND 1) <> 0 _ANDALSO outFreq > 0 THEN
             outFreq = _MIN(1000000, outFreq + CLNG(vibParam) * 668)
@@ -2565,10 +2568,10 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
         nNote = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).note
         nInstrument = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).instrument
         nVolume = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).volume
-        rowEffect1 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-        nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
-        rowEffect2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect2
-        nOperand2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand2
+        rowEffect1 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+        nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
+        rowEffect2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(1)
+        nOperand2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(1)
         nEffect = rowEffect1
         nEffect2 = rowEffect2
         nOpX = _SHR(nOperand, 4)
@@ -3618,8 +3621,8 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
             ' queue its loop pointer and length to take effect at the end of the current sample cycle.
             IF player.song.format = MODPLAYER_FORMAT_MOD _ANDALSO player.song.channels = 4 THEN
                 nInstrument = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).instrument
-                nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-                nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
+                nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+                nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
                 DIM isRowDelay AS _BYTE: isRowDelay = (nEffect = __MODPLAYER_FX_EXT _ANDALSO _SHR(nOperand, 4) = __MODPLAYER_FX_EXT_NOTE_DELAY _ANDALSO (nOperand AND &HF) > 0)
                 IF nInstrument > 0 _ANDALSO NOT isRowDelay _ANDALSO player.channel(nChannel).subtype <> __MODPLAYER_INSTRUMENT_AM_SYNTH THEN
                     DIM swapInst AS LONG: swapInst = nInstrument - 1
@@ -3649,8 +3652,8 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
     FOR nChannel = 0 TO player.song.channels - 1
         IF __MODPlayer_IsFMChannel(player.channel(nChannel).subtype) THEN
             nVolume = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).volume
-            nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-            nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
+            nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+            nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
             IF __MODPlayer_UsesS3MSemantics(player) THEN
                 SELECT CASE nVolume
                     CASE 85 TO 94
@@ -3705,10 +3708,10 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
 
         ' Tick effects also control S3M volume, panning, and tempo on silent channels.
         nVolume = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).volume
-        nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-        nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
-        nEffect2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect2
-        nOperand2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand2
+        nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+        nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
+        nEffect2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(1)
+        nOperand2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(1)
         nOpX = _SHR(nOperand, 4)
         nOpY = nOperand AND &HF
         __MODPlayer_TriggerDelayedNote player, nChannel
@@ -4001,8 +4004,8 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
 
             DIM suppressVolumeColumn AS _BYTE
             suppressVolumeColumn = player.channel(nChannel).noteDelayPending
-            nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-            nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand
+            nEffect = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+            nOperand = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).operand(0)
             nOpX = _SHR(nOperand, 4)
             nOpY = nOperand AND &HF
             IF __MODPlayer_UsesS3MSemantics(player) _ANDALSO nEffect = __MODPLAYER_FX_EXT _ANDALSO nOpX = __MODPLAYER_FX_EXT_NOTE_DELAY _ANDALSO (nOpY = 0 _ORELSE nOpY >= player.song.speed) THEN suppressVolumeColumn = _TRUE
@@ -4052,8 +4055,8 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
 
         IF player.song.format = MODPLAYER_FORMAT_MDL _ANDALSO player.channel(nChannel).period > 0 _ANDALSO NOT player.channel(nChannel).noteDelayPending THEN
             __MODPlayer_ApplyMDLEnvelopes player, nChannel, _TRUE
-            DIM tickEff1 AS _UNSIGNED _BYTE: tickEff1 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect
-            DIM tickEff2 AS _UNSIGNED _BYTE: tickEff2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect2
+            DIM tickEff1 AS _UNSIGNED _BYTE: tickEff1 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(0)
+            DIM tickEff2 AS _UNSIGNED _BYTE: tickEff2 = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).effect(1)
             IF tickEff1 <> __MODPLAYER_FX_TREMOLO _ANDALSO tickEff2 <> __MODPLAYER_FX_TREMOLO THEN
                 __MODPlayer_ApplyChannelVolume player, nChannel
             END IF

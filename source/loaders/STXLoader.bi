@@ -81,6 +81,7 @@ FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
     player.song.caption = songName
     player.song.format = MODPLAYER_FORMAT_STX
+    player.song.hasVolumeColumn = _TRUE
     IF isBMod THEN
         player.song.subtype = "STXB"
     ELSEIF brokenPatLen THEN
@@ -310,8 +311,8 @@ FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 player.pattern(i).note(r, c).note = nNote
                 player.pattern(i).note(r, c).instrument = nIns
                 player.pattern(i).note(r, c).volume = nVol
-                player.pattern(i).note(r, c).effect = nFx
-                player.pattern(i).note(r, c).operand = nOp
+                player.pattern(i).note(r, c).effect(0) = nFx
+                player.pattern(i).note(r, c).operand(0) = nOp
             END IF
         LOOP
     NEXT i

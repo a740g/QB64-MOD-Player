@@ -92,6 +92,7 @@ FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.instruments = __STMLOADER_INSTRUMENTS
     player.song.subtype = "STM "
     player.song.format = MODPLAYER_FORMAT_STM
+    player.song.hasVolumeColumn = _TRUE
     player.song.useST2Tempo = _TRUE
     player.song.useST2Vibrato = _TRUE
     player.song.isStereo = _TRUE
@@ -258,67 +259,67 @@ FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                                     IF version < 221 THEN
                                         tempoByte = (tempoByte \ 10) * 16 + (tempoByte MOD 10)
                                     END IF
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_SPEED
-                                    player.pattern(p).note(row, ch).operand = tempoByte
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_SPEED
+                                    player.pattern(p).note(row, ch).operand(0) = tempoByte
                                 END IF
 
                             CASE 2 ' B - Position Jump
-                                player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_POSITION_JUMP
-                                player.pattern(p).note(row, ch).operand = op
+                                player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_POSITION_JUMP
+                                player.pattern(p).note(row, ch).operand(0) = op
 
                             CASE 3 ' C - Pattern Break
-                                player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_PATTERN_BREAK
-                                player.pattern(p).note(row, ch).operand = 0
+                                player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_PATTERN_BREAK
+                                player.pattern(p).note(row, ch).operand(0) = 0
 
                             CASE 4 ' D - Volume Slide
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_VOLUME_SLIDE
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_VOLUME_SLIDE
                                     IF (op AND &H0F) > 0 THEN
-                                        player.pattern(p).note(row, ch).operand = op AND &H0F
+                                        player.pattern(p).note(row, ch).operand(0) = op AND &H0F
                                     ELSE
-                                        player.pattern(p).note(row, ch).operand = op AND &HF0
+                                        player.pattern(p).note(row, ch).operand(0) = op AND &HF0
                                     END IF
                                 END IF
 
                             CASE 5 ' E - Portamento Down
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_PORTAMENTO_DOWN
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_PORTAMENTO_DOWN
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE 6 ' F - Portamento Up
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_PORTAMENTO_UP
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_PORTAMENTO_UP
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE 7 ' G - Tone Portamento
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_PORTAMENTO
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_PORTAMENTO
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE 8 ' H - Vibrato
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_VIBRATO
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_VIBRATO
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE 9 ' I - Tremor
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_TREMOR
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_TREMOR
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE 10 ' J - Arpeggio
                                 IF op > 0 THEN
-                                    player.pattern(p).note(row, ch).effect = __MODPLAYER_FX_ARPEGGIO
-                                    player.pattern(p).note(row, ch).operand = op
+                                    player.pattern(p).note(row, ch).effect(0) = __MODPLAYER_FX_ARPEGGIO
+                                    player.pattern(p).note(row, ch).operand(0) = op
                                 END IF
 
                             CASE ELSE
-                                player.pattern(p).note(row, ch).effect = 0
-                                player.pattern(p).note(row, ch).operand = 0
+                                player.pattern(p).note(row, ch).effect(0) = 0
+                                player.pattern(p).note(row, ch).operand(0) = 0
                         END SELECT
                 END SELECT
             NEXT ch
