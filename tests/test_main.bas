@@ -6528,7 +6528,12 @@ SUB Test_Online
 
     TEST_CASE_BEGIN "ModLand: Directory/file parsing, list indexing, and companion detection"
     TEST_CHECK ModLand_GetFormatDir(1) = "Protracker/", "Format 1 is Protracker/"
-    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "Epic%20Megagames%20MASI/", "Last format is Epic%20Megagames%20MASI/"
+    TEST_CHECK ModLand_GetFormatDir(19) = "Epic%20Megagames%20MASI/", "Format 19 is Epic%20Megagames%20MASI/"
+    TEST_CHECK ModLand_GetFormatDir(20) = "Ad%20Lib/HSC%20AdLib%20Composer/", "Format 20 is HSC AdLib Composer"
+    TEST_CHECK ModLand_GetFormatDir(21) = "Ad%20Lib/AMusic/", "Format 21 is AMusic"
+    TEST_CHECK ModLand_GetFormatDir(22) = "Digital%20Sound%20Interface%20Kit%20RIFF/", "Format 22 is DSIK RIFF"
+    TEST_CHECK ModLand_GetFormatDir(23) = "Dynamic%20Studio%20Professional/", "Format 23 is Dynamic Studio"
+    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "General%20DigiMusic/", "Last format is General%20DigiMusic/"
     TEST_CHECK ModLand_GetFormatDir(99) = "", "Out-of-range format index returns empty"
 
     DIM mlDirHtml AS STRING

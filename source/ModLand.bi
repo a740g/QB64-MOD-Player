@@ -10,7 +10,7 @@ $INCLUDEONCE
 '$INCLUDE:'Online.bi'
 
 CONST MODLAND_BASE_URL = "https://ftp.modland.com/pub/modules/"
-CONST MODLAND_FORMAT_COUNT& = 19&
+CONST MODLAND_FORMAT_COUNT& = 24&
 
 TYPE ModLandCache
     loaded(1 TO MODLAND_FORMAT_COUNT) AS _BYTE
@@ -42,6 +42,11 @@ FUNCTION ModLand_GetFormatDir (idx AS LONG) AS STRING
         CASE 17: ModLand_GetFormatDir = "Oktalyzer/"
         CASE 18: ModLand_GetFormatDir = "Polytracker/"
         CASE 19: ModLand_GetFormatDir = "Epic%20Megagames%20MASI/"
+        CASE 20: ModLand_GetFormatDir = "Ad%20Lib/HSC%20AdLib%20Composer/"
+        CASE 21: ModLand_GetFormatDir = "Ad%20Lib/AMusic/"
+        CASE 22: ModLand_GetFormatDir = "Digital%20Sound%20Interface%20Kit%20RIFF/"
+        CASE 23: ModLand_GetFormatDir = "Dynamic%20Studio%20Professional/"
+        CASE 24: ModLand_GetFormatDir = "General%20DigiMusic/"
     END SELECT
 END FUNCTION
 
