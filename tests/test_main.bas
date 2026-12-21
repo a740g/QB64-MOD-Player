@@ -7299,6 +7299,60 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.pattern(0).note(0, 0).operand2 = &H40, "MASI 16 fx 16 vslide up = &H40"
     MODPlayer_Finalize p
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "QuickWinLoaders: Real sample files load across all 8 formats and variants"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/stx/FutureBrain.stx"), "Load FutureBrain.stx"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_STX, "STX format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/okt/les granges brulees.okta"), "Load les granges brulees.okta"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_OKT, "OKT format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/flying tigers - logo music.dsm"), "Load DSIK DSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM AND p.song.subtype = "DSMF", "DSIK DSMF subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/flatliner.dsm"), "Load Dynamic Studio DSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM AND p.song.subtype = "DSm!", "Dynamic Studio DSm! subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/ptm/chip love.ptm"), "Load chip love.ptm"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PTM, "PTM format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/hsc/crystal 2.hsc"), "Load crystal 2.hsc (note >= 97)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_HSC, "HSC format (crystal 2)"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/hsc/osmo-1.hsc"), "Load osmo-1.hsc (1 trailing byte)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_HSC, "HSC format (osmo-1)"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/hsc/3ds4fix.hsc"), "Load 3ds4fix.hsc (4 trailing bytes)"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_HSC, "HSC format (3ds4fix)"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/amd/bytetune.amd"), "Load bytetune.amd"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_AMD, "AMD format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/gdm/breakins chipsong.gdm"), "Load breakins chipsong.gdm"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_GDM, "GDM format"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/one must fall 1.psm"), "Load Epic MASI PSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "MASI", "PSM MASI subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/sinaria - song1.psm"), "Load Sinaria PSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "PSMs", "PSM Sinaria subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/epic pinball - song0.psm"), "Load MASI 16 PSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "PS16", "PSM PS16 subtype"
+    MODPlayer_Finalize p
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."

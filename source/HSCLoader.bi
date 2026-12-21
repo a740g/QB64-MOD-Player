@@ -32,13 +32,11 @@ FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     IF fileSize < __HSCLOADER_HEADER_SIZE + __HSCLOADER_PAT_SIZE THEN EXIT FUNCTION
 
     DIM patBytes AS _UNSIGNED LONG: patBytes = fileSize - __HSCLOADER_HEADER_SIZE
-    IF fileSize = __HSCLOADER_MAX_SIZE + 1 _ANDALSO ASC(buffer, fileSize) = 0 THEN
-        patBytes = patBytes - 1
-    END IF
-    IF (patBytes MOD __HSCLOADER_PAT_SIZE) <> 0 THEN EXIT FUNCTION
+    IF fileSize > __HSCLOADER_MAX_SIZE + 64 THEN EXIT FUNCTION
 
     DIM numPatterns AS LONG: numPatterns = patBytes \ __HSCLOADER_PAT_SIZE
     IF numPatterns < 1 _ORELSE numPatterns > __HSCLOADER_MAX_PATTERNS THEN EXIT FUNCTION
+    patBytes = CLNG(numPatterns) * __HSCLOADER_PAT_SIZE
 
     ' Strict content checks to reject non-HSC binaries
     DIM hasNonZeroInst AS _BYTE: hasNonZeroInst = _FALSE
@@ -77,6 +75,7 @@ FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     IF endJump >= numOrders THEN endJump = 0
 
     ' Verify pattern bytes are valid HSC note/instrument events and contain at least one event
+    ' Real HSC files may contain note values >= 97 (treated as key-off/pause per AdPlug hsc.cpp).
     DIM patBase AS _UNSIGNED LONG: patBase = __HSCLOADER_HEADER_SIZE + 1
     DIM hasEvent AS _BYTE: hasEvent = _FALSE
     DIM idx AS _UNSIGNED LONG
@@ -86,10 +85,6 @@ FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
         IF (nb AND &H80) <> 0 THEN
             IF eb >= __HSCLOADER_INST_COUNT THEN EXIT FUNCTION
             hasEvent = _TRUE
-        ELSEIF nb = &H7F THEN
-            hasEvent = _TRUE
-        ELSEIF nb > 96 THEN
-            EXIT FUNCTION
         ELSEIF nb > 0 _ORELSE eb <> 0 THEN
             hasEvent = _TRUE
         END IF
@@ -205,7 +200,7 @@ FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                     ' In HSC, high-bit note byte selects instrument from the effect byte
                     player.pattern(p).note(r, c).instrument = (bFx AND &H7F) + 1
                 ELSE
-                    IF bNote = &H7F THEN
+                    IF bNote = &H7F _ORELSE bNote >= 97 THEN
                         player.pattern(p).note(r, c).note = __MODPLAYER_NOTE_KEY_OFF
                     ELSEIF bNote >= 1 _ANDALSO bNote <= 96 THEN
                         player.pattern(p).note(r, c).note = bNote
