@@ -183,7 +183,7 @@ CONST GAMEPAD_AXIS_LX& = 1&
 CONST GAMEPAD_AXIS_LY& = 2&
 CONST GAMEPAD_AXIS_RX& = 3&
 CONST GAMEPAD_AXIS_RY& = 4&
-CONST GAMEPAD_AXIS_DEADZONE_DEFAULT! = 0.20!
+CONST GAMEPAD_AXIS_DEADZONE_DEFAULT# = 0.20#
 
 ' Internal Structures
 TYPE __Input_MouseButtonState
@@ -199,7 +199,13 @@ TYPE __Input_MouseEvent
     position AS Vector2f
     lastPosition AS Vector2f
     delta AS Vector2f
-    scrollWheelValue AS SINGLE
+    posX AS DOUBLE
+    posY AS DOUBLE
+    lastPosX AS DOUBLE
+    lastPosY AS DOUBLE
+    deltaX AS DOUBLE
+    deltaY AS DOUBLE
+    scrollWheelValue AS DOUBLE
     button(MOUSE_BUTTON_first TO MOUSE_BUTTON_last) AS __Input_MouseButtonState
 END TYPE
 
@@ -214,15 +220,15 @@ TYPE __Input_GamepadState
     devIdx AS LONG
     lastAxisCount AS LONG
     lastBtnCount AS LONG
-    stickLX AS SINGLE
-    stickLY AS SINGLE
-    stickRX AS SINGLE
-    stickRY AS SINGLE
-    dpadX AS SINGLE
-    dpadY AS SINGLE
-    lastStickLX AS SINGLE
-    lastStickLY AS SINGLE
-    rawAxis(1 TO 8) AS SINGLE
+    stickLX AS DOUBLE
+    stickLY AS DOUBLE
+    stickRX AS DOUBLE
+    stickRY AS DOUBLE
+    dpadX AS DOUBLE
+    dpadY AS DOUBLE
+    lastStickLX AS DOUBLE
+    lastStickLY AS DOUBLE
+    rawAxis(1 TO 8) AS DOUBLE
     rawBtn(GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST) AS _BYTE
     btn(GAMEPAD_BUTTON_FIRST TO GAMEPAD_BUTTON_LAST) AS __Input_GamepadButtonState
 END TYPE
@@ -242,7 +248,7 @@ TYPE __Input
     win AS __Input_WindowState
     isGamepadEvent AS _BYTE
     gp(1 TO 2) AS __Input_GamepadState
-    deadzone AS SINGLE
+    deadzone AS DOUBLE
     navUp AS _BYTE
     navDown AS _BYTE
     navLeft AS _BYTE
@@ -265,8 +271,8 @@ END TYPE
 DIM __Input AS __Input
 
 ''' @brief Applies symmetric deadzone filtering to a normalized axis value in [-1.0, 1.0].
-FUNCTION __Input_ApplyDeadzone! (rawValue AS SINGLE, deadzone AS SINGLE)
-    DIM norm AS SINGLE: norm = _CLAMP(rawValue, -1!, 1!)
+FUNCTION __Input_ApplyDeadzone (rawValue AS DOUBLE, deadzone AS DOUBLE) AS DOUBLE
+    DIM norm AS DOUBLE: norm = _CLAMP(rawValue, -1#, 1#)
     IF ABS(norm) >= deadzone THEN __Input_ApplyDeadzone = norm
 END FUNCTION
 
@@ -319,9 +325,13 @@ SUB Input_Update
     ' 2. Reset Mouse Transient State
     __Input.isMouseEvent = _FALSE
     __Input.mse.lastPosition = __Input.mse.position
-    __Input.mse.scrollWheelValue = 0!
+    __Input.mse.lastPosX = __Input.mse.posX
+    __Input.mse.lastPosY = __Input.mse.posY
+    __Input.mse.scrollWheelValue = 0#
     __Input.mse.delta.x = 0!
     __Input.mse.delta.y = 0!
+    __Input.mse.deltaX = 0#
+    __Input.mse.deltaY = 0#
 
     DIM i AS LONG
     FOR i = MOUSE_BUTTON_FIRST TO MOUSE_BUTTON_LAST
@@ -333,7 +343,9 @@ SUB Input_Update
     DO WHILE _MOUSEINPUT
         __Input.isMouseEvent = _TRUE
 
-        Vector2f_Set _MOUSEX, _MOUSEY, __Input.mse.position
+        __Input.mse.posX = _MOUSEX
+        __Input.mse.posY = _MOUSEY
+        Vector2f_Set __Input.mse.posX, __Input.mse.posY, __Input.mse.position
         __Input.mse.scrollWheelValue = __Input.mse.scrollWheelValue + _MOUSEWHEEL
 
         FOR i = MOUSE_BUTTON_FIRST TO MOUSE_BUTTON_LAST
@@ -356,6 +368,8 @@ SUB Input_Update
     LOOP
 
     ' Compute mouse delta for the frame
+    __Input.mse.deltaX = __Input.mse.posX - __Input.mse.lastPosX
+    __Input.mse.deltaY = __Input.mse.posY - __Input.mse.lastPosY
     Vector2f_Subtract __Input.mse.position, __Input.mse.lastPosition, __Input.mse.delta
 
     ' 4. Poll Game Controllers via _DEVICEINPUT / _AXIS / _BUTTON (preserves held state across frames)
@@ -370,7 +384,7 @@ SUB Input_Update
             DO WHILE _DEVICEINPUT(gpDev)
                 DIM aIdx AS LONG
                 FOR aIdx = 1 TO maxA
-                    __Input.gp(gpIdx).rawAxis(aIdx) = CSNG(_AXIS(aIdx))
+                    __Input.gp(gpIdx).rawAxis(aIdx) = _AXIS(aIdx)
                 NEXT aIdx
                 DIM bIdx AS LONG
                 FOR bIdx = GAMEPAD_BUTTON_FIRST TO maxB
@@ -391,11 +405,11 @@ SUB Input_Update
                 __Input.gp(gpIdx).dpadX = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(6), __Input.deadzone)
                 __Input.gp(gpIdx).dpadY = __Input_ApplyDeadzone(__Input.gp(gpIdx).rawAxis(7), __Input.deadzone)
             ELSE
-                __Input.gp(gpIdx).dpadX = 0!
-                __Input.gp(gpIdx).dpadY = 0!
+                __Input.gp(gpIdx).dpadX = 0#
+                __Input.gp(gpIdx).dpadY = 0#
             END IF
 
-            IF __Input.gp(gpIdx).stickLX <> 0! _ORELSE __Input.gp(gpIdx).stickLY <> 0! _ORELSE __Input.gp(gpIdx).stickRX <> 0! _ORELSE __Input.gp(gpIdx).stickRY <> 0! _ORELSE __Input.gp(gpIdx).dpadX <> 0! _ORELSE __Input.gp(gpIdx).dpadY <> 0! THEN
+            IF __Input.gp(gpIdx).stickLX <> 0# _ORELSE __Input.gp(gpIdx).stickLY <> 0# _ORELSE __Input.gp(gpIdx).stickRX <> 0# _ORELSE __Input.gp(gpIdx).stickRY <> 0# _ORELSE __Input.gp(gpIdx).dpadX <> 0# _ORELSE __Input.gp(gpIdx).dpadY <> 0# THEN
                 __Input.isGamepadEvent = _TRUE
             END IF
 
@@ -414,12 +428,12 @@ SUB Input_Update
             NEXT b
         ELSE
             __Input.gp(gpIdx).isConnected = _FALSE
-            __Input.gp(gpIdx).stickLX = 0!
-            __Input.gp(gpIdx).stickLY = 0!
-            __Input.gp(gpIdx).stickRX = 0!
-            __Input.gp(gpIdx).stickRY = 0!
-            __Input.gp(gpIdx).dpadX = 0!
-            __Input.gp(gpIdx).dpadY = 0!
+            __Input.gp(gpIdx).stickLX = 0#
+            __Input.gp(gpIdx).stickLY = 0#
+            __Input.gp(gpIdx).stickRX = 0#
+            __Input.gp(gpIdx).stickRY = 0#
+            __Input.gp(gpIdx).dpadX = 0#
+            __Input.gp(gpIdx).dpadY = 0#
         END IF
     NEXT gpIdx
 
@@ -440,15 +454,15 @@ SUB Input_Update
     END IF
 
     ' 6. Synthesize Discrete TUI Navigation Pulses (Left Stick + D-Pad with held auto-repeat)
-    DIM sLX AS SINGLE: sLX = __Input.gp(1).stickLX
-    DIM sLY AS SINGLE: sLY = __Input.gp(1).stickLY
-    DIM dX AS SINGLE: dX = __Input.gp(1).dpadX
-    DIM dY AS SINGLE: dY = __Input.gp(1).dpadY
+    DIM sLX AS DOUBLE: sLX = __Input.gp(1).stickLX
+    DIM sLY AS DOUBLE: sLY = __Input.gp(1).stickLY
+    DIM dX AS DOUBLE: dX = __Input.gp(1).dpadX
+    DIM dY AS DOUBLE: dY = __Input.gp(1).dpadY
 
-    DIM heldUp AS _BYTE: heldUp = (sLY < -0.5! _ORELSE dY < -0.5!)
-    DIM heldDown AS _BYTE: heldDown = (sLY > 0.5! _ORELSE dY > 0.5!)
-    DIM heldLeft AS _BYTE: heldLeft = (sLX < -0.5! _ORELSE dX < -0.5!)
-    DIM heldRight AS _BYTE: heldRight = (sLX > 0.5! _ORELSE dX > 0.5!)
+    DIM heldUp AS _BYTE: heldUp = (sLY < -0.5# _ORELSE dY < -0.5#)
+    DIM heldDown AS _BYTE: heldDown = (sLY > 0.5# _ORELSE dY > 0.5#)
+    DIM heldLeft AS _BYTE: heldLeft = (sLX < -0.5# _ORELSE dX < -0.5#)
+    DIM heldRight AS _BYTE: heldRight = (sLX > 0.5# _ORELSE dX > 0.5#)
     DIM nowTick AS _INTEGER64: nowTick = Time_GetTicks
 
     DIM gpUp AS _BYTE: gpUp = __Input_EvalNavRepeat(heldUp, __Input.gpHeldUp, __Input.gpNextTickUp, nowTick)
@@ -572,15 +586,15 @@ FUNCTION Input_HasMouseEvent%%
 END FUNCTION
 
 ''' @brief Returns the current mouse X coordinate.
-FUNCTION Input_GetMouseX!
+FUNCTION Input_GetMouseX () AS DOUBLE
     SHARED __Input AS __Input
-    Input_GetMouseX = __Input.mse.position.x
+    Input_GetMouseX = __Input.mse.posX
 END FUNCTION
 
 ''' @brief Returns the current mouse Y coordinate.
-FUNCTION Input_GetMouseY!
+FUNCTION Input_GetMouseY () AS DOUBLE
     SHARED __Input AS __Input
-    Input_GetMouseY = __Input.mse.position.y
+    Input_GetMouseY = __Input.mse.posY
 END FUNCTION
 
 ''' @brief Gets the current mouse position in a Vector2f.
@@ -597,15 +611,15 @@ SUB Input_GetMousePositionXY (x AS SINGLE, y AS SINGLE)
 END SUB
 
 ''' @brief Returns the mouse X movement delta since the last frame.
-FUNCTION Input_GetMouseDeltaX!
+FUNCTION Input_GetMouseDeltaX () AS DOUBLE
     SHARED __Input AS __Input
-    Input_GetMouseDeltaX = __Input.mse.delta.x
+    Input_GetMouseDeltaX = __Input.mse.deltaX
 END FUNCTION
 
 ''' @brief Returns the mouse Y movement delta since the last frame.
-FUNCTION Input_GetMouseDeltaY!
+FUNCTION Input_GetMouseDeltaY () AS DOUBLE
     SHARED __Input AS __Input
-    Input_GetMouseDeltaY = __Input.mse.delta.y
+    Input_GetMouseDeltaY = __Input.mse.deltaY
 END FUNCTION
 
 ''' @brief Gets the mouse movement delta vector.
@@ -622,20 +636,20 @@ SUB Input_GetMouseDeltaXY (dx AS SINGLE, dy AS SINGLE)
 END SUB
 
 ''' @brief Returns the accumulated mouse scroll wheel delta for the frame.
-FUNCTION Input_GetMouseScrollWheelValue!
+FUNCTION Input_GetMouseScrollWheelValue () AS DOUBLE
     SHARED __Input AS __Input
     Input_GetMouseScrollWheelValue = __Input.mse.scrollWheelValue
 END FUNCTION
 
 ''' @brief Alias of Input_GetMouseScrollWheelValue.
-FUNCTION Input_GetMouseWheel!
+FUNCTION Input_GetMouseWheel () AS DOUBLE
     Input_GetMouseWheel = Input_GetMouseScrollWheelValue
 END FUNCTION
 
 ''' @brief Explicitly consumes the accumulated mouse scroll wheel delta for the rest of the frame.
 SUB Input_ConsumeMouseScrollWheel
     SHARED __Input AS __Input
-    __Input.mse.scrollWheelValue = 0!
+    __Input.mse.scrollWheelValue = 0#
 END SUB
 
 ''' @brief Checks if a mouse button is currently held down.
@@ -802,7 +816,7 @@ FUNCTION Input_IsGamepadConnected%% (gamepadIndex AS LONG)
 END FUNCTION
 
 ''' @brief Returns the normalized left stick X axis [-1.0, 1.0].
-FUNCTION Input_GetGamepadStickLX! (gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadStickLX (gamepadIndex AS LONG) AS DOUBLE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 THEN
         Input_GetGamepadStickLX = __Input.gp(gamepadIndex).stickLX
@@ -810,7 +824,7 @@ FUNCTION Input_GetGamepadStickLX! (gamepadIndex AS LONG)
 END FUNCTION
 
 ''' @brief Returns the normalized left stick Y axis [-1.0, 1.0].
-FUNCTION Input_GetGamepadStickLY! (gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadStickLY (gamepadIndex AS LONG) AS DOUBLE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 THEN
         Input_GetGamepadStickLY = __Input.gp(gamepadIndex).stickLY
@@ -818,7 +832,7 @@ FUNCTION Input_GetGamepadStickLY! (gamepadIndex AS LONG)
 END FUNCTION
 
 ''' @brief Returns the normalized right stick X axis [-1.0, 1.0].
-FUNCTION Input_GetGamepadStickRX! (gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadStickRX (gamepadIndex AS LONG) AS DOUBLE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 THEN
         Input_GetGamepadStickRX = __Input.gp(gamepadIndex).stickRX
@@ -826,7 +840,7 @@ FUNCTION Input_GetGamepadStickRX! (gamepadIndex AS LONG)
 END FUNCTION
 
 ''' @brief Returns the normalized right stick Y axis [-1.0, 1.0].
-FUNCTION Input_GetGamepadStickRY! (gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadStickRY (gamepadIndex AS LONG) AS DOUBLE
     SHARED __Input AS __Input
     IF gamepadIndex >= 1 _ANDALSO gamepadIndex <= 2 THEN
         Input_GetGamepadStickRY = __Input.gp(gamepadIndex).stickRY
@@ -852,7 +866,7 @@ SUB Input_GetGamepadStickR (vec AS Vector2f, gamepadIndex AS LONG)
 END SUB
 
 ''' @brief Gets a gamepad axis value by axis index (GAMEPAD_AXIS_*).
-FUNCTION Input_GetGamepadAxis! (axisIndex AS LONG, gamepadIndex AS LONG)
+FUNCTION Input_GetGamepadAxis (axisIndex AS LONG, gamepadIndex AS LONG) AS DOUBLE
     SELECT CASE axisIndex
         CASE GAMEPAD_AXIS_LX
             Input_GetGamepadAxis = Input_GetGamepadStickLX(gamepadIndex)
@@ -899,13 +913,13 @@ FUNCTION Input_WasGamepadButtonReleased%% (buttonIndex AS LONG, gamepadIndex AS 
 END FUNCTION
 
 ''' @brief Sets the analog stick deadzone (clamped between 0.0 and 0.99).
-SUB Input_SetGamepadDeadzone (deadzone AS SINGLE)
+SUB Input_SetGamepadDeadzone (deadzone AS DOUBLE)
     SHARED __Input AS __Input
-    __Input.deadzone = _CLAMP(deadzone, 0!, 0.99!)
+    __Input.deadzone = _CLAMP(deadzone, 0#, 0.99#)
 END SUB
 
 ''' @brief Returns the current analog stick deadzone.
-FUNCTION Input_GetGamepadDeadzone!
+FUNCTION Input_GetGamepadDeadzone () AS DOUBLE
     SHARED __Input AS __Input
     Input_GetGamepadDeadzone = __Input.deadzone
 END FUNCTION
@@ -914,9 +928,9 @@ END FUNCTION
 FUNCTION Input_GetControllerAxis% (axis AS INTEGER)
     SHARED __Input AS __Input
     IF axis = 0 THEN
-        Input_GetControllerAxis = CINT((__Input.gp(1).stickLX * 126.5!) + 127.5!)
+        Input_GetControllerAxis = CINT((__Input.gp(1).stickLX * 126.5#) + 127.5#)
     ELSEIF axis = 1 THEN
-        Input_GetControllerAxis = CINT((__Input.gp(1).stickLY * 126.5!) + 127.5!)
+        Input_GetControllerAxis = CINT((__Input.gp(1).stickLY * 126.5#) + 127.5#)
     ELSE
         Input_GetControllerAxis = 127
     END IF

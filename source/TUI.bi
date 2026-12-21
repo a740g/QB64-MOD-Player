@@ -144,6 +144,12 @@ TYPE __TUI_Context
     inModal AS _BYTE ' True while currently executing inside the modal dialog
     modalFirstWidgetId AS LONG ' First widget ID registered inside active modal
     modalLastWidgetId AS LONG ' Last widget ID registered inside active modal
+    wheelAccumProgress AS DOUBLE ' Sub-step wheel accumulator for TUI_ProgressBar
+    wheelAccumProgressId AS LONG ' Widget ID owning wheelAccumProgress
+    wheelAccumV AS DOUBLE ' Sub-step wheel accumulator for TUI_ScrollBarVEx
+    wheelAccumVId AS LONG ' Widget ID owning wheelAccumV
+    wheelAccumH AS DOUBLE ' Sub-step wheel accumulator for TUI_ScrollBarHEx
+    wheelAccumHId AS LONG ' Widget ID owning wheelAccumH
 END TYPE
 
 DIM __TUI AS __TUI_Context
@@ -262,6 +268,27 @@ SUB TUI_ConsumeClick
     __TUI.mouseClickedL = _FALSE
     Input_ConsumeMouseButtonClick MOUSE_BUTTON_LEFT
 END SUB
+
+''' @brief Accumulates fractional mouse wheel deltas for integer-stepped widgets and returns whole steps to apply.
+''' @param accum Carried fractional remainder (in step units) for the active widget.
+''' @param accumId Widget ID currently owning accum.
+''' @param widgetId Current widget ID.
+''' @param delta Raw wheel delta (DOUBLE precision from _MOUSEWHEEL).
+''' @param scale Steps per full wheel notch (e.g. 1.0 for progress bars, 3.0 for scrollbars).
+''' @return Whole signed steps to apply this frame.
+FUNCTION __TUI_AccumulateWheelSteps (accum AS DOUBLE, accumId AS LONG, widgetId AS LONG, delta AS DOUBLE, scale AS DOUBLE) AS LONG
+    IF widgetId <> accumId THEN
+        accum = 0#
+        accumId = widgetId
+    END IF
+    IF delta <> 0# _ANDALSO ((accum > 0# _ANDALSO delta < 0#) _ORELSE (accum < 0# _ANDALSO delta > 0#)) THEN
+        accum = 0#
+    END IF
+    accum = accum + delta * scale
+    DIM steps AS LONG: steps = FIX(accum)
+    accum = accum - CDBL(steps)
+    __TUI_AccumulateWheelSteps = steps
+END FUNCTION
 
 ''' @brief Configures modal dialog state for the current TUI frame.
 ''' @param active _TRUE if a modal dialog is presented, _FALSE otherwise.
@@ -803,9 +830,15 @@ FUNCTION TUI_ProgressBar& (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, ma
     ' Keyboard & wheel navigation when hovered or focused
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
     IF ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT __TUI_IsInputBlockedByModal _ANDALSO maxVal > 0! THEN
-        DIM pbWheel AS SINGLE: pbWheel = Input_GetMouseScrollWheelValue
-        IF pbWheel <> 0! THEN
-            targetVal = _CLAMP(CLNG(curVal) + _IIF(pbWheel > 0!, 1, -1), 0, CLNG(maxVal))
+        DIM pbWheel AS DOUBLE: pbWheel = Input_GetMouseScrollWheelValue
+        IF pbWheel <> 0# THEN
+            DIM pbSteps AS LONG: pbSteps = __TUI_AccumulateWheelSteps(__TUI.wheelAccumProgress, __TUI.wheelAccumProgressId, thisId, pbWheel, 1#)
+            IF pbSteps <> 0 THEN
+                targetVal = _CLAMP(CLNG(curVal) + pbSteps, 0, CLNG(maxVal))
+                IF (pbSteps < 0 _ANDALSO targetVal = 0) _ORELSE (pbSteps > 0 _ANDALSO targetVal = CLNG(maxVal)) THEN
+                    __TUI.wheelAccumProgress = 0#
+                END IF
+            END IF
             Input_ConsumeMouseScrollWheel
         END IF
 
@@ -1043,9 +1076,9 @@ FUNCTION TUI_Slider! (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal 
     ' Keyboard & mouse wheel navigation (Left/Right arrow nudge, Home/End, PageUp/PageDown, Wheel)
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
     IF ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
-        DIM slWheel AS SINGLE: slWheel = Input_GetMouseScrollWheelValue
-        IF slWheel <> 0! THEN
-            updatedVal = _CLAMP(curVal + slWheel * stepSize, minVal, maxVal)
+        DIM slWheel AS DOUBLE: slWheel = Input_GetMouseScrollWheelValue
+        IF slWheel <> 0# THEN
+            updatedVal = _CLAMP(CDBL(curVal) + slWheel * CDBL(stepSize), CDBL(minVal), CDBL(maxVal))
             Input_ConsumeMouseScrollWheel
         END IF
 
@@ -1970,9 +2003,15 @@ FUNCTION TUI_ScrollBarVEx& (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pag
     IF NOT isDisabled THEN
         IF isClientHovered THEN
             ' Plain mouse wheel scrolls vertically (Shift+Wheel is reserved for paired horizontal scrollbar)
-            DIM wheel AS SINGLE: wheel = Input_GetMouseScrollWheelValue
-            IF wheel <> 0! _ANDALSO NOT Input_IsShiftDown THEN
-                curOffset = _CLAMP(curOffset - CLNG(wheel * 3!), 1, maxOffset)
+            DIM wheel AS DOUBLE: wheel = Input_GetMouseScrollWheelValue
+            IF wheel <> 0# _ANDALSO NOT Input_IsShiftDown THEN
+                DIM sbVSteps AS LONG: sbVSteps = __TUI_AccumulateWheelSteps(__TUI.wheelAccumV, __TUI.wheelAccumVId, thisId, wheel, 3#)
+                IF sbVSteps <> 0 THEN
+                    curOffset = _CLAMP(curOffset + sbVSteps, 1, maxOffset)
+                    IF (sbVSteps < 0 _ANDALSO curOffset = 1) _ORELSE (sbVSteps > 0 _ANDALSO curOffset = maxOffset) THEN
+                        __TUI.wheelAccumV = 0#
+                    END IF
+                END IF
                 Input_ConsumeMouseScrollWheel
             END IF
 
@@ -2198,9 +2237,15 @@ FUNCTION TUI_ScrollBarHEx& (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pag
     IF NOT isDisabled THEN
         IF isBarHovered _ORELSE isClientHovered THEN
             ' Consumes Shift+Wheel over paired panes, plain wheel directly on bar, or plain wheel on H-only panes
-            DIM wheel AS SINGLE: wheel = Input_GetMouseScrollWheelValue
-            IF wheel <> 0! THEN
-                curOffset = _CLAMP(curOffset - CLNG(wheel * 3!), 1, maxOffset)
+            DIM wheel AS DOUBLE: wheel = Input_GetMouseScrollWheelValue
+            IF wheel <> 0# THEN
+                DIM sbHSteps AS LONG: sbHSteps = __TUI_AccumulateWheelSteps(__TUI.wheelAccumH, __TUI.wheelAccumHId, thisId, wheel, 3#)
+                IF sbHSteps <> 0 THEN
+                    curOffset = _CLAMP(curOffset + sbHSteps, 1, maxOffset)
+                    IF (sbHSteps < 0 _ANDALSO curOffset = 1) _ORELSE (sbHSteps > 0 _ANDALSO curOffset = maxOffset) THEN
+                        __TUI.wheelAccumH = 0#
+                    END IF
+                END IF
                 Input_ConsumeMouseScrollWheel
             END IF
 

@@ -4580,12 +4580,12 @@ END SUB
 ''' @brief Tests for Input.bi functionality.
 SUB Test_Input
     TEST_CASE_BEGIN "Input: Deadzone configuration"
-    Input_SetGamepadDeadzone 0.25!
-    TEST_CHECK Input_GetGamepadDeadzone = 0.25!, "Deadzone set to 0.25"
-    Input_SetGamepadDeadzone -0.5!
-    TEST_CHECK Input_GetGamepadDeadzone = 0!, "Negative deadzone clamps to 0.0"
-    Input_SetGamepadDeadzone 1.5!
-    TEST_CHECK Input_GetGamepadDeadzone = 0.99!, "Excessive deadzone clamps to 0.99"
+    Input_SetGamepadDeadzone 0.25#
+    TEST_CHECK Input_GetGamepadDeadzone = 0.25#, "Deadzone set to 0.25"
+    Input_SetGamepadDeadzone -0.5#
+    TEST_CHECK Input_GetGamepadDeadzone = 0#, "Negative deadzone clamps to 0.0"
+    Input_SetGamepadDeadzone 1.5#
+    TEST_CHECK Input_GetGamepadDeadzone = 0.99#, "Excessive deadzone clamps to 0.99"
     Input_SetGamepadDeadzone GAMEPAD_AXIS_DEADZONE_DEFAULT
     TEST_CHECK Input_GetGamepadDeadzone = GAMEPAD_AXIS_DEADZONE_DEFAULT, "Reset to default deadzone"
     TEST_CASE_END
@@ -5779,13 +5779,13 @@ SUB Test_TUI
     TEST_CHECK hKeyRes = 2, "TUI_ScrollBarHEx Down increments offset on H-only pane"
     TUI_End
 
-    ' 5. Dual-scrollbar wheel consumption: plain wheel goes to V only
+    ' 5. Dual-scrollbar wheel consumption: plain wheel goes to V only (_MOUSEWHEEL > 0 = scroll down)
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
-    __Input.mse.scrollWheelValue = -1!
+    __Input.mse.scrollWheelValue = 1!
     DIM dV AS LONG: dV = TUI_ScrollBarVEx(30, 5, 10, 1, 5, 20, 10, 21)
     DIM dH AS LONG: dH = TUI_ScrollBarHEx(10, 15, 20, 1, 8, 32, 5, 11)
-    TEST_CHECK dV = 4, "V-scrollbar consumes plain mouse wheel (3 lines)"
+    TEST_CHECK dV = 4, "V-scrollbar consumes plain mouse wheel down (3 lines)"
     TEST_CHECK dH = 1, "Paired H-scrollbar does not double-consume plain wheel"
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Wheel delta consumed after V-scrollbar handles it"
     TUI_End
@@ -5814,7 +5814,7 @@ SUB Test_TUI
     TEST_CHECK lvSel = 3, "ListViewEx End jumps to last item when totalItems <= h"
     TUI_End
 
-    ' 7. TUI_ProgressBar and TUI_Slider wheel and Home/End
+    ' 7. TUI_ProgressBar and TUI_Slider wheel and Home/End (spatial/Win32: _MOUSEWHEEL > 0 = down/right)
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_END
@@ -5822,11 +5822,60 @@ SUB Test_TUI
     TEST_CHECK pbEnd = 15, "TUI_ProgressBar End jumps to maxVal"
     TUI_End
     TUI_Begin
-    Vector2f_Set 86!, 10!, __TUI.mousePos
+    Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 1!
+    DIM pbWheel AS LONG: pbWheel = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    TEST_CHECK pbWheel = 3, "TUI_ProgressBar wheel down moves right (increments value)"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "TUI_ProgressBar consumes mouse wheel delta"
+    TUI_End
+    TUI_Begin
+    Vector2f_Set 86!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = 1#
     DIM slWheel AS SINGLE: slWheel = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!, "VOL")
-    TEST_CHECK slWheel > 0.5!, "TUI_Slider mouse wheel adjusts value upward"
-    TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "TUI_Slider consumes mouse wheel delta"
+    TEST_CHECK slWheel > 0.5!, "TUI_Slider mouse wheel down moves right (increases value)"
+    TEST_CHECK Input_GetMouseScrollWheelValue = 0#, "TUI_Slider consumes mouse wheel delta"
+    TUI_End
+
+    ' 7b. Fractional and high-intensity DOUBLE wheel accumulation
+    __Input.mse.scrollWheelValue = 0.1234567890123#
+    TEST_CHECK ABS(Input_GetMouseScrollWheelValue - 0.1234567890123#) < 0.000000000001#, "Input wheel preserves DOUBLE precision"
+    Input_ConsumeMouseScrollWheel
+    DIM accV AS LONG: accV = 1
+    DIM accF AS LONG
+    FOR accF = 1 TO 4
+        TUI_Begin
+        Vector2f_Set 15!, 10!, __TUI.mousePos
+        __Input.mse.scrollWheelValue = 0.1#
+        accV = TUI_ScrollBarVEx(30, 5, 10, accV, 5, 20, 10, 21)
+        TEST_CHECK Input_GetMouseScrollWheelValue = 0#, "Scrollbar consumes fractional wheel delta"
+        TUI_End
+    NEXT accF
+    TEST_CHECK accV = 2, "Four 0.1 wheel deltas accumulate to 1 vertical scroll step (0.1 * 3 * 4 = 1.2)"
+    TUI_Begin
+    Vector2f_Set 15!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = -2#
+    accV = TUI_ScrollBarVEx(30, 5, 10, 10, 5, 20, 10, 21)
+    TEST_CHECK accV = 4, "Wheel reversal resets accumulator and scales -2 notch to -6 lines"
+    TUI_End
+    DIM accP AS LONG: accP = 2
+    DIM pbRet AS LONG
+    TUI_Begin
+    Vector2f_Set 55!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = 0.5#
+    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!, "POS:")
+    TUI_End
+    TEST_CHECK pbRet = -1, "First 0.5 wheel delta does not trigger progress step yet"
+    TUI_Begin
+    Vector2f_Set 55!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = 0.5#
+    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!, "POS:")
+    TUI_End
+    TEST_CHECK pbRet = 3, "Two 0.5 wheel deltas accumulate to 1 progress step"
+    TUI_Begin
+    Vector2f_Set 55!, 10!, __TUI.mousePos
+    __Input.mse.scrollWheelValue = 3#
+    accP = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    TEST_CHECK accP = 5, "ProgressBar scales wheel intensity (+3 notches -> +3 steps)"
     TUI_End
 
     ' 8. TUI_TabBarEx Left/Right/Home/End skips disabled tabs when focused
@@ -6620,10 +6669,10 @@ SUB Test_UI_Views
     DIM chOff AS LONG: chOff = 0
     TUI_Begin
     Vector2f_Set 50!, 60!, __TUI.mousePos ' Inside Tracker pattern grid (rows 10..87)
-    __Input.mse.scrollWheelValue = -1!
+    __Input.mse.scrollWheelValue = 1!
     DIM visCh AS LONG: visCh = __UI_DrawChannelScrollHeader(16, 8, chOff, 10, 78)
     TEST_CHECK visCh = 8, "Visible channels clamped to 8"
-    TEST_CHECK chOff = 3, "Mouse wheel over Tracker grid scrolls H-scrollbar by 3 channels"
+    TEST_CHECK chOff = 3, "Mouse wheel down over Tracker grid scrolls H-scrollbar right by 3 channels"
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Tracker grid wheel consumed by H-scrollbar"
     TUI_End
     TEST_CASE_END
