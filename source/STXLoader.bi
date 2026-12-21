@@ -259,7 +259,7 @@ FUNCTION STXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                 ELSEIF rawN = 255 THEN
                     nNote = __MODPLAYER_NOTE_NONE
                 ELSE
-                    nNote = _CLAMP(36 + _SHR(rawN, 4) * 12 + (rawN AND &HF), 0, __MODPLAYER_NOTE_NONE - 1)
+                    nNote = _CLAMP(24 + _SHR(rawN, 4) * 12 + (rawN AND &HF), 0, __MODPLAYER_NOTE_NONE - 1)
                 END IF
             END IF
 

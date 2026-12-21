@@ -198,8 +198,9 @@ SUB __PSMLoader_TranslateEffect16 (fx AS _UNSIGNED _BYTE, p1 AS _UNSIGNED _BYTE,
             dst.effect = __MODPLAYER_FX_ARPEGGIO: dst.operand = p1
         CASE 71 ' Set finetune
             dst.effect = __MODPLAYER_FX_EXT: dst.operand = &H50 OR (p1 AND &H0F)
-        CASE 72 ' Set balance/pan
-            dst.effect = __MODPLAYER_FX_PANNING_8: dst.operand = _SHL(p1 AND &H0F, 4) OR (p1 AND &H0F)
+        CASE 72 ' Set balance/pan (PSM16: 15 = left, 0 = right)
+            DIM invPan16 AS _UNSIGNED _BYTE: invPan16 = 15 - (p1 AND &H0F)
+            dst.effect = __MODPLAYER_FX_PANNING_8: dst.operand = _SHL(invPan16, 4) OR invPan16
     END SELECT
 END SUB
 
@@ -426,7 +427,7 @@ FUNCTION __PSMLoader_LoadIFF%% (player AS MODPlayer, buffer AS STRING)
         IF dLpe < 0 THEN dLpe = 0
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 2 ' skip 2
         IF isSinaria THEN StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' finetune byte
-        DIM dVol AS _UNSIGNED _BYTE: dVol = _CLAMP(StringFile_ReadByte(memFile) \ 2 + 1, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+        DIM dVol AS _UNSIGNED _BYTE: dVol = _CLAMP((CLNG(_MIN(StringFile_ReadByte(memFile), 127)) + 1) \ 2, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 4 ' skip 4
         DIM dRate AS _UNSIGNED INTEGER: dRate = StringFile_ReadInteger(memFile)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 16 ' reserved
@@ -499,9 +500,9 @@ FUNCTION __PSMLoader_LoadIFF%% (player AS MODPlayer, buffer AS STRING)
                     IF validCh THEN
                         DIM nVal AS LONG
                         IF isSinaria THEN
-                            nVal = CLNG(rawNote) + 36
+                            nVal = CLNG(rawNote) + 24
                         ELSE
-                            nVal = CLNG(_SHR(rawNote, 4)) * 12 + CLNG(rawNote AND &H0F) + 13
+                            nVal = CLNG(_SHR(rawNote, 4)) * 12 + CLNG(rawNote AND &H0F) + 1
                         END IF
                         player.pattern(p).note(r, pChan).note = _CLAMP(nVal, 0, __MODPLAYER_NOTE_NONE - 1)
                     END IF
@@ -514,7 +515,7 @@ FUNCTION __PSMLoader_LoadIFF%% (player AS MODPlayer, buffer AS STRING)
                 IF (flag AND &H20) <> 0 _ANDALSO StringFile_GetPosition(memFile) < rowEnd THEN
                     DIM rawVol AS _UNSIGNED _BYTE: rawVol = StringFile_ReadByte(memFile)
                     rowLen = rowLen - 1
-                    IF validCh THEN player.pattern(p).note(r, pChan).volume = _CLAMP(rawVol \ 2 + 1, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+                    IF validCh THEN player.pattern(p).note(r, pChan).volume = _CLAMP((CLNG(_MIN(rawVol, 127)) + 1) \ 2, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
                 END IF
                 IF (flag AND &H10) <> 0 _ANDALSO StringFile_GetPosition(memFile) + 2 <= rowEnd THEN
                     DIM fxt AS _UNSIGNED _BYTE: fxt = StringFile_ReadByte(memFile)
@@ -592,6 +593,8 @@ FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
     DIM songTitle AS STRING: songTitle = StringFile_ReadString(memFile, 60)
     DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
     IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
+    DIM eofPos AS LONG: eofPos = INSTR(songTitle, CHR$(&H1A))
+    IF eofPos > 0 THEN songTitle = LEFT$(songTitle, eofPos - 1)
     songTitle = _TRIM$(songTitle)
 
     DIM songType AS _UNSIGNED _BYTE: songType = StringFile_ReadByte(memFile)
@@ -657,7 +660,11 @@ FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
         DIM chPan AS _UNSIGNED _BYTE: chPan = 128
         IF StringFile_GetPosition(memFile) < fileSize THEN
             DIM rawPan AS _UNSIGNED _BYTE: rawPan = StringFile_ReadByte(memFile)
-            IF rawPan < 16 THEN chPan = _SHL(rawPan, 4) OR rawPan
+            ' PSM16 panning is inverted: 15 = left, 0 = right
+            IF rawPan < 16 THEN
+                DIM invChPan AS _UNSIGNED _BYTE: invChPan = 15 - rawPan
+                chPan = _SHL(invChPan, 4) OR invChPan
+            END IF
         END IF
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
         player.channel(ch).defaultPanning = chPan
@@ -687,7 +694,7 @@ FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
         DIM sLen AS _UNSIGNED LONG: sLen = StringFile_ReadLong(memFile)
         DIM sLps AS _UNSIGNED LONG: sLps = StringFile_ReadLong(memFile)
         DIM sLpe AS _UNSIGNED LONG: sLpe = StringFile_ReadLong(memFile)
-        StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' finetune
+        DIM sFt AS _UNSIGNED _BYTE: sFt = StringFile_ReadByte(memFile) ' low nibble=MOD finetune, high nibble=transpose (7=center)
         DIM sVol AS _UNSIGNED _BYTE: sVol = _MIN(StringFile_ReadByte(memFile), __MODPLAYER_INSTRUMENT_VOLUME_MAX)
         DIM sC2 AS _UNSIGNED INTEGER: sC2 = StringFile_ReadInteger(memFile)
 
@@ -696,8 +703,11 @@ FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
             loadedInst(dst) = _TRUE
             player.instrument(dst).caption = _TRIM$(iDesc)
             player.instrument(dst).subtype = __MODPLAYER_INSTRUMENT_PCM
-            player.instrument(dst).c2Spd = sC2
-            IF player.instrument(dst).c2Spd = 0 THEN player.instrument(dst).c2Spd = 8363
+            DIM effC2 AS DOUBLE: effC2 = sC2
+            IF effC2 <= 0# THEN effC2 = 8363#
+            DIM ftSteps AS LONG: ftSteps = CLNG(sFt XOR &H08) - &H78
+            IF ftSteps <> 0 THEN effC2 = effC2 * (2# ^ (CDbl(ftSteps) / 192#))
+            player.instrument(dst).c2Spd = _CLAMP(CLNG(effC2 + 0.5#), 1, 65535)
             player.instrument(dst).volume = sVol
             player.instrument(dst).bytesPerSample = 1
             player.instrument(dst).channels = 1
@@ -758,11 +768,11 @@ FUNCTION __PSMLoader_LoadMASI16%% (player AS MODPlayer, buffer AS STRING)
                 DIM pCh AS LONG: pCh = b AND &H0F
                 IF pCh >= CLNG(numChans) THEN EXIT FUNCTION
                 IF (b AND &H80) <> 0 _ANDALSO StringFile_GetPosition(memFile) + 2 <= patEnd THEN
-                    player.pattern(p).note(r, pCh).note = _CLAMP(CLNG(StringFile_ReadByte(memFile)) + 36, 0, __MODPLAYER_NOTE_NONE - 1)
+                    player.pattern(p).note(r, pCh).note = _CLAMP(CLNG(StringFile_ReadByte(memFile)) + 23, 0, __MODPLAYER_NOTE_NONE - 1)
                     player.pattern(p).note(r, pCh).instrument = StringFile_ReadByte(memFile)
                 END IF
                 IF (b AND &H40) <> 0 _ANDALSO StringFile_GetPosition(memFile) < patEnd THEN
-                    player.pattern(p).note(r, pCh).volume = _MIN(CLNG(StringFile_ReadByte(memFile)) + 1, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+                    player.pattern(p).note(r, pCh).volume = _MIN(StringFile_ReadByte(memFile), __MODPLAYER_INSTRUMENT_VOLUME_MAX)
                 END IF
                 IF (b AND &H20) <> 0 _ANDALSO StringFile_GetPosition(memFile) + 2 <= patEnd THEN
                     DIM fx AS _UNSIGNED _BYTE: fx = StringFile_ReadByte(memFile)

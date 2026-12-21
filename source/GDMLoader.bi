@@ -330,7 +330,7 @@ FUNCTION GDMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
                 DIM rawIns AS _UNSIGNED _BYTE: rawIns = StringFile_ReadByte(memFile)
                 patLen = patLen - 2
                 IF rawNote > 0 THEN
-                    DIM nVal AS LONG: nVal = 12 + 12 * CLNG(_SHR(rawNote AND &H7F, 4)) + CLNG(rawNote AND &H0F)
+                    DIM nVal AS LONG: nVal = 12 * CLNG(_SHR(rawNote AND &H7F, 4)) + CLNG(rawNote AND &H0F)
                     player.pattern(p).note(r, chIdx).note = _CLAMP(nVal, 0, __MODPLAYER_NOTE_NONE - 1)
                 END IF
                 player.pattern(p).note(r, chIdx).instrument = rawIns

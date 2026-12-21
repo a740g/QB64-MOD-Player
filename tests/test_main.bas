@@ -7356,6 +7356,11 @@ SUB Test_QuickWinLoaders
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/epic pinball - song0.psm"), "Load MASI 16 PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "PS16", "PSM PS16 subtype"
+    TEST_CHECK p.song.caption = "Untitled PSM16", "PSM16 blank title with 0x1A falls back cleanly"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 0).note = 67, "PSM16 note 44 maps to 67 (44 + 23, matching OpenMPT pitch)"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 1).volume = 52, "PSM16 volume 52 preserved without +1 bias"
+    TEST_CHECK p.channel(0).defaultPanning = 187, "PSM16 pan 4 inverts to right (11 * 17 = 187)"
+    TEST_CHECK p.channel(1).defaultPanning = 68, "PSM16 pan 11 inverts to left (4 * 17 = 68)"
     MODPlayer_Finalize p
     TEST_CASE_END
 END SUB
