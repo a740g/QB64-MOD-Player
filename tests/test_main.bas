@@ -120,6 +120,30 @@ SUB Test_AudioConv
     ' Sample 2: delta 2 + table(3) = 5
     TEST_CHECK ASC(adpcmOut, 2) = 5, "Decoded sample 2 = 5"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "AudioConv: DecodeDeltaS8, DecodeDeltaS16, and Convert7BitToS8"
+    DIM d8 AS STRING: d8 = CHR$(10) + CHR$(5) + CHR$(251) + CHR$(120) + CHR$(20)
+    AudioConv_DecodeDeltaS8 d8
+    TEST_CHECK ASC(d8, 1) = 10, "d8(1) = 10"
+    TEST_CHECK ASC(d8, 2) = 15, "d8(2) = 15"
+    TEST_CHECK ASC(d8, 3) = 10, "d8(3) = 10 after -5 delta"
+    TEST_CHECK ASC(d8, 4) = 130, "d8(4) wraps signed byte to -126 (&H82)"
+    TEST_CHECK ASC(d8, 5) = 150, "d8(5) = -106 (&H96)"
+
+    DIM d16 AS STRING: d16 = MKI$(1000) + MKI$(500) + MKI$(-200)
+    AudioConv_DecodeDeltaS16 d16
+    TEST_CHECK CVI(MID$(d16, 1, 2)) = 1000, "d16(1) = 1000"
+    TEST_CHECK CVI(MID$(d16, 3, 2)) = 1500, "d16(2) = 1500"
+    TEST_CHECK CVI(MID$(d16, 5, 2)) = 1300, "d16(3) = 1300"
+
+    DIM s7 AS STRING: s7 = CHR$(0) + CHR$(40) + CHR$(216) + CHR$(64) + CHR$(192)
+    AudioConv_Convert7BitToS8 s7
+    TEST_CHECK ASC(s7, 1) = 0, "7-bit 0 -> 0"
+    TEST_CHECK ASC(s7, 2) = 80, "7-bit +40 -> +80"
+    TEST_CHECK _CAST(_BYTE, ASC(s7, 3)) = -80, "7-bit -40 -> -80"
+    TEST_CHECK _CAST(_BYTE, ASC(s7, 4)) = 127, "7-bit +64 clamps to +127"
+    TEST_CHECK _CAST(_BYTE, ASC(s7, 5)) = -128, "7-bit -64 -> -128"
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for SoftSynth.bi software synthesizer and mixer.
@@ -589,7 +613,7 @@ END SUB
 SUB Test_MODPlayer_MOD
     TEST_CASE_BEGIN "MODPlayer: ProTracker MOD (Enigma.mod)"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Enigma") > 0, "Song caption contains 'Enigma'"
     TEST_CHECK MODPlayer_GetType(player) = "M.K.", "Song subtype is M.K."
     TEST_CHECK ABS(player.song.pcmMasterGain - 0.5!) < 0.01!, "4-channel MOD pcmMasterGain is 0.5"
@@ -634,7 +658,7 @@ SUB Test_MODPlayer_MOD
 
     TEST_CASE_BEGIN "MODPlayer: ProTracker backwards rows (backwards.mod)"
     DIM playerBack AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(playerBack, "mods/backwards.mod"), "Load backwards.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerBack, "mods/mod/backwards.mod"), "Load backwards.mod"
     TEST_CHECK INSTR(MODPlayer_GetName(playerBack), "backwards") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(playerBack) = "M.K.", "Song subtype is M.K."
     TEST_CHECK MODPlayer_GetOrders(playerBack) = 1, "Song has 1 order"
@@ -648,7 +672,7 @@ SUB Test_MODPlayer_MOD
 
     TEST_CASE_BEGIN "MODPlayer: 8-channel MOD attenuation (shop.mod)"
     DIM player8 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player8, "mods/shop.mod"), "Load shop.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player8, "mods/mod/shop.mod"), "Load shop.mod"
     TEST_CHECK player8.song.channels = 8, "Song has 8 channels"
     TEST_CHECK ABS(player8.song.pcmMasterGain - 0.25!) < 0.01!, "8-channel MOD pcmMasterGain is 0.25"
     MODPlayer_Play player8
@@ -663,7 +687,7 @@ END SUB
 SUB Test_MODPlayer_S3M
     TEST_CASE_BEGIN "MODPlayer: Scream Tracker 3 (A Touch of Spring.s3m)"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Touch of Spring") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "SCRM", "Song subtype is SCRM"
     TEST_CHECK MODPlayer_GetOrders(player) > 0, "Order count is greater than 0"
@@ -678,7 +702,7 @@ SUB Test_MODPlayer_S3M
 
     TEST_CASE_BEGIN "MODPlayer: Scream Tracker 3 backwards pattern breaks (BACKWARD.S3M)"
     DIM playerS3MBack AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(playerS3MBack, "mods/BACKWARD.S3M"), "Load BACKWARD.S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerS3MBack, "mods/s3m/BACKWARD.S3M"), "Load BACKWARD.S3M"
     TEST_CHECK INSTR(MODPlayer_GetName(playerS3MBack), "Backwards") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(playerS3MBack) = "SCRM", "Song subtype is SCRM"
     TEST_CHECK MODPlayer_GetOrders(playerS3MBack) = 13, "Song has 13 orders (trailing 255 trimmed)"
@@ -721,7 +745,7 @@ END SUB
 SUB Test_MODPlayer_S3M_Packed
     TEST_CASE_BEGIN "MODPlayer: S3M with ADPCM samples (walkaway_packed.S3M)"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/walkaway_packed.S3M"), "Load walkaway_packed.S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/s3m/walkaway_packed.S3M"), "Load walkaway_packed.S3M"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Walkaway") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "SCRM", "Song subtype is SCRM"
     TEST_CHECK MODPlayer_GetOrders(player) > 0, "Order count is greater than 0"
@@ -739,7 +763,7 @@ END SUB
 SUB Test_MODPlayer_MTM
     TEST_CASE_BEGIN "MODPlayer: MultiTracker (cougarstory-ii.mtm)"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Cougar story") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "MTM1", "Song subtype is MTM1"
     TEST_CHECK ABS(player.song.pcmMasterGain - (48! / 128!)) < 0.01!, "MTM pcmMasterGain is 48/128"
@@ -765,7 +789,7 @@ SUB Test_MODPlayer_Memory
     TEST_CASE_BEGIN "MODPlayer: Load from memory string"
     DIM player AS MODPlayer
     DIM modBuffer AS STRING
-    modBuffer = File_LoadFromDisk("mods/Enigma.mod")
+    modBuffer = File_LoadFromDisk("mods/mod/Enigma.mod")
     TEST_REQUIRE LEN(modBuffer) > 0, "Loaded file into memory string"
 
     TEST_REQUIRE MODPlayer_LoadFromMemory(player, modBuffer), "Load module from memory buffer"
@@ -784,7 +808,7 @@ END SUB
 SUB Test_MODLoader
     TEST_CASE_BEGIN "MODLoader: Load ProTracker MOD directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODLoader_LoadFromDisk(player, "mods/Enigma.mod"), "MODLoader loads Enigma.mod"
+    TEST_REQUIRE MODLoader_LoadFromDisk(player, "mods/mod/Enigma.mod"), "MODLoader loads Enigma.mod"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Enigma") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "M.K.", "Song subtype is M.K."
     TEST_CHECK MODPlayer_GetOrders(player) > 0, "Order count is greater than 0"
@@ -792,7 +816,7 @@ SUB Test_MODLoader
 
     TEST_CASE_BEGIN "MODLoader: Load 15-instrument SoundTracker (.stk / .m15)"
     DIM pSTK AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pSTK, "mods/HumanRaceIVOriginalByRobHubbard.stk"), "Load HumanRaceIVOriginalByRobHubbard.stk via unified loader"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pSTK, "mods/mod/HumanRaceIVOriginalByRobHubbard.stk"), "Load HumanRaceIVOriginalByRobHubbard.stk via unified loader"
     TEST_CHECK MODPlayer_GetType(pSTK) = "MODF", "15-sample subtype is MODF"
     TEST_CHECK pSTK.song.format = MODPLAYER_FORMAT_MOD, "Format is MODPLAYER_FORMAT_MOD"
     TEST_CHECK pSTK.song.channels = 4, "Channel count is 4"
@@ -809,9 +833,9 @@ SUB Test_MODLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MODLoader: Reject incompatible formats"
-    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "MODLoader rejects S3M"
-    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "MODLoader rejects MTM"
-    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/M31.far"), "MODLoader rejects FAR"
+    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "MODLoader rejects S3M"
+    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "MODLoader rejects MTM"
+    TEST_CHECK_FALSE MODLoader_LoadFromDisk(player, "mods/far/M31.far"), "MODLoader rejects FAR"
     MODPlayer_Finalize player
     TEST_CASE_END
 
@@ -865,7 +889,7 @@ SUB Test_MODLoader
     MODPlayer_Finalize pClamp
 
     DIM pAlf AS MODPlayer
-    TEST_REQUIRE MODLoader_LoadFromDisk(pAlf, "mods/alf-theme.mod"), "Load alf-theme.mod"
+    TEST_REQUIRE MODLoader_LoadFromDisk(pAlf, "mods/mod/alf-theme.mod"), "Load alf-theme.mod"
     TEST_CHECK pAlf.instrument(8).length = 558, "alf-theme s9 preserves declared length 558"
     TEST_CHECK pAlf.instrument(8).loopStart = 526 AND pAlf.instrument(8).loopEnd = 558, "alf-theme s9 preserves 32-byte loop (not shrunk to 24 bytes)"
     TEST_CHECK pAlf.instrument(8).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, "alf-theme s9 stays looped"
@@ -873,7 +897,7 @@ SUB Test_MODLoader
     MODPlayer_Finalize pAlf
 
     DIM pSD AS MODPlayer
-    TEST_REQUIRE MODLoader_LoadFromDisk(pSD, "mods/tests/Dj SM - SunDeep.mod"), "Load Dj SM - SunDeep.mod"
+    TEST_REQUIRE MODLoader_LoadFromDisk(pSD, "tests/mods/Dj SM - SunDeep.mod"), "Load Dj SM - SunDeep.mod"
     TEST_CHECK pSD.instrument(3).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "SunDeep s4 space-filled header does not loop when loopStart >= length"
     TEST_CHECK pSD.instrument(3).loopStart = 0 AND pSD.instrument(3).loopEnd = 16448, "SunDeep s4 plays one-shot 0..16448"
     TEST_CHECK pSD.instrument(6).length = 3946, "SunDeep s7 length clamped to 3946 bytes at EOF"
@@ -895,32 +919,32 @@ END SUB
 SUB Test_S3MLoader
     TEST_CASE_BEGIN "S3MLoader: Load Scream Tracker 3 directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE S3MLoader_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "S3MLoader loads S3M"
+    TEST_REQUIRE S3MLoader_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "S3MLoader loads S3M"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Touch of Spring") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "SCRM", "Song subtype is SCRM"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "S3MLoader: Load packed S3M directly"
-    TEST_REQUIRE S3MLoader_LoadFromDisk(player, "mods/walkaway_packed.S3M"), "S3MLoader loads packed S3M"
+    TEST_REQUIRE S3MLoader_LoadFromDisk(player, "mods/s3m/walkaway_packed.S3M"), "S3MLoader loads packed S3M"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Walkaway") > 0, "Song caption matches"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "S3MLoader: Load from memory"
-    DIM s3mBuf AS STRING: s3mBuf = File_LoadFromDisk("mods/A Touch of Spring.s3m")
+    DIM s3mBuf AS STRING: s3mBuf = File_LoadFromDisk("mods/s3m/A Touch of Spring.s3m")
     TEST_REQUIRE S3MLoader_LoadFromMemory(player, s3mBuf), "S3MLoader loads from memory"
     TEST_CHECK MODPlayer_GetType(player) = "SCRM", "Subtype is SCRM"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "S3MLoader: Reject incompatible formats"
-    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/Enigma.mod"), "S3MLoader rejects MOD"
-    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "S3MLoader rejects MTM"
-    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/M31.far"), "S3MLoader rejects FAR"
+    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/mod/Enigma.mod"), "S3MLoader rejects MOD"
+    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "S3MLoader rejects MTM"
+    TEST_CHECK_FALSE S3MLoader_LoadFromDisk(player, "mods/far/M31.far"), "S3MLoader rejects FAR"
     MODPlayer_Finalize player
     TEST_CASE_END
 
     TEST_CASE_BEGIN "S3MLoader: CTGOBLIN empty slots and global/channel volume semantics"
     DIM pGob AS MODPlayer
-    TEST_REQUIRE S3MLoader_LoadFromDisk(pGob, "mods/CTGOBLIN.S3M"), "S3MLoader loads CTGOBLIN.S3M without seeking past EOF"
+    TEST_REQUIRE S3MLoader_LoadFromDisk(pGob, "mods/s3m/CTGOBLIN.S3M"), "S3MLoader loads CTGOBLIN.S3M without seeking past EOF"
     TEST_CHECK pGob.song.globalVolume = 32 AND pGob.song.defaultGlobalVolume = 32, "CTGOBLIN globalVolume is 32"
     TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pGob.synth) - 0.5!) < 0.001!, "CTGOBLIN SoftSynth globalVolume is 0.5"
     TEST_CHECK pGob.instrument(56).subtype = 0 AND pGob.instrument(56).length = 0, "Empty comment slot 56 preserved safely"
@@ -933,21 +957,21 @@ SUB Test_S3MLoader
     MODPlayer_Stop pGob
 
     ' Loading a non-S3M format over CTGOBLIN must reset SoftSynth global volume back to 1.0
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pGob, "mods/Enigma.mod"), "Load Enigma.mod over CTGOBLIN"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pGob, "mods/mod/Enigma.mod"), "Load Enigma.mod over CTGOBLIN"
     TEST_CHECK pGob.song.globalVolume = 64, "MOD resets song globalVolume to 64"
     TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pGob.synth) - 1.0!) < 0.001!, "MOD resets SoftSynth globalVolume to 1.0"
     MODPlayer_Finalize pGob
 
     ' STMLoader applies header globalVol to SoftSynth immediately at load time
     DIM pStmGV AS MODPlayer
-    TEST_REQUIRE STMLoader_LoadFromDisk(pStmGV, "mods/Transf.stm"), "Load Transf.stm (globalVol=43)"
+    TEST_REQUIRE STMLoader_LoadFromDisk(pStmGV, "mods/stm/Transf.stm"), "Load Transf.stm (globalVol=43)"
     TEST_CHECK pStmGV.song.globalVolume = 43 AND pStmGV.song.defaultGlobalVolume = 43, "Transf.stm globalVolume is 43"
     TEST_CHECK ABS(SoftSynth_GetGlobalVolume(pStmGV.synth) - (43! / 64!)) < 0.001!, "Transf.stm SoftSynth globalVolume matches 43/64"
     MODPlayer_Finalize pStmGV
 
     ' Wxy global volume slide & Nxy channel volume slide fine/normal/mixed rules
     DIM pGV AS MODPlayer
-    TEST_REQUIRE S3MLoader_LoadFromDisk(pGV, "mods/CTGOBLIN.S3M"), "Reload CTGOBLIN for Wxy/Nxy tests"
+    TEST_REQUIRE S3MLoader_LoadFromDisk(pGV, "mods/s3m/CTGOBLIN.S3M"), "Reload CTGOBLIN for Wxy/Nxy tests"
     __MODPlayer_SetGlobalVolume pGV, 64
     __MODPlayer_DoS3MGlobalVolumeSlide pGV, 0, &HF2, _TRUE
     TEST_CHECK pGV.song.globalVolume = 62, "WF2 fine down on tick 0 (64->62)"
@@ -1016,21 +1040,21 @@ END SUB
 SUB Test_MTMLoader
     TEST_CASE_BEGIN "MTMLoader: Load MultiTracker directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE MTMLoader_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "MTMLoader loads MTM"
+    TEST_REQUIRE MTMLoader_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "MTMLoader loads MTM"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "Cougar story") > 0, "Song caption matches"
     TEST_CHECK MODPlayer_GetType(player) = "MTM1", "Song subtype is MTM1"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MTMLoader: Load from memory"
-    DIM mtmBuf AS STRING: mtmBuf = File_LoadFromDisk("mods/cougarstory-ii.mtm")
+    DIM mtmBuf AS STRING: mtmBuf = File_LoadFromDisk("mods/mtm/cougarstory-ii.mtm")
     TEST_REQUIRE MTMLoader_LoadFromMemory(player, mtmBuf), "MTMLoader loads from memory"
     TEST_CHECK MODPlayer_GetType(player) = "MTM1", "Subtype is MTM1"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MTMLoader: Reject incompatible formats"
-    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/Enigma.mod"), "MTMLoader rejects MOD"
-    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "MTMLoader rejects S3M"
-    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/M31.far"), "MTMLoader rejects FAR"
+    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/mod/Enigma.mod"), "MTMLoader rejects MOD"
+    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "MTMLoader rejects S3M"
+    TEST_CHECK_FALSE MTMLoader_LoadFromDisk(player, "mods/far/M31.far"), "MTMLoader rejects FAR"
     MODPlayer_Finalize player
     TEST_CASE_END
 END SUB
@@ -1039,7 +1063,7 @@ END SUB
 SUB Test_FARLoader
     TEST_CASE_BEGIN "FARLoader: Load Farandole Composer directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE FARLoader_LoadFromDisk(player, "mods/M31.far"), "FARLoader loads M31.far"
+    TEST_REQUIRE FARLoader_LoadFromDisk(player, "mods/far/M31.far"), "FARLoader loads M31.far"
     TEST_CHECK INSTR(MODPlayer_GetName(player), "M31") > 0, "Song caption matches"
     TEST_CHECK INSTR(player.song.comment, _STR_CRLF) > 0, "M31 comment contains linebreaks"
     TEST_CHECK INSTR(player.song.comment, "S-U-P-E-R-H-O-U-S-E") > 0, "M31 comment text contains S-U-P-E-R-H-O-U-S-E"
@@ -1053,7 +1077,7 @@ SUB Test_FARLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "FARLoader: Load from memory"
-    DIM farBuf AS STRING: farBuf = File_LoadFromDisk("mods/M31.far")
+    DIM farBuf AS STRING: farBuf = File_LoadFromDisk("mods/far/M31.far")
     TEST_REQUIRE FARLoader_LoadFromMemory(player, farBuf), "FARLoader loads from memory"
     TEST_CHECK MODPlayer_GetType(player) = "FAR", "Subtype is FAR"
     TEST_CHECK MODPlayer_GetPatternRows(player, 11) = 72, "Pattern 11 has 72 rows from memory"
@@ -1061,13 +1085,13 @@ SUB Test_FARLoader
 
     TEST_CASE_BEGIN "FARLoader: Variable pattern rows across modules"
     DIM pAmazon AS MODPlayer
-    TEST_REQUIRE FARLoader_LoadFromDisk(pAmazon, "mods/Amazon Dawn.far"), "Load Amazon Dawn.far"
+    TEST_REQUIRE FARLoader_LoadFromDisk(pAmazon, "mods/far/Amazon Dawn.far"), "Load Amazon Dawn.far"
     TEST_CHECK MODPlayer_GetPatternRows(pAmazon, 0) = 64, "Amazon Dawn pattern 0 has 64 rows"
     TEST_CHECK MODPlayer_GetPatternRows(pAmazon, 1) = 14, "Amazon Dawn pattern 1 has 14 rows"
     MODPlayer_Finalize pAmazon
 
     DIM pJourney AS MODPlayer
-    TEST_REQUIRE FARLoader_LoadFromDisk(pJourney, "mods/A Journey Into Sound.far"), "Load A Journey Into Sound.far"
+    TEST_REQUIRE FARLoader_LoadFromDisk(pJourney, "mods/far/A Journey Into Sound.far"), "Load A Journey Into Sound.far"
     TEST_CHECK MODPlayer_GetPatternRows(pJourney, 0) = 99, "A Journey Into Sound pattern 0 has 99 rows"
     TEST_CHECK MODPlayer_GetPatternRows(pJourney, 1) = 60, "A Journey Into Sound pattern 1 has 60 rows"
     TEST_CHECK MODPlayer_GetPatternRows(pJourney, 2) = 16, "A Journey Into Sound pattern 2 has 16 rows"
@@ -1078,7 +1102,7 @@ SUB Test_FARLoader
 
     TEST_CASE_BEGIN "FARLoader: Channel on/off mute map"
     DIM pAurora AS MODPlayer
-    TEST_REQUIRE FARLoader_LoadFromDisk(pAurora, "mods/Aurora.far"), "Load Aurora.far"
+    TEST_REQUIRE FARLoader_LoadFromDisk(pAurora, "mods/far/Aurora.far"), "Load Aurora.far"
     TEST_CHECK pAurora.channel(0).channelVolume = 64, "Channel 0 active"
     TEST_CHECK pAurora.channel(13).channelVolume = 0, "Channel 13 muted"
     TEST_CHECK pAurora.channel(14).channelVolume = 0, "Channel 14 muted"
@@ -1097,9 +1121,9 @@ SUB Test_FARLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "FARLoader: Reject incompatible formats"
-    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/Enigma.mod"), "FARLoader rejects MOD"
-    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "FARLoader rejects S3M"
-    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "FARLoader rejects MTM"
+    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/mod/Enigma.mod"), "FARLoader rejects MOD"
+    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "FARLoader rejects S3M"
+    TEST_CHECK_FALSE FARLoader_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "FARLoader rejects MTM"
     MODPlayer_Finalize player
     TEST_CASE_END
 END SUB
@@ -1108,7 +1132,7 @@ END SUB
 SUB Test_STMLoader
     TEST_CASE_BEGIN "STMLoader: Load Scream Tracker 2 module directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE STMLoader_LoadFromDisk(player, "mods/OXYGENE.STM"), "STMLoader loads OXYGENE.STM"
+    TEST_REQUIRE STMLoader_LoadFromDisk(player, "mods/stm/OXYGENE.STM"), "STMLoader loads OXYGENE.STM"
     TEST_CHECK INSTR(UCASE$(MODPlayer_GetName(player)), "OXYGENE") > 0, "Song caption matches oxygene"
     TEST_CHECK MODPlayer_GetType(player) = "STM", "Song subtype is STM"
     TEST_CHECK player.song.channels = 4, "STM has 4 channels"
@@ -1156,7 +1180,7 @@ SUB Test_STMLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "STMLoader: Load from memory"
-    DIM stmBuf AS STRING: stmBuf = File_LoadFromDisk("mods/OXYGENE.STM")
+    DIM stmBuf AS STRING: stmBuf = File_LoadFromDisk("mods/stm/OXYGENE.STM")
     TEST_REQUIRE STMLoader_LoadFromMemory(player, stmBuf), "STMLoader loads from memory"
     TEST_CHECK MODPlayer_GetType(player) = "STM", "Subtype is STM"
     TEST_CHECK player.song.orders = 47, "Orders is 47"
@@ -1165,7 +1189,7 @@ SUB Test_STMLoader
 
     TEST_CASE_BEGIN "STMLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/OXYGENE.STM"), "MODPlayer_LoadFromDisk auto-detects STM"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/stm/OXYGENE.STM"), "MODPlayer_LoadFromDisk auto-detects STM"
     TEST_CHECK MODPlayer_GetType(pAuto) = "STM", "Auto-detected subtype is STM"
     TEST_CHECK pAuto.song.channels = 4, "Auto-detected channels is 4"
     MODPlayer_Finalize pAuto
@@ -1182,10 +1206,10 @@ SUB Test_STMLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "STMLoader: Reject incompatible formats"
-    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/Enigma.mod"), "STMLoader rejects MOD"
-    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/A Touch of Spring.s3m"), "STMLoader rejects S3M"
-    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/cougarstory-ii.mtm"), "STMLoader rejects MTM"
-    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/M31.far"), "STMLoader rejects FAR"
+    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/mod/Enigma.mod"), "STMLoader rejects MOD"
+    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/s3m/A Touch of Spring.s3m"), "STMLoader rejects S3M"
+    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/mtm/cougarstory-ii.mtm"), "STMLoader rejects MTM"
+    TEST_CHECK_FALSE STMLoader_LoadFromDisk(player, "mods/far/M31.far"), "STMLoader rejects FAR"
     DIM emptyBuf AS STRING: emptyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE STMLoader_LoadFromMemory(player, emptyBuf), "STMLoader rejects undersized buffer"
     MODPlayer_Finalize player
@@ -1196,7 +1220,7 @@ END SUB
 SUB Test_C669Loader
     TEST_CASE_BEGIN "C669Loader: Load Composer 669 module directly"
     DIM player AS MODPlayer
-    TEST_REQUIRE C669Loader_LoadFromDisk(player, "mods/crystals.669"), "C669Loader loads crystals.669"
+    TEST_REQUIRE C669Loader_LoadFromDisk(player, "mods/669/crystals.669"), "C669Loader loads crystals.669"
     TEST_CHECK INSTR(UCASE$(MODPlayer_GetName(player)), "CRYSTALS") > 0, "Song caption matches crystals"
     TEST_CHECK MODPlayer_GetType(player) = "669", "Song subtype is 669"
     TEST_CHECK player.song.channels = 8, "Channels count is 8"
@@ -1215,7 +1239,7 @@ SUB Test_C669Loader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "C669Loader: Load from memory"
-    DIM buf AS STRING: buf = File_Load("mods/crystals.669")
+    DIM buf AS STRING: buf = File_Load("mods/669/crystals.669")
     TEST_REQUIRE LEN(buf) > 0, "Read crystals.669 into buffer"
     DIM pMem AS MODPlayer
     TEST_REQUIRE C669Loader_LoadFromMemory(pMem, buf), "C669Loader loads from memory"
@@ -1227,7 +1251,7 @@ SUB Test_C669Loader
 
     TEST_CASE_BEGIN "C669Loader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/crystals.669"), "MODPlayer_LoadFromDisk auto-detects 669"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/669/crystals.669"), "MODPlayer_LoadFromDisk auto-detects 669"
     TEST_CHECK MODPlayer_GetType(pAuto) = "669", "Auto-detected subtype is 669"
     TEST_CHECK pAuto.song.channels = 8, "Auto-detected channels is 8"
     MODPlayer_Finalize pAuto
@@ -1235,7 +1259,7 @@ SUB Test_C669Loader
 
     TEST_CASE_BEGIN "C669Loader: Playback and teardown"
     DIM pPlay AS MODPlayer
-    TEST_REQUIRE C669Loader_LoadFromDisk(pPlay, "mods/crystals.669"), "Reload crystals for playback test"
+    TEST_REQUIRE C669Loader_LoadFromDisk(pPlay, "mods/669/crystals.669"), "Reload crystals for playback test"
     MODPlayer_Play pPlay
     TEST_CHECK MODPlayer_IsPlaying(pPlay), "669 is playing"
     MODPlayer_Update pPlay, 0.05
@@ -1249,7 +1273,7 @@ SUB Test_C669Loader
 
     TEST_CASE_BEGIN "C669Loader: Blue Waters.669 pattern instrument bounds check"
     DIM pBW AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pBW, "mods/Blue Waters.669"), "Loads Blue Waters.669"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pBW, "mods/669/Blue Waters.669"), "Loads Blue Waters.669"
     TEST_CHECK pBW.song.instruments = 5, "Blue Waters has 5 samples"
     MODPlayer_Play pBW
     TEST_CHECK MODPlayer_IsPlaying(pBW), "Blue Waters is playing"
@@ -1262,11 +1286,11 @@ SUB Test_C669Loader
 
     TEST_CASE_BEGIN "C669Loader: Reject incompatible formats"
     DIM pRej AS MODPlayer
-    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/Enigma.mod"), "C669Loader rejects MOD"
-    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/A Touch of Spring.s3m"), "C669Loader rejects S3M"
-    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/cougarstory-ii.mtm"), "C669Loader rejects MTM"
-    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/M31.far"), "C669Loader rejects FAR"
-    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/OXYGENE.STM"), "C669Loader rejects STM"
+    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/mod/Enigma.mod"), "C669Loader rejects MOD"
+    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/s3m/A Touch of Spring.s3m"), "C669Loader rejects S3M"
+    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/mtm/cougarstory-ii.mtm"), "C669Loader rejects MTM"
+    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/far/M31.far"), "C669Loader rejects FAR"
+    TEST_CHECK_FALSE C669Loader_LoadFromDisk(pRej, "mods/stm/OXYGENE.STM"), "C669Loader rejects STM"
     DIM emptyBuf2 AS STRING: emptyBuf2 = STRING$(100, 0)
     TEST_CHECK_FALSE C669Loader_LoadFromMemory(pRej, emptyBuf2), "C669Loader rejects undersized buffer"
     MODPlayer_Finalize pRej
@@ -1472,11 +1496,11 @@ SUB Test_C669_Effects
 
     ' Real modules: Concrete, Living In Danger, Centre Fugue full row 0 tempo fallback
     DIM pReal AS MODPlayer
-    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Concrete.669"), "Load Concrete.669"
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/669/Concrete.669"), "Load Concrete.669"
     TEST_CHECK pReal.pattern(0).note(0, 0).note = 48, "Concrete p0 r0 ch0 is C-2 (48)"
     MODPlayer_Finalize pReal
 
-    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Living In Danger.669"), "Load Living In Danger.669"
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/669/Living In Danger.669"), "Load Living In Danger.669"
     TEST_CHECK pReal.pattern(0).note(6, 3).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(0).note(6, 3).operand = 1, "Living In Danger p0 r6 ch3 is 31 freq adjust"
     pReal.song.tickPattern = 0
     pReal.song.tickPatternRow = 6
@@ -1484,7 +1508,7 @@ SUB Test_C669_Effects
     TEST_CHECK pReal.channel(3).c669Freq = 13355, "Living In Danger ch3 freq = 13275 + 80 = 13355"
     MODPlayer_Finalize pReal
 
-    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/Centre Fugue.669"), "Load Centre Fugue.669"
+    TEST_REQUIRE C669Loader_LoadFromDisk(pReal, "mods/669/Centre Fugue.669"), "Load Centre Fugue.669"
     TEST_CHECK pReal.pattern(12).note(0, 7).effect = __MODPLAYER_FX_669_FREQ_ADJUST AND pReal.pattern(12).note(0, 7).operand = &H0A, "Centre Fugue p12 r0 ch7 keeps 3A"
     TEST_CHECK pReal.pattern(12).note(0, 7).effect2 = __MODPLAYER_FX_SPEED AND pReal.pattern(12).note(0, 7).operand2 = 4, "Centre Fugue p12 r0 ch7 injects tempo 4 into effect2"
     MODPlayer_Finalize pReal
@@ -1495,7 +1519,7 @@ END SUB
 SUB Test_RADLoader
     TEST_CASE_BEGIN "RADLoader: Load RAD v1.0 module from disk"
     DIM player AS MODPlayer
-    TEST_REQUIRE RADLoader_LoadFromDisk(player, "mods/void - alloyrun.rad"), "RADLoader loads ALLOYRUN.RAD"
+    TEST_REQUIRE RADLoader_LoadFromDisk(player, "mods/rad/void - alloyrun.rad"), "RADLoader loads ALLOYRUN.RAD"
     TEST_CHECK MODPlayer_GetType(player) = "RAD1", "Song subtype is RAD1"
     TEST_CHECK player.song.format = MODPLAYER_FORMAT_RAD, "format is MODPLAYER_FORMAT_RAD"
     TEST_CHECK MODPlayer_GetFormat(player) = MODPLAYER_FORMAT_RAD, "MODPlayer_GetFormat returns RAD"
@@ -1516,7 +1540,7 @@ SUB Test_RADLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "RADLoader: Load from memory"
-    DIM buf AS STRING: buf = File_Load("mods/ADLIBSP.RAD")
+    DIM buf AS STRING: buf = File_Load("mods/rad/ADLIBSP.RAD")
     TEST_REQUIRE LEN(buf) > 0, "Read ADLIBSP.RAD into buffer"
     DIM pMem AS MODPlayer
     TEST_REQUIRE RADLoader_LoadFromMemory(pMem, buf), "RADLoader loads from memory"
@@ -1529,7 +1553,7 @@ SUB Test_RADLoader
 
     TEST_CASE_BEGIN "RADLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/void - alloyrun.rad"), "Unified loader loads ALLOYRUN.RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/rad/void - alloyrun.rad"), "Unified loader loads ALLOYRUN.RAD"
     TEST_CHECK MODPlayer_GetType(pAuto) = "RAD1", "Auto-detected subtype is RAD1"
     TEST_CHECK pAuto.song.channels = 9, "Auto-detected channels count is 9"
     MODPlayer_Finalize pAuto
@@ -1551,7 +1575,7 @@ END SUB
 SUB Test_RAD_Playback
     TEST_CASE_BEGIN "RAD: Playback and audio synthesis"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/void - alloyrun.rad"), "Load ALLOYRUN.RAD for playback test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/rad/void - alloyrun.rad"), "Load ALLOYRUN.RAD for playback test"
     MODPlayer_Play player
     TEST_CHECK player.song.isPlaying, "Player is in playing state"
     TEST_CHECK Opal_GetChipType(player.opl) = OPAL_CHIP_TYPE_OPL2, "Chip type is OPL2 during RAD playback"
@@ -1580,7 +1604,7 @@ SUB Test_RAD_Playback
 
     TEST_CASE_BEGIN "RAD: RASTER.RAD slides use the native F-number table"
     DIM raster AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(raster, "mods/void - raster.rad"), "Load RASTER.RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(raster, "mods/rad/void - raster.rad"), "Load RASTER.RAD"
     MODPlayer_Play raster
     raster.song.tickPattern = raster.order(0)
     raster.song.tickPatternRow = 0
@@ -1602,19 +1626,19 @@ SUB Test_RAD_Playback
 
     TEST_CASE_BEGIN "RAD: Load and playback all bundled RAD files"
     DIM radFiles(0 TO 12) AS STRING
-    radFiles(0) = "mods/ADLIBSP.RAD"
-    radFiles(1) = "mods/void - alloyrun.rad"
-    radFiles(2) = "mods/CRYSTAL2.RAD"
-    radFiles(3) = "mods/void - hangover.rad"
-    radFiles(4) = "mods/hannes seifert - hubbard.rad"
-    radFiles(5) = "mods/hannes seifert - neointro.rad"
-    radFiles(6) = "mods/void - raster.rad"
-    radFiles(7) = "mods/hannes seifert - my revenge.rad"
-    radFiles(8) = "mods/SHOOT.RAD"
-    radFiles(9) = "mods/SMJOOP.RAD"
-    radFiles(10) = "mods/SP2.RAD"
-    radFiles(11) = "mods/void - terrania.rad"
-    radFiles(12) = "mods/WVCHILD.RAD"
+    radFiles(0) = "mods/rad/ADLIBSP.RAD"
+    radFiles(1) = "mods/rad/void - alloyrun.rad"
+    radFiles(2) = "mods/rad/CRYSTAL2.RAD"
+    radFiles(3) = "mods/rad/void - hangover.rad"
+    radFiles(4) = "mods/rad/hannes seifert - hubbard.rad"
+    radFiles(5) = "mods/rad/hannes seifert - neointro.rad"
+    radFiles(6) = "mods/rad/void - raster.rad"
+    radFiles(7) = "mods/rad/hannes seifert - my revenge.rad"
+    radFiles(8) = "mods/rad/SHOOT.RAD"
+    radFiles(9) = "mods/rad/SMJOOP.RAD"
+    radFiles(10) = "mods/rad/SP2.RAD"
+    radFiles(11) = "mods/rad/void - terrania.rad"
+    radFiles(12) = "mods/rad/WVCHILD.RAD"
 
     DIM rIdx AS LONG
     FOR rIdx = 0 TO 12
@@ -1630,7 +1654,7 @@ SUB Test_RAD_Playback
 
         MODPlayer_Play radPlayer
         TEST_CHECK radPlayer.song.isPlaying, "Is playing: " + radFiles(rIdx)
-        IF radFiles(rIdx) = "mods/CRYSTAL2.RAD" THEN TEST_CHECK radPlayer.song.speed = 2, "Crystal 2 starts at two ticks per row"
+        IF radFiles(rIdx) = "mods/rad/CRYSTAL2.RAD" THEN TEST_CHECK radPlayer.song.speed = 2, "Crystal 2 starts at two ticks per row"
         DIM tickU AS LONG
         FOR tickU = 1 TO 20
             MODPlayer_Update radPlayer, 0.05
@@ -1648,7 +1672,7 @@ SUB Test_ULTLoader
     DIM player AS MODPlayer
 
     ' v1.3 (ver 1)
-    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/4th Dimension.ult"), "Load 4th Dimension.ult (v1.3)"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/ult/4th Dimension.ult"), "Load 4th Dimension.ult (v1.3)"
     TEST_CHECK MODPlayer_GetType(player) = "ULT1", "Subtype is ULT1"
     TEST_CHECK player.song.channels = 11, "Channels is 11"
     TEST_CHECK player.song.instruments = 11, "Instruments is 11"
@@ -1659,7 +1683,7 @@ SUB Test_ULTLoader
     MODPlayer_Finalize player
 
     ' v1.4 (ver 2)
-    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/Dark Force.ult"), "Load Dark Force.ult (v1.4)"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/ult/Dark Force.ult"), "Load Dark Force.ult (v1.4)"
     TEST_CHECK MODPlayer_GetType(player) = "ULT2", "Subtype is ULT2"
     TEST_CHECK player.song.channels = 19, "Channels is 19"
     TEST_CHECK player.song.instruments = 16, "Instruments is 16"
@@ -1669,7 +1693,7 @@ SUB Test_ULTLoader
     MODPlayer_Finalize player
 
     ' v1.5 (ver 3)
-    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/A Plethora Of Twinkies Abound!.ult"), "Load A Plethora Of Twinkies Abound!.ult (v1.5)"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/ult/A Plethora Of Twinkies Abound!.ult"), "Load A Plethora Of Twinkies Abound!.ult (v1.5)"
     TEST_CHECK MODPlayer_GetType(player) = "ULT3", "Subtype is ULT3"
     TEST_CHECK player.song.channels = 6, "Channels is 6"
     TEST_CHECK player.song.instruments = 5, "Instruments is 5"
@@ -1679,7 +1703,7 @@ SUB Test_ULTLoader
     MODPlayer_Finalize player
 
     ' v1.6 (ver 4)
-    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/CybOccultation.ult"), "Load CybOccultation.ult (v1.6)"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(player, "mods/ult/CybOccultation.ult"), "Load CybOccultation.ult (v1.6)"
     TEST_CHECK MODPlayer_GetType(player) = "ULT4", "Subtype is ULT4"
     TEST_CHECK player.song.channels = 18, "Channels is 18"
     TEST_CHECK player.song.instruments = 26, "Instruments is 26"
@@ -1690,7 +1714,7 @@ SUB Test_ULTLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "ULTLoader: Load from memory"
-    DIM buf AS STRING: buf = File_Load("mods/4th Dimension.ult")
+    DIM buf AS STRING: buf = File_Load("mods/ult/4th Dimension.ult")
     TEST_REQUIRE LEN(buf) > 0, "Read 4th Dimension.ult into buffer"
     DIM pMem AS MODPlayer
     TEST_REQUIRE ULTLoader_LoadFromMemory(pMem, buf), "ULTLoader loads from memory"
@@ -1703,7 +1727,7 @@ SUB Test_ULTLoader
 
     TEST_CASE_BEGIN "ULTLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/CybOccultation.ult"), "Unified loader loads CybOccultation.ult"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/ult/CybOccultation.ult"), "Unified loader loads CybOccultation.ult"
     TEST_CHECK MODPlayer_GetType(pAuto) = "ULT4", "Auto-detected subtype is ULT4"
     TEST_CHECK pAuto.song.channels = 18, "Auto-detected channels count is 18"
     TEST_CHECK pAuto.song.format = MODPLAYER_FORMAT_ULT, "Auto-detected format is ULT"
@@ -1713,7 +1737,7 @@ SUB Test_ULTLoader
 
     TEST_CASE_BEGIN "ULTLoader: Playback and audio synthesis"
     DIM pPlay AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/4th Dimension.ult"), "Load 4th Dimension for playback"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/ult/4th Dimension.ult"), "Load 4th Dimension for playback"
     MODPlayer_Play pPlay
     TEST_CHECK pPlay.song.isPlaying, "Player is in playing state"
 
@@ -1739,13 +1763,13 @@ SUB Test_ULTLoader
 
     TEST_CASE_BEGIN "ULTLoader: Reject incompatible formats and invalid versions"
     DIM pFail AS MODPlayer
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/Enigma.mod"), "ULTLoader rejects MOD"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/A Touch of Spring.s3m"), "ULTLoader rejects S3M"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/cougarstory-ii.mtm"), "ULTLoader rejects MTM"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/M31.far"), "ULTLoader rejects FAR"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "ULTLoader rejects STM"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/crystals.669"), "ULTLoader rejects 669"
-    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "ULTLoader rejects RAD"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/mod/Enigma.mod"), "ULTLoader rejects MOD"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/s3m/A Touch of Spring.s3m"), "ULTLoader rejects S3M"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/mtm/cougarstory-ii.mtm"), "ULTLoader rejects MTM"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/far/M31.far"), "ULTLoader rejects FAR"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/stm/OXYGENE.STM"), "ULTLoader rejects STM"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/669/crystals.669"), "ULTLoader rejects 669"
+    TEST_CHECK_FALSE ULTLoader_LoadFromDisk(pFail, "mods/rad/void - alloyrun.rad"), "ULTLoader rejects RAD"
 
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE ULTLoader_LoadFromMemory(pFail, dummyBuf), "Rejects invalid header magic"
@@ -1763,7 +1787,7 @@ SUB Test_ULTLoader
 
     TEST_CASE_BEGIN "ULTLoader: Bidirectional looping sample setup"
     DIM pBidi AS MODPlayer
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pBidi, "mods/CybOccultation.ult"), "Load CybOccultation.ult for bidi loop inspection"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pBidi, "mods/ult/CybOccultation.ult"), "Load CybOccultation.ult for bidi loop inspection"
     DIM foundBidi AS _BYTE
     DIM sIdx AS LONG
     FOR sIdx = 0 TO pBidi.song.instruments - 1
@@ -1779,7 +1803,7 @@ SUB Test_ULTLoader
     TEST_CASE_BEGIN "ULTLoader: Panning, loop flags, E6x/E8x, dual (9,9) offset, and state reset"
     ' 1. Break The Beat.ult: alternating defaultPanning (34 / 221) preserved in stereo output
     DIM pUlt AS MODPlayer
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Break The Beat.ult"), "Load Break The Beat.ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/ult/Break The Beat.ult"), "Load Break The Beat.ult"
     TEST_CHECK pUlt.channel(0).defaultPanning = 34, "Break The Beat ch 0 defaultPanning is 34"
     TEST_CHECK pUlt.channel(1).defaultPanning = 221, "Break The Beat ch 1 defaultPanning is 221"
     TEST_CHECK pUlt.synth.voices(1).panPosition > 0.5!, "Break The Beat voice 1 panned right"
@@ -1802,14 +1826,14 @@ SUB Test_ULTLoader
     MODPlayer_Finalize pUlt
 
     ' 2. No Time.ult: centered panning (119) preserved on all 6 channels
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/No Time.ult"), "Load No Time.ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/ult/No Time.ult"), "Load No Time.ult"
     TEST_CHECK pUlt.channel(0).defaultPanning = 119, "No Time ch 0 defaultPanning is 119"
     TEST_CHECK pUlt.channel(5).defaultPanning = 119, "No Time ch 5 defaultPanning is 119"
     TEST_CHECK ABS(pUlt.synth.voices(0).panPosition) < 0.15!, "No Time voice 0 near center"
     MODPlayer_Finalize pUlt
 
     ' 3. Seasons.ult: flags=20 (no loop bit 8) is NOT looped; E8x is NOT pattern loop
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Seasons.ult"), "Load Seasons.ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/ult/Seasons.ult"), "Load Seasons.ult"
     TEST_CHECK pUlt.instrument(18).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Seasons sample 19 (flags=20) is non-looping"
     DIM foundWrongE8Loop AS _BYTE: foundWrongE8Loop = _FALSE
     DIM uPat AS LONG, uRow AS LONG, uCh AS LONG
@@ -1829,7 +1853,7 @@ SUB Test_ULTLoader
     MODPlayer_Finalize pUlt
 
     ' 4. A.L.S.O. (Multichannel Remix).ult: E60/E61 mapped to pattern loop E6x
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/A.L.S.O. (Multichannel Remix).ult"), "Load A.L.S.O. (Multichannel Remix).ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/ult/A.L.S.O. (Multichannel Remix).ult"), "Load A.L.S.O. (Multichannel Remix).ult"
     DIM foundE6Loop AS _BYTE: foundE6Loop = _FALSE
     FOR uPat = 0 TO pUlt.song.patterns - 1
         FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
@@ -1844,7 +1868,7 @@ SUB Test_ULTLoader
     MODPlayer_Finalize pUlt
 
     ' 5. Illusions Of Love.ult: dual (9,9) offset decoded cleanly without channel stealing
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/Illusions Of Love.ult"), "Load Illusions Of Love.ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pUlt, "mods/ult/Illusions Of Love.ult"), "Load Illusions Of Love.ult"
     DIM foundDual9 AS _BYTE: foundDual9 = _FALSE
     FOR uPat = 0 TO pUlt.song.patterns - 1
         FOR uRow = 0 TO pUlt.pattern(uPat).rows - 1
@@ -1860,9 +1884,9 @@ SUB Test_ULTLoader
 
     ' 6. Stale song state reset when switching from MDL (globalVolume=0, envelopes on) to ULT
     DIM pSwitch AS MODPlayer
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pSwitch, "mods/Beyond All Cognitive.mdl"), "Load MDL before ULT"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pSwitch, "mods/mdl/Beyond All Cognitive.mdl"), "Load MDL before ULT"
     TEST_CHECK pSwitch.song.globalVolume = 0 AND pSwitch.mdlHasEnvelopes, "MDL left globalVolume=0 and mdlHasEnvelopes=true"
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pSwitch, "mods/No Time.ult"), "Load ULT over MDL player"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pSwitch, "mods/ult/No Time.ult"), "Load ULT over MDL player"
     TEST_CHECK pSwitch.song.globalVolume = 64, "ULTLoader resets globalVolume to 64"
     TEST_CHECK_FALSE pSwitch.mdlHasEnvelopes, "ULTLoader clears mdlHasEnvelopes"
     TEST_CHECK pSwitch.channel(0).mdlVolEnv = -1, "ULTLoader resets channel mdlVolEnv to -1"
@@ -1939,7 +1963,7 @@ SUB Test_ULTLoader
 
     ' 2. Shakinna.ult: pattern 10 ch 5 uses 502 on row 1 and reverts to forward on row 3
     DIM pRev AS MODPlayer
-    TEST_REQUIRE ULTLoader_LoadFromDisk(pRev, "mods/Shakinna.ult"), "Load Shakinna.ult"
+    TEST_REQUIRE ULTLoader_LoadFromDisk(pRev, "mods/ult/Shakinna.ult"), "Load Shakinna.ult"
     TEST_CHECK pRev.pattern(10).note(1, 5).effect = __MODPLAYER_FX_MDL_SAMPLE_STATUS AND pRev.pattern(10).note(1, 5).operand = 2, "Shakinna p10 r1 ch5 decoded as 502 reverse"
     pRev.song.tickPattern = 10
     pRev.song.tickPatternRow = 0
@@ -1961,7 +1985,7 @@ SUB Test_MDLLoader
     DIM player AS MODPlayer
 
     ' v0.0 (Digitrakker 2.0)
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/Ultrashort.mdl"), "Load Ultrashort.mdl (v0.0)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/Ultrashort.mdl"), "Load Ultrashort.mdl (v0.0)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL0", "Subtype is MDL0"
     TEST_CHECK player.song.channels = 4, "Channels is 4"
     TEST_CHECK player.song.instruments = 1, "Instruments is 1"
@@ -1970,7 +1994,7 @@ SUB Test_MDLLoader
     TEST_CHECK player.song.isStereo, "isStereo is true"
     MODPlayer_Finalize player
 
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/Breaking The Walls.mdl"), "Load Breaking The Walls.mdl (v0.0)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/Breaking The Walls.mdl"), "Load Breaking The Walls.mdl (v0.0)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL0", "Subtype is MDL0"
     TEST_CHECK player.song.channels = 8, "Channels is 8"
     TEST_CHECK player.song.instruments = 17, "Instruments is 17"
@@ -1979,7 +2003,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize player
 
     ' v1.0 (Digitrakker 2.9 / 3.0 early)
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/Chip Zone.mdl"), "Load Chip Zone.mdl (v1.0)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/Chip Zone.mdl"), "Load Chip Zone.mdl (v1.0)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL1", "Subtype is MDL1"
     TEST_CHECK player.song.channels = 6, "Channels is 6"
     TEST_CHECK player.song.instruments = 4, "Instruments is 4"
@@ -1988,7 +2012,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize player
 
     ' v1.1 (Digitrakker 3.0+)
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/Bare Bones Chip.mdl"), "Load Bare Bones Chip.mdl (v1.1)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/Bare Bones Chip.mdl"), "Load Bare Bones Chip.mdl (v1.1)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL2", "Subtype is MDL2"
     TEST_CHECK player.song.channels = 2, "Channels is 2"
     TEST_CHECK player.song.instruments = 2, "Instruments is 2"
@@ -1996,7 +2020,7 @@ SUB Test_MDLLoader
     TEST_CHECK MODPlayer_GetFormat(player) = MODPLAYER_FORMAT_MDL, "MODPlayer_GetFormat returns MDL"
     MODPlayer_Finalize player
 
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/4s.mdl"), "Load 4s.mdl (v1.1)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/4s.mdl"), "Load 4s.mdl (v1.1)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL2", "Subtype is MDL2"
     TEST_CHECK player.song.channels = 12, "Channels is 12"
     TEST_CHECK player.song.instruments = 24, "Instruments is 24"
@@ -2005,7 +2029,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize player
 
     ' 16-bit packed samples
-    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/Calliope.mdl"), "Load Calliope.mdl (16-bit packed samples)"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(player, "mods/mdl/Calliope.mdl"), "Load Calliope.mdl (16-bit packed samples)"
     TEST_CHECK MODPlayer_GetType(player) = "MDL2", "Subtype is MDL2"
     TEST_CHECK player.song.format = MODPLAYER_FORMAT_MDL, "format is MDL"
     TEST_CHECK MODPlayer_GetFormat(player) = MODPLAYER_FORMAT_MDL, "MODPlayer_GetFormat returns MDL"
@@ -2013,7 +2037,7 @@ SUB Test_MDLLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MDLLoader: Load from memory"
-    DIM buf AS STRING: buf = File_Load("mods/Bare Bones Chip.mdl")
+    DIM buf AS STRING: buf = File_Load("mods/mdl/Bare Bones Chip.mdl")
     TEST_REQUIRE LEN(buf) > 0, "Read Bare Bones Chip.mdl into buffer"
     DIM pMem AS MODPlayer
     TEST_REQUIRE MDLLoader_LoadFromMemory(pMem, buf), "MDLLoader loads from memory"
@@ -2026,7 +2050,7 @@ SUB Test_MDLLoader
 
     TEST_CASE_BEGIN "MDLLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/Chip Zone.mdl"), "Unified loader loads Chip Zone.mdl"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/mdl/Chip Zone.mdl"), "Unified loader loads Chip Zone.mdl"
     TEST_CHECK MODPlayer_GetType(pAuto) = "MDL1", "Auto-detected subtype is MDL1"
     TEST_CHECK pAuto.song.channels = 6, "Auto-detected channels count is 6"
     TEST_CHECK pAuto.song.format = MODPLAYER_FORMAT_MDL, "Auto-detected format is MDL"
@@ -2036,7 +2060,7 @@ SUB Test_MDLLoader
 
     TEST_CASE_BEGIN "MDLLoader: Playback and audio synthesis"
     DIM pPlay AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/Bare Bones Chip.mdl"), "Load Bare Bones Chip for playback"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/mdl/Bare Bones Chip.mdl"), "Load Bare Bones Chip for playback"
     MODPlayer_Play pPlay
     TEST_CHECK pPlay.song.isPlaying, "Player is in playing state"
 
@@ -2062,7 +2086,7 @@ SUB Test_MDLLoader
 
     TEST_CASE_BEGIN "MDLLoader: Bidirectional looping sample setup"
     DIM pBidi AS MODPlayer
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pBidi, "mods/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl for bidi loop inspection"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pBidi, "mods/mdl/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl for bidi loop inspection"
     DIM foundBidi AS _BYTE
     DIM sIdx AS LONG
     FOR sIdx = 0 TO pBidi.song.instruments - 1
@@ -2137,7 +2161,7 @@ SUB Test_MDLLoader
     TEST_CASE_BEGIN "MDLLoader: Regression tests for sample ID gaps, 16-bit byte lengths, dual fx, and EFx"
     ' 1. Beyond All Cognitive.mdl: sample ID gaps (16, 17, 19) loaded and C40 unmutes global vol
     DIM pReg AS MODPlayer
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/mdl/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
     TEST_CHECK pReg.song.instruments = 19, "Beyond All Cognitive has 19 sample slots"
     TEST_CHECK pReg.instrument(15).length > 0, "Sample 16 (slot 15) loaded past gaps"
     TEST_CHECK pReg.instrument(16).length > 0, "Sample 17 (slot 16) loaded past gaps"
@@ -2171,7 +2195,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pReg
 
     ' 2. Floating In The Waves Of Fate.mdl: 16-bit byte lengths, trailing IDs 21/22, fx2 78D & CFF
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Floating In The Waves Of Fate.mdl"), "Load Floating In The Waves Of Fate.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/mdl/Floating In The Waves Of Fate.mdl"), "Load Floating In The Waves Of Fate.mdl"
     TEST_CHECK pReg.song.instruments = 22, "Floating has 22 sample slots"
     TEST_CHECK pReg.instrument(19).length = 13416, "Sample 20 16-bit byte length is 13416 (not doubled)"
     TEST_CHECK pReg.instrument(20).length = 14396, "Sample 21 16-bit byte length is 14396"
@@ -2182,7 +2206,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pReg
 
     ' 3. Harmony.mdl: sample ID gap (34 loaded), 16-bit lengths/loops in bytes, dual 78C+F03 and fx2 CFF
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Harmony.mdl"), "Load Harmony.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/mdl/Harmony.mdl"), "Load Harmony.mdl"
     TEST_CHECK pReg.song.instruments = 34, "Harmony has 34 sample slots"
     TEST_CHECK pReg.instrument(33).length > 0, "Harmony sample 34 (slot 33) loaded past gap 29"
     TEST_CHECK pReg.instrument(0).length = 45970, "Harmony sample 1 16-bit byte length is 45970 (not doubled)"
@@ -2195,7 +2219,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pReg
 
     ' 4. Heartbreak Helicopter.mdl: 16-bit length in bytes, G04 scaled, EF0 -01 parsed as offset 1
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/Heartbreak Helicopter.mdl"), "Load Heartbreak Helicopter.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pReg, "mods/mdl/Heartbreak Helicopter.mdl"), "Load Heartbreak Helicopter.mdl"
     TEST_CHECK pReg.instrument(2).length = 59920, "Heartbreak sample 3 16-bit byte length is 59920 (not doubled)"
     DIM pHB0 AS LONG: pHB0 = pReg.order(0)
     TEST_CHECK pReg.pattern(pHB0).note(1, 10).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE AND pReg.pattern(pHB0).note(1, 10).operand = &H10, "Heartbreak row 1 ch 10 G04 -> slide up 1"
@@ -2220,7 +2244,7 @@ SUB Test_MDLLoader
     TEST_CASE_BEGIN "MDLLoader: Envelopes (VE/PE/FE), fadeout, auto-vibrato, 9xx, E8x, and EFx high offset"
     ' Beyond All Cognitive.mdl: VE/PE loaded, II fadeout & auto-vibrato on sample 19 (slot 18)
     DIM pEnv AS MODPlayer
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/mdl/Beyond All Cognitive.mdl"), "Load Beyond All Cognitive.mdl"
     TEST_CHECK pEnv.mdlHasEnvelopes, "mdlHasEnvelopes is true"
     TEST_CHECK pEnv.mdlVolEnv(1).valid AND pEnv.mdlVolEnv(1).pointCount = 4, "VE#1 parsed with 4 points"
     TEST_CHECK pEnv.mdlVolEnv(1).sustainEnabled AND pEnv.mdlVolEnv(1).sustainPoint = 1, "VE#1 sustain point 1 enabled"
@@ -2263,14 +2287,14 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pEnv
 
     ' Socket01.mdl: FE#0 pitch envelope loaded and linked to sample 22 (slot 21)
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Socket01.mdl"), "Load Socket01.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/mdl/Socket01.mdl"), "Load Socket01.mdl"
     TEST_CHECK pEnv.mdlFrqEnv(0).valid AND pEnv.mdlFrqEnv(0).pointCount = 2, "Socket01 FE#0 has 2 points"
     TEST_CHECK pEnv.mdlFrqEnv(0).loopEnabled AND pEnv.mdlFrqEnv(0).loopStart = 0 AND pEnv.mdlFrqEnv(0).loopEnd = 1, "Socket01 FE#0 loop 0..1 enabled"
     TEST_CHECK pEnv.instrument(21).mdlFrqEnv = 0, "Socket01 sample 22 links FE#0"
     MODPlayer_Finalize pEnv
 
     ' Church On The Coast.mdl: 903 envelope switching command parsed
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Church On The Coast.mdl"), "Load Church On The Coast.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/mdl/Church On The Coast.mdl"), "Load Church On The Coast.mdl"
     DIM found9xx AS _BYTE: found9xx = _FALSE
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
@@ -2288,7 +2312,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pEnv
 
     ' Calliope.mdl: E80 sample status command parsed
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Calliope.mdl"), "Load Calliope.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/mdl/Calliope.mdl"), "Load Calliope.mdl"
     DIM foundE8x AS _BYTE: foundE8x = _FALSE
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
@@ -2306,7 +2330,7 @@ SUB Test_MDLLoader
     MODPlayer_Finalize pEnv
 
     ' Wrong - The Mighty Mix.mdl: EF1 -BF parsed as HIGH_OFFSET 1 + SAMPLE_OFFSET &HBF
-    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/Wrong - The Mighty Mix.mdl"), "Load Wrong - The Mighty Mix.mdl"
+    TEST_REQUIRE MDLLoader_LoadFromDisk(pEnv, "mods/mdl/Wrong - The Mighty Mix.mdl"), "Load Wrong - The Mighty Mix.mdl"
     DIM foundEF1 AS _BYTE: foundEF1 = _FALSE
     FOR ePat = 0 TO pEnv.song.patterns - 1
         FOR eRow = 0 TO pEnv.pattern(ePat).rows - 1
@@ -2336,7 +2360,7 @@ SUB Test_MDLLoader
     DIM mdlOrd0Peak AS SINGLE, mdlStartPan AS LONG
     FOR mdlPass = 0 TO 1
         IF mdlPass = 1 THEN
-            TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/In Corinne's Eyes 1.amf"), "Load In Corinne's Eyes 1.amf before MDL"
+            TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/amf/In Corinne's Eyes 1.amf"), "Load In Corinne's Eyes 1.amf before MDL"
             MODPlayer_Play pMdlSeq
             FOR mdlTick = 1 TO 60
                 IF pMdlSeq.song.tick >= pMdlSeq.song.speed + pMdlSeq.song.rowTickDelay THEN
@@ -2354,7 +2378,7 @@ SUB Test_MDLLoader
             MODPlayer_Stop pMdlSeq
         END IF
 
-        TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/The Mindblowing Music.mdl"), "Load The Mindblowing Music.mdl"
+        TEST_REQUIRE MODPlayer_LoadFromDisk(pMdlSeq, "mods/mdl/The Mindblowing Music.mdl"), "Load The Mindblowing Music.mdl"
         MODPlayer_Play pMdlSeq
         mdlOrd0Peak = 0!
         FOR mdlTick = 1 TO 200
@@ -2411,14 +2435,14 @@ SUB Test_MDLLoader
 
     TEST_CASE_BEGIN "MDLLoader: Reject incompatible formats and invalid headers"
     DIM pFail AS MODPlayer
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/Enigma.mod"), "MDLLoader rejects MOD"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/A Touch of Spring.s3m"), "MDLLoader rejects S3M"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/cougarstory-ii.mtm"), "MDLLoader rejects MTM"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/M31.far"), "MDLLoader rejects FAR"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "MDLLoader rejects STM"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/crystals.669"), "MDLLoader rejects 669"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "MDLLoader rejects RAD"
-    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/4th Dimension.ult"), "MDLLoader rejects ULT"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/mod/Enigma.mod"), "MDLLoader rejects MOD"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/s3m/A Touch of Spring.s3m"), "MDLLoader rejects S3M"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/mtm/cougarstory-ii.mtm"), "MDLLoader rejects MTM"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/far/M31.far"), "MDLLoader rejects FAR"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/stm/OXYGENE.STM"), "MDLLoader rejects STM"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/669/crystals.669"), "MDLLoader rejects 669"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/rad/void - alloyrun.rad"), "MDLLoader rejects RAD"
+    TEST_CHECK_FALSE MDLLoader_LoadFromDisk(pFail, "mods/ult/4th Dimension.ult"), "MDLLoader rejects ULT"
 
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE MDLLoader_LoadFromMemory(pFail, dummyBuf), "Rejects invalid header magic"
@@ -2441,7 +2465,7 @@ SUB Test_AMFLoader
     DIM player AS MODPlayer
 
     ' v1.4 (version 14)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/DSMI Example.amf"), "Load DSMI Example.amf (v1.4)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/DSMI Example.amf"), "Load DSMI Example.amf (v1.4)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 12, "Channels is 12"
     TEST_CHECK player.song.instruments = 18, "Instruments is 18"
@@ -2452,7 +2476,7 @@ SUB Test_AMFLoader
     MODPlayer_Finalize player
 
     ' v0.8 (version 8)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/Avoid.amf"), "Load Avoid.amf (v0.8)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/Avoid.amf"), "Load Avoid.amf (v0.8)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 4, "Channels is 4"
     TEST_CHECK player.song.instruments = 31, "Instruments is 31"
@@ -2462,7 +2486,7 @@ SUB Test_AMFLoader
     MODPlayer_Finalize player
 
     ' v1.1 (version 11)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/Beat It Up.amf"), "Load Beat It Up.amf (v1.1)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/Beat It Up.amf"), "Load Beat It Up.amf (v1.1)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 4, "Channels is 4"
     TEST_CHECK player.song.instruments = 31, "Instruments is 31"
@@ -2472,7 +2496,7 @@ SUB Test_AMFLoader
     MODPlayer_Finalize player
 
     ' v1.0 (version 10)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/Dont You Want My Lovin.amf"), "Load Dont You Want My Lovin.amf (v1.0)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/Dont You Want My Lovin.amf"), "Load Dont You Want My Lovin.amf (v1.0)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 4, "Channels is 4"
     TEST_CHECK player.song.instruments = 31, "Instruments is 31"
@@ -2482,7 +2506,7 @@ SUB Test_AMFLoader
     MODPlayer_Finalize player
 
     ' v1.3 (version 13)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/Cyclemania - Cm0001.amf"), "Load Cyclemania - Cm0001.amf (v1.3)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/Cyclemania - Cm0001.amf"), "Load Cyclemania - Cm0001.amf (v1.3)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 4, "Channels is 4"
     TEST_CHECK player.song.instruments = 7, "Instruments is 7"
@@ -2492,7 +2516,7 @@ SUB Test_AMFLoader
     MODPlayer_Finalize player
 
     ' v0.9 (version 9)
-    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/Test6.amf"), "Load Test6.amf (v0.9)"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(player, "mods/amf/Test6.amf"), "Load Test6.amf (v0.9)"
     TEST_CHECK MODPlayer_GetType(player) = "AMF", "Subtype is AMF"
     TEST_CHECK player.song.channels = 6, "Channels is 6"
     TEST_CHECK player.song.instruments = 31, "Instruments is 31"
@@ -2503,7 +2527,7 @@ SUB Test_AMFLoader
     TEST_CASE_END
 
     TEST_CASE_BEGIN "AMFLoader: Load from memory"
-    DIM buf AS STRING: buf = File_Load("mods/DSMI Example.amf")
+    DIM buf AS STRING: buf = File_Load("mods/amf/DSMI Example.amf")
     TEST_REQUIRE LEN(buf) > 0, "Read DSMI Example.amf into buffer"
     DIM pMem AS MODPlayer
     TEST_REQUIRE AMFLoader_LoadFromMemory(pMem, buf), "AMFLoader loads from memory"
@@ -2516,7 +2540,7 @@ SUB Test_AMFLoader
 
     TEST_CASE_BEGIN "AMFLoader: Unified dispatcher auto-detection"
     DIM pAuto AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/Cosmos.amf"), "Unified loader loads Cosmos.amf"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAuto, "mods/amf/Cosmos.amf"), "Unified loader loads Cosmos.amf"
     TEST_CHECK MODPlayer_GetType(pAuto) = "AMF", "Auto-detected subtype is AMF"
     TEST_CHECK pAuto.song.channels = 8, "Auto-detected channels count is 8"
     TEST_CHECK pAuto.song.format = MODPLAYER_FORMAT_AMF, "Auto-detected format is AMF"
@@ -2526,7 +2550,7 @@ SUB Test_AMFLoader
 
     TEST_CASE_BEGIN "AMFLoader: Playback and audio synthesis"
     DIM pPlay AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/DSMI Example.amf"), "Load DSMI Example for playback"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pPlay, "mods/amf/DSMI Example.amf"), "Load DSMI Example for playback"
     MODPlayer_Play pPlay
     TEST_CHECK pPlay.song.isPlaying, "Player is in playing state"
 
@@ -2552,15 +2576,15 @@ SUB Test_AMFLoader
 
     TEST_CASE_BEGIN "AMFLoader: Reject incompatible formats and invalid headers"
     DIM pFail AS MODPlayer
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/Enigma.mod"), "AMFLoader rejects MOD"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/A Touch of Spring.s3m"), "AMFLoader rejects S3M"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/cougarstory-ii.mtm"), "AMFLoader rejects MTM"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/M31.far"), "AMFLoader rejects FAR"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/OXYGENE.STM"), "AMFLoader rejects STM"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/crystals.669"), "AMFLoader rejects 669"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/void - alloyrun.rad"), "AMFLoader rejects RAD"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/4th Dimension.ult"), "AMFLoader rejects ULT"
-    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/Bare Bones Chip.mdl"), "AMFLoader rejects MDL"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/mod/Enigma.mod"), "AMFLoader rejects MOD"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/s3m/A Touch of Spring.s3m"), "AMFLoader rejects S3M"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/mtm/cougarstory-ii.mtm"), "AMFLoader rejects MTM"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/far/M31.far"), "AMFLoader rejects FAR"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/stm/OXYGENE.STM"), "AMFLoader rejects STM"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/669/crystals.669"), "AMFLoader rejects 669"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/rad/void - alloyrun.rad"), "AMFLoader rejects RAD"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/ult/4th Dimension.ult"), "AMFLoader rejects ULT"
+    TEST_CHECK_FALSE AMFLoader_LoadFromDisk(pFail, "mods/mdl/Bare Bones Chip.mdl"), "AMFLoader rejects MDL"
 
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE AMFLoader_LoadFromMemory(pFail, dummyBuf), "Rejects invalid header magic"
@@ -2660,14 +2684,14 @@ SUB Test_AMFLoader
 
     ' Real modules: note offset (-12), stereo panning applied to SoftSynth, and tremor release
     DIM pAmf AS MODPlayer
-    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/Canon In D Remix.amf"), "Load Canon In D Remix.amf"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/amf/Canon In D Remix.amf"), "Load Canon In D Remix.amf"
     TEST_CHECK pAmf.pattern(0).note(0, 5).note = 50, "Canon p0 r0 ch5 note = 0x3E - 12 = 50"
     TEST_CHECK pAmf.pattern(0).note(0, 5).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_UP AND pAmf.pattern(0).note(0, 5).operand = 1, "Canon ch5 0x84:FF -> porta up 1"
     TEST_CHECK pAmf.pattern(0).note(0, 7).effect = __MODPLAYER_FX_PORTA_EXTRA_FINE_DOWN AND pAmf.pattern(0).note(0, 7).operand = 1, "Canon ch7 0x84:01 -> porta down 1"
     TEST_CHECK pAmf.synth.voices(0).panPosition < -0.9! AND pAmf.synth.voices(1).panPosition > 0.9!, "Canon initial stereo panning applied to SoftSynth"
     MODPlayer_Finalize pAmf
 
-    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/Logarithmic Digressions.amf"), "Load Logarithmic Digressions.amf"
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/amf/Logarithmic Digressions.amf"), "Load Logarithmic Digressions.amf"
     TEST_CHECK pAmf.pattern(0).note(0, 0).note = 60, "LogDig p0 r0 ch0 note = 0x48 - 12 = 60"
     TEST_CHECK pAmf.synth.voices(0).panPosition < -0.9! AND pAmf.synth.voices(1).panPosition > 0.9!, "LogDig initial stereo panning applied to SoftSynth"
     ' Verify tremor mute releases on a non-tremor row for AMF
@@ -2686,8 +2710,8 @@ SUB Test_MODPlayer_MultiInstance
     DIM player1 AS MODPlayer
     DIM player2 AS MODPlayer
 
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/Enigma.mod"), "Load Enigma into player1"
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/A Touch of Spring.s3m"), "Load S3M into player2"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/mod/Enigma.mod"), "Load Enigma into player1"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/s3m/A Touch of Spring.s3m"), "Load S3M into player2"
 
     ' Assert independent song metadata
     TEST_CHECK player1.song.subtype = "M.K.", "Player1 format is M.K."
@@ -2731,7 +2755,7 @@ END SUB
 SUB Test_MODPlayer_PatternRows
     TEST_CASE_BEGIN "MODPlayer: Pattern structure and row counts"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/mod/Enigma.mod"), "Load Enigma.mod"
 
     ' MOD patterns have 64 rows
     TEST_CHECK MODPlayer_GetPatternRows(player, 0) = 64, "Pattern 0 has 64 rows"
@@ -2743,19 +2767,19 @@ SUB Test_MODPlayer_PatternRows
 
     ' Test S3M pattern rows
     DIM s3mPlayer AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(s3mPlayer, "mods/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(s3mPlayer, "mods/s3m/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m"
     TEST_CHECK MODPlayer_GetPatternRows(s3mPlayer, 0) = 64, "S3M pattern 0 has 64 rows"
     TEST_CHECK s3mPlayer.pattern(0).rows = 64, "S3M pattern 0 direct rows is 64"
 
     ' Test MTM pattern rows
     DIM mtmPlayer AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(mtmPlayer, "mods/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(mtmPlayer, "mods/mtm/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
     TEST_CHECK MODPlayer_GetPatternRows(mtmPlayer, 0) = 64, "MTM pattern 0 has 64 rows"
     TEST_CHECK mtmPlayer.pattern(0).rows = 64, "MTM pattern 0 direct rows is 64"
 
     ' Test real FAR variable pattern rows loaded via auto-detection
     DIM farPlayer AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(farPlayer, "mods/M31.far"), "Load M31.far via auto-detection"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(farPlayer, "mods/far/M31.far"), "Load M31.far via auto-detection"
     TEST_CHECK MODPlayer_GetType(farPlayer) = "FAR", "Auto-detected FAR format"
     TEST_CHECK MODPlayer_GetPatternRows(farPlayer, 0) = 64, "M31 pattern 0 has 64 rows"
     TEST_CHECK MODPlayer_GetPatternRows(farPlayer, 11) = 72, "M31 pattern 11 has 72 rows"
@@ -2790,7 +2814,7 @@ END SUB
 SUB Test_MODPlayer_Errors
     TEST_CASE_BEGIN "MODPlayer: Non-existent file"
     DIM player AS MODPlayer
-    TEST_REQUIRE_FALSE MODPlayer_LoadFromDisk(player, "mods/non_existent_file_98765.mod"), "Should return FALSE for missing file"
+    TEST_REQUIRE_FALSE MODPlayer_LoadFromDisk(player, "mods/mod/non_existent_file_98765.mod"), "Should return FALSE for missing file"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MODPlayer: Empty memory buffer"
@@ -2991,7 +3015,7 @@ END SUB
 SUB Test_MODPlayer_S3M_AdLib
     TEST_CASE_BEGIN "MODPlayer: S3M with AdLib instruments (adlibsp.s3m)"
     DIM player1 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/adlibsp.s3m"), "Load adlibsp.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/s3m/adlibsp.s3m"), "Load adlibsp.s3m"
     TEST_CHECK INSTR(MODPlayer_GetName(player1), "StarPort") > 0, "Song title matches"
     TEST_CHECK MODPlayer_GetType(player1) = "SCRM", "Song subtype is SCRM"
     TEST_CHECK player1.song.hasFMChannels, "adlibsp.s3m marked as hasFMChannels"
@@ -3023,7 +3047,7 @@ SUB Test_MODPlayer_S3M_AdLib
 
     TEST_CASE_BEGIN "MODPlayer: S3M with mixed PCM and AdLib (adlib.s3m)"
     DIM player2 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/adlib.s3m"), "Load adlib.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/s3m/adlib.s3m"), "Load adlib.s3m"
     TEST_CHECK INSTR(MODPlayer_GetName(player2), "First Adlib Attempt") > 0, "Song title matches"
     TEST_CHECK MODPlayer_GetType(player2) = "SCRM", "Song subtype is SCRM"
     TEST_CHECK player2.song.hasFMChannels, "adlib.s3m marked as hasFMChannels"
@@ -3039,7 +3063,7 @@ SUB Test_MODPlayer_S3M_AdLib
 
     TEST_CASE_BEGIN "MODPlayer: S3M mixed PCM and FM with master volume (Shrubbing.s3m)"
     DIM player3 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player3, "mods/Shrubbing.s3m"), "Load Shrubbing.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player3, "mods/s3m/Shrubbing.s3m"), "Load Shrubbing.s3m"
     TEST_CHECK INSTR(MODPlayer_GetName(player3), "Shrubbing") > 0, "Song title matches"
     TEST_CHECK player3.song.hasFMChannels, "Shrubbing marked as hasFMChannels"
     TEST_CHECK player3.song.isStereo, "Shrubbing is stereo"
@@ -3066,7 +3090,7 @@ SUB Test_MODPlayer_S3M_AdLib
 
     TEST_CASE_BEGIN "MODPlayer: S3M with OPL3 waveforms"
     DIM player4 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player4, "mods/No Mercy [s13], C64 SID.s3m"), "Load No Mercy"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player4, "mods/s3m/No Mercy [s13], C64 SID.s3m"), "Load No Mercy"
     MODPlayer_Play player4
     TEST_CHECK Opal_IsOPL3(player4.opl), "No Mercy enables the OPL3 waveform set"
     __MODPlayer_UpdateFMChannelRow player4, 4, 48, 7, __MODPLAYER_NOTE_NO_VOLUME
@@ -3188,7 +3212,7 @@ END SUB
 SUB Test_MODPlayer_Startrekker_AM
     TEST_CASE_BEGIN "MODPlayer: StarTrekker AM synth (amsyntdemo.mod)"
     DIM player1 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/amsyntdemo.mod"), "Load amsyntdemo.mod with companion"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player1, "mods/mod/amsyntdemo.mod"), "Load amsyntdemo.mod with companion"
     TEST_CHECK MODPlayer_GetType(player1) = "EXO4", "Subtype is EXO4"
     TEST_CHECK player1.song.channels = 4, "Channel count is 4"
     TEST_CHECK player1.song.instruments = 31, "Instrument count is 31"
@@ -3221,7 +3245,7 @@ SUB Test_MODPlayer_Startrekker_AM
 
     TEST_CASE_BEGIN "MODPlayer: Mixed PCM and AM synth (angel-station.mod)"
     DIM player2 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/angel-station.mod"), "Load angel-station.mod with companion"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player2, "mods/mod/angel-station.mod"), "Load angel-station.mod with companion"
     TEST_CHECK MODPlayer_GetType(player2) = "FLT4", "Subtype is FLT4"
     TEST_CHECK player2.instrument(0).subtype = __MODPLAYER_INSTRUMENT_PCM, "Inst 1 is PCM sample"
     TEST_CHECK player2.instrument(0).length = 818, "Inst 1 PCM length is 818"
@@ -3273,7 +3297,7 @@ SUB Test_MODPlayer_Startrekker_AM
 
     TEST_CASE_BEGIN "MODPlayer: AM voice silencing on instrument change and cut"
     DIM pSil AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pSil, "mods/amsyntdemo.mod"), "Load amsyntdemo for cut test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pSil, "mods/mod/amsyntdemo.mod"), "Load amsyntdemo for cut test"
     ' Trigger instrument 0 on channel 0
     pSil.channel(0).instrument = 0
     __MODPlayer_PlayPCMChannelVoice pSil, 0
@@ -3306,7 +3330,7 @@ SUB Test_MODPlayer_Startrekker_AM
 
     TEST_CASE_BEGIN "MODPlayer: AM tick progression and decay during playback"
     DIM pDecay AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pDecay, "mods/amsyntdemo.mod"), "Load amsyntdemo for decay test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pDecay, "mods/mod/amsyntdemo.mod"), "Load amsyntdemo for decay test"
     MODPlayer_Play pDecay
     __MODPlayer_UpdateRow pDecay
     DIM initialStage AS _UNSIGNED _BYTE: initialStage = pDecay.channel(0).amStage
@@ -3333,20 +3357,20 @@ END SUB
 SUB Test_S3M_Markers
     TEST_CASE_BEGIN "S3M Markers: Trailing 255 trimming"
     DIM pBack AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pBack, "mods/BACKWARD.S3M"), "Load BACKWARD.S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pBack, "mods/s3m/BACKWARD.S3M"), "Load BACKWARD.S3M"
     TEST_CHECK MODPlayer_GetOrders(pBack) = 13, "BACKWARD.S3M trimmed to 13 orders"
     TEST_CHECK pBack.order(12) = 12, "Last order is pattern 12"
     MODPlayer_Finalize pBack
 
     DIM pAryx AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAryx, "mods/aryx.s3m"), "Load aryx.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAryx, "mods/s3m/aryx.s3m"), "Load aryx.s3m"
     TEST_CHECK MODPlayer_GetOrders(pAryx) = 42, "aryx.s3m trimmed to 42 orders (from 44)"
     MODPlayer_Finalize pAryx
     TEST_CASE_END
 
     TEST_CASE_BEGIN "S3M Markers: 254 marker skipping during navigation (A94FINAL.S3M)"
     DIM pA94 AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pA94, "mods/A94FINAL.S3M"), "Load A94FINAL.S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pA94, "mods/s3m/A94FINAL.S3M"), "Load A94FINAL.S3M"
     ' Verify marker is preserved in order array for Bxx jump targeting
     TEST_CHECK pA94.order(2) = 2, "Order 2 is pattern 2"
     TEST_CHECK pA94.order(3) = __MODPLAYER_PATTERN_MARKER, "Order 3 is marker 254"
@@ -3393,7 +3417,7 @@ SUB Test_S3M_Effects
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     TEST_CASE_BEGIN "S3M Effects: Arpeggio memory and c2Spd scaling"
     DIM player AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/adlib.s3m"), "Load adlib.s3m base"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/s3m/adlib.s3m"), "Load adlib.s3m base"
     player.channel(0).note = 36 ' C-3
     player.channel(0).period = 1000
     player.channel(0).c2Spd = 8363
@@ -3435,7 +3459,7 @@ SUB Test_S3M_Effects
 
     TEST_CASE_BEGIN "S3M Effects: Pattern Break Cxx ignores row >= 64"
     DIM playerPB AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(playerPB, "mods/BACKWARD.S3M"), "Load BACKWARD.S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerPB, "mods/s3m/BACKWARD.S3M"), "Load BACKWARD.S3M"
     MODPlayer_Play playerPB
     playerPB.song.orderPosition = 2
     playerPB.song.patternRow = 10
@@ -3455,7 +3479,7 @@ SUB Test_S3M_Effects
 
     TEST_CASE_BEGIN "S3M Effects: FM Arpeggio modulation"
     DIM playerFM AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(playerFM, "mods/adlib.s3m"), "Load adlib.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerFM, "mods/s3m/adlib.s3m"), "Load adlib.s3m"
     MODPlayer_Play playerFM
     playerFM.instrument(0).c2Spd = 8363
     TEST_CHECK playerFM.song.useST3PortamentoAfterArpeggio, "Scream Tracker 3.00 uses the final arpeggio step for portamento"
@@ -3508,7 +3532,7 @@ SUB Test_S3M_Effects
 
     TEST_CASE_BEGIN "S3M Effects: FM tone portamento timing"
     DIM playerG AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(playerG, "mods/jhmmid72.s3m"), "Load a Scream Tracker 3.20 module"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(playerG, "mods/s3m/jhmmid72.s3m"), "Load a Scream Tracker 3.20 module"
     TEST_CHECK playerG.song.useST3FMTonePortamento, "Scream Tracker 3.20 defers FM tone portamento targets"
     MODPlayer_Play playerG
     DIM channelG AS LONG
@@ -3543,7 +3567,7 @@ END SUB
 SUB Test_MODPlayer_Stereo
     TEST_CASE_BEGIN "Stereo Flag: S3M Mono vs Stereo detection"
     DIM pMono AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pMono, "mods/adlib.s3m"), "Load adlib.s3m (mono)"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pMono, "mods/s3m/adlib.s3m"), "Load adlib.s3m (mono)"
     TEST_CHECK_FALSE MODPlayer_IsStereo(pMono), "adlib.s3m is mono"
     DIM c AS LONG
     FOR c = 0 TO pMono.song.channels - 1
@@ -3552,24 +3576,24 @@ SUB Test_MODPlayer_Stereo
     MODPlayer_Finalize pMono
 
     DIM pStereo AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pStereo, "mods/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m (stereo)"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pStereo, "mods/s3m/A Touch of Spring.s3m"), "Load A Touch of Spring.s3m (stereo)"
     TEST_CHECK MODPlayer_IsStereo(pStereo), "A Touch of Spring.s3m is stereo"
     MODPlayer_Finalize pStereo
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Stereo Flag: MOD, MTM, and FAR default to stereo"
     DIM pMod AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pMod, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pMod, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     TEST_CHECK MODPlayer_IsStereo(pMod), "MOD is stereo"
     MODPlayer_Finalize pMod
 
     DIM pMtm AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pMtm, "mods/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pMtm, "mods/mtm/cougarstory-ii.mtm"), "Load cougarstory-ii.mtm"
     TEST_CHECK MODPlayer_IsStereo(pMtm), "MTM is stereo"
     MODPlayer_Finalize pMtm
 
     DIM pFar AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pFar, "mods/M31.far"), "Load M31.far"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFar, "mods/far/M31.far"), "Load M31.far"
     TEST_CHECK MODPlayer_IsStereo(pFar), "FAR is stereo"
     MODPlayer_Finalize pFar
     TEST_CASE_END
@@ -3579,7 +3603,7 @@ END SUB
 SUB Test_MODPlayer_ChannelBadges
     TEST_CASE_BEGIN "Channel Badges: PCM channels in MOD"
     DIM pMod AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pMod, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pMod, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pMod, 0) = "PCM", "Channel 0 is PCM"
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pMod, 1) = "PCM", "Channel 1 is PCM"
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pMod, 2) = "PCM", "Channel 2 is PCM"
@@ -3590,7 +3614,7 @@ SUB Test_MODPlayer_ChannelBadges
 
     TEST_CASE_BEGIN "Channel Badges: FM Melody channels in adlib.s3m"
     DIM pFM AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pFM, "mods/adlib.s3m"), "Load adlib.s3m"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFM, "mods/s3m/adlib.s3m"), "Load adlib.s3m"
     ' adlib.s3m has channels 0..3 as PCM and 4..12 as AdLib FM Melody
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pFM, 0) = "PCM", "Channel 0 is PCM"
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pFM, 4) = "FMm", "Channel 4 is FMm"
@@ -3616,7 +3640,7 @@ SUB Test_MODPlayer_ChannelBadges
 
     TEST_CASE_BEGIN "Channel Badges: AM Synth dynamic badge"
     DIM pAM AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pAM, "mods/amsyntdemo.mod"), "Load AM demo"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pAM, "mods/mod/amsyntdemo.mod"), "Load AM demo"
     ' Initially all channels are PCM before triggering
     TEST_CHECK MODPlayer_GetChannelSubtypeCaption(pAM, 0) = "PCM", "Initial channel 0 is PCM"
     ' Simulate channel 0 playing an AM instrument
@@ -3631,7 +3655,7 @@ END SUB
 SUB Test_MOD_Effects
     TEST_CASE_BEGIN "MOD Effects: Sample Offset (9xx and 900 recall)"
     DIM pOff AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pOff, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pOff, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     ' Simulate row tick with 902 (offset = 512 bytes)
     pOff.pattern(0).note(0, 0).effect = __MODPLAYER_FX_SAMPLE_OFFSET
     pOff.pattern(0).note(0, 0).operand = 2
@@ -3656,7 +3680,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: Note Cut (EC0 on tick 0)"
     DIM pCut AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pCut, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pCut, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pCut.pattern(0).note(0, 0).note = 36
     pCut.pattern(0).note(0, 0).instrument = 1
     pCut.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
@@ -3670,7 +3694,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: Speed 0 protection (F00 does not clear speed)"
     DIM pSpd AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pSpd, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pSpd, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     DIM origSpeed AS LONG: origSpeed = pSpd.song.speed
     DIM chClear AS LONG
     FOR chClear = 0 TO pSpd.song.channels - 1
@@ -3688,7 +3712,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: Amiga LED Filter (E00 on, E01 off)"
     DIM pFlt AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pFlt, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFlt, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     ' E00 turns filter on
     pFlt.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
     pFlt.pattern(0).note(0, 0).operand = &H00 ' E00
@@ -3706,7 +3730,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: Fine Portamento Up underflow clamp (E1F)"
     DIM pFine AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pFine, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFine, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pFine.channel(0).period = 10 ' very small period
     pFine.pattern(0).note(0, 0).note = __MODPLAYER_NOTE_NONE
     pFine.pattern(0).note(0, 0).instrument = 0
@@ -3728,7 +3752,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: ProTracker Set Finetune (E5x signed nibble)"
     DIM pFt AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pFt, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pFt, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pFt.pattern(0).note(0, 0).note = 48
     pFt.pattern(0).note(0, 0).instrument = 1
     pFt.pattern(0).note(0, 0).effect = __MODPLAYER_FX_EXT
@@ -3745,7 +3769,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: Tone portamento preserves vibrato phase"
     DIM pVib AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pVib, "mods/Enigma.mod"), "Load Enigma.mod"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pVib, "mods/mod/Enigma.mod"), "Load Enigma.mod"
     pVib.channel(0).period = 1712
     pVib.channel(0).vibratoPosition = 12
     pVib.pattern(0).note(0, 0).note = 50
@@ -3763,7 +3787,7 @@ SUB Test_MOD_Effects
 
     TEST_CASE_BEGIN "MOD Effects: ProTracker sample swap on instrument-only row (alf-theme.mod)"
     DIM pSwap AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pSwap, "mods/alf-theme.mod"), "Load alf-theme.mod for sample swap test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pSwap, "mods/mod/alf-theme.mod"), "Load alf-theme.mod for sample swap test"
     MODPlayer_Play pSwap
     pSwap.song.tickPattern = 0
     pSwap.song.tickPatternRow = 2
@@ -3785,7 +3809,7 @@ END SUB
 SUB Test_MTM_Effects
     TEST_CASE_BEGIN "MTM Effects: Pattern Break Dxx is Hexadecimal"
     DIM pBreak AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pBreak, "mods/cougarstory-ii.mtm"), "Load MTM base for pattern break test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pBreak, "mods/mtm/cougarstory-ii.mtm"), "Load MTM base for pattern break test"
     ' Clear effects on row 0 across channels
     DIM ch AS LONG: FOR ch = 0 TO pBreak.song.channels - 1
         pBreak.pattern(0).note(0, ch).effect = 0
@@ -3817,7 +3841,7 @@ SUB Test_MTM_Effects
 
     TEST_CASE_BEGIN "MTM Effects: MultiTracker Tempo Mode vs Standard Mode"
     DIM pTempo AS MODPlayer
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTempo, "mods/cougarstory-ii.mtm"), "Load MTM base for tempo test"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTempo, "mods/mtm/cougarstory-ii.mtm"), "Load MTM base for tempo test"
     ' Clear row 0 effects
     FOR ch = 0 TO pTempo.song.channels - 1
         pTempo.pattern(0).note(0, ch).effect = 0
@@ -4589,61 +4613,61 @@ SUB Test_MODPlayer_FormatConstants
     DIM pTest AS MODPlayer
 
     ' 1. MOD
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/Enigma.mod"), "Load MOD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/mod/Enigma.mod"), "Load MOD"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_MOD, "MOD format is MODPLAYER_FORMAT_MOD"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_MOD, "MODPlayer_GetFormat returns MOD"
     MODPlayer_Finalize pTest
 
     ' 2. STM
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/OXYGENE.STM"), "Load STM"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/stm/OXYGENE.STM"), "Load STM"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_STM, "STM format is MODPLAYER_FORMAT_STM"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_STM, "MODPlayer_GetFormat returns STM"
     MODPlayer_Finalize pTest
 
     ' 3. S3M
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/A Touch of Spring.s3m"), "Load S3M"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/s3m/A Touch of Spring.s3m"), "Load S3M"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_S3M, "S3M format is MODPLAYER_FORMAT_S3M"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_S3M, "MODPlayer_GetFormat returns S3M"
     MODPlayer_Finalize pTest
 
     ' 4. 669
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/Blue Waters.669"), "Load 669"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/669/Blue Waters.669"), "Load 669"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_669, "669 format is MODPLAYER_FORMAT_669"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_669, "MODPlayer_GetFormat returns 669"
     MODPlayer_Finalize pTest
 
     ' 5. MTM
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/cougarstory-ii.mtm"), "Load MTM"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/mtm/cougarstory-ii.mtm"), "Load MTM"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_MTM, "MTM format is MODPLAYER_FORMAT_MTM"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_MTM, "MODPlayer_GetFormat returns MTM"
     MODPlayer_Finalize pTest
 
     ' 6. FAR
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/M31.far"), "Load FAR"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/far/M31.far"), "Load FAR"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_FAR, "FAR format is MODPLAYER_FORMAT_FAR"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_FAR, "MODPlayer_GetFormat returns FAR"
     MODPlayer_Finalize pTest
 
     ' 7. RAD
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/void - alloyrun.rad"), "Load RAD"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/rad/void - alloyrun.rad"), "Load RAD"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_RAD, "RAD format is MODPLAYER_FORMAT_RAD"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_RAD, "MODPlayer_GetFormat returns RAD"
     MODPlayer_Finalize pTest
 
     ' 8. ULT
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/4th Dimension.ult"), "Load ULT"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/ult/4th Dimension.ult"), "Load ULT"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_ULT, "ULT format is MODPLAYER_FORMAT_ULT"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_ULT, "MODPlayer_GetFormat returns ULT"
     MODPlayer_Finalize pTest
 
     ' 9. MDL
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/Bare Bones Chip.mdl"), "Load MDL"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/mdl/Bare Bones Chip.mdl"), "Load MDL"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_MDL, "MDL format is MODPLAYER_FORMAT_MDL"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_MDL, "MODPlayer_GetFormat returns MDL"
     MODPlayer_Finalize pTest
 
     ' 10. AMF
-    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/DSMI Example.amf"), "Load AMF"
+    TEST_REQUIRE MODPlayer_LoadFromDisk(pTest, "mods/amf/DSMI Example.amf"), "Load AMF"
     TEST_CHECK pTest.song.format = MODPLAYER_FORMAT_AMF, "AMF format is MODPLAYER_FORMAT_AMF"
     TEST_CHECK MODPlayer_GetFormat(pTest) = MODPLAYER_FORMAT_AMF, "MODPlayer_GetFormat returns AMF"
     MODPlayer_Finalize pTest
@@ -6212,7 +6236,7 @@ SUB Test_Playlist
     TEST_CHECK NOT pl.isShuffle, "Initial shuffle is disabled"
     TEST_CHECK pl.repeatMode = PLAYLIST_REPEAT_NONE, "Initial repeat mode is NONE"
 
-    Playlist_Add pl, "mods/test1.mod"
+    Playlist_Add pl, "mods/mod/test1.mod"
     TEST_CHECK pl.count = 1, "Count is 1 after add"
     TEST_CHECK pl.currentIndex = 1, "CurrentIndex is 1 after initial add"
 
@@ -6223,8 +6247,8 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: Add and Remove"
     Playlist_Initialize pl
-    Playlist_Add pl, "mods/track1.mod"
-    Playlist_Add pl, "mods/track2.s3m"
+    Playlist_Add pl, "mods/mod/track1.mod"
+    Playlist_Add pl, "mods/s3m/track2.s3m"
     Playlist_Add pl, "mods/track3.xm"
 
     TEST_CHECK pl.count = 3, "Added 3 tracks"
@@ -6306,8 +6330,8 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: M3U Load and Save"
     Playlist_Initialize pl
-    Playlist_Add pl, "mods/tune1.mod"
-    Playlist_Add pl, "mods/tune2.s3m"
+    Playlist_Add pl, "mods/mod/tune1.mod"
+    Playlist_Add pl, "mods/s3m/tune2.s3m"
 
     DIM tempM3U AS STRING: tempM3U = "test_playlist_temp.m3u"
     DIM saveOk AS _BYTE: saveOk = Playlist_SaveM3U(pl, tempM3U)
@@ -6466,6 +6490,15 @@ SUB Test_Online
     TEST_CHECK Online_GetDisplayName("https://ftp.modland.com/pub/modules/Protracker/4-Mat/4-mat%27s%20madness.mod") = "4-mat's madness.mod", "Decodes percent-encoded ModLand filename"
     TEST_CHECK Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=1#test.MOD"), "Accepts .MOD (case-insensitive)"
     TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Digitrakker/A/song.mdl"), "Accepts .mdl"
+    TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Oktalyzer/A/song.okta"), "Accepts .okta"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.okt"), "Accepts .okt"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.stx"), "Accepts .stx"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.dsm"), "Accepts .dsm"
+    TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Polytracker/A/song.ptm"), "Accepts .ptm"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.hsc"), "Accepts .hsc"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.amd"), "Accepts .amd"
+    TEST_CHECK Online_IsSupportedURL("https://example.com/song.gdm"), "Accepts .gdm"
+    TEST_CHECK Online_IsSupportedURL("https://ftp.modland.com/pub/modules/Epic%20Megagames%20MASI/A/song.psm"), "Accepts .psm"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=4#test.xm"), "Rejects .xm"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=5#test.it"), "Rejects .it"
     TEST_CHECK_FALSE Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=6"), "Rejects URL without extension"
@@ -6495,7 +6528,7 @@ SUB Test_Online
 
     TEST_CASE_BEGIN "ModLand: Directory/file parsing, list indexing, and companion detection"
     TEST_CHECK ModLand_GetFormatDir(1) = "Protracker/", "Format 1 is Protracker/"
-    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "DSMI%20Compact/", "Last format is DSMI%20Compact/"
+    TEST_CHECK ModLand_GetFormatDir(MODLAND_FORMAT_COUNT) = "Epic%20Megagames%20MASI/", "Last format is Epic%20Megagames%20MASI/"
     TEST_CHECK ModLand_GetFormatDir(99) = "", "Out-of-range format index returns empty"
 
     DIM mlDirHtml AS STRING
@@ -6918,6 +6951,354 @@ SUB Test_UI_Views
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Tracker grid wheel consumed by H-scrollbar"
     TUI_End
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "UI_Views: Format names for all 18 formats"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_STX) = "STX", "Format name STX"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_OKT) = "OKT", "Format name OKT"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_DSM) = "DSM", "Format name DSM"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_PTM) = "PTM", "Format name PTM"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_HSC) = "HSC", "Format name HSC"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_AMD) = "AMD", "Format name AMD"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_GDM) = "GDM", "Format name GDM"
+    TEST_CHECK UI_GetFormatName(MODPLAYER_FORMAT_PSM) = "PSM", "Format name PSM"
+    TEST_CASE_END
+END SUB
+
+''' @brief Tests for STX, OKT, DSM, PTM, HSC, AMD, GDM, and PSM loaders and engine effects.
+SUB Test_QuickWinLoaders
+    DIM p AS MODPlayer
+    DIM buf AS STRING
+    DIM garbage AS STRING: garbage = STRING$(4096, "X")
+
+    TEST_CASE_BEGIN "QuickWinLoaders: Reject invalid buffers across all 8 loaders"
+    TEST_CHECK_FALSE STXLoader_LoadFromMemory(p, garbage), "STX rejects garbage"
+    TEST_CHECK_FALSE OKTLoader_LoadFromMemory(p, garbage), "OKT rejects garbage"
+    TEST_CHECK_FALSE DSMLoader_LoadFromMemory(p, garbage), "DSM rejects garbage"
+    TEST_CHECK_FALSE PTMLoader_LoadFromMemory(p, garbage), "PTM rejects garbage"
+    TEST_CHECK_FALSE HSCLoader_LoadFromMemory(p, garbage), "HSC rejects garbage"
+    TEST_CHECK_FALSE AMDLoader_LoadFromMemory(p, garbage), "AMD rejects garbage"
+    TEST_CHECK_FALSE GDMLoader_LoadFromMemory(p, garbage), "GDM rejects garbage"
+    TEST_CHECK_FALSE PSMLoader_LoadFromMemory(p, garbage), "PSM rejects garbage"
+    TEST_CHECK_FALSE MODPlayer_LoadFromMemory(p, garbage), "Dispatcher rejects garbage"
+    TEST_CASE_END
+
+    ' 1. Synthetic STX (STM2STX 1.1, signed 8-bit PCM, ST3.00 slides)
+    TEST_CASE_BEGIN "STXLoader: Header, signed PCM, ST3.00 slides, and auto-detect"
+    ' Layout: header(0..63), patPtr@64(seg=4), insPtr@80(seg=5), chnTbl+ord@96(seg=6), ins0@144(seg=9, 80B), smp0@224(seg=14, 16B), pat0@240(seg=15)
+    buf = STRING$(256, 0)
+    MID$(buf, 1, 10) = "STX Test 1"
+    MID$(buf, 21, 8) = "!Scream!"
+    MID$(buf, 29, 2) = MKI$(99) ' pat0Size does NOT match pat0 first word -> STX 1.1
+    MID$(buf, 33, 2) = MKI$(4) ' ppPat = seg 4 (ofs 64)
+    MID$(buf, 35, 2) = MKI$(5) ' ppIns = seg 5 (ofs 80)
+    MID$(buf, 37, 2) = MKI$(6) ' ppChn = seg 6 (ofs 96)
+    ASC(buf, 43) = 48 ' gVol
+    ASC(buf, 44) = &H50 ' tempoByte -> speed 5
+    MID$(buf, 49, 2) = MKI$(1) ' patNum = 1
+    MID$(buf, 51, 2) = MKI$(1) ' insNum = 1
+    MID$(buf, 53, 2) = MKI$(1) ' ordNum = 1
+    MID$(buf, 61, 4) = "SCRM"
+    MID$(buf, 65, 2) = MKI$(15) ' patPtr(0) = seg 15 (ofs 240)
+    MID$(buf, 81, 2) = MKI$(9) ' insPtr(0) = seg 9 (ofs 144)
+    ASC(buf, 129) = 0 ' order(0) = 0 (at ofs 96 + 32 = 128 -> 1-based 129)
+    ' Instrument 0 at ofs 144 (1-based 145)
+    ASC(buf, 145) = 1 ' sType = 1 (PCM)
+    MID$(buf, 159, 2) = MKI$(14) ' smpMemSeg = seg 14 (ofs 224)
+    MID$(buf, 161, 4) = MKL$(16) ' length = 16 bytes
+    MID$(buf, 165, 4) = MKL$(0) ' loopStart
+    MID$(buf, 169, 4) = MKL$(0) ' loopEnd
+    ASC(buf, 173) = 50 ' volume
+    MID$(buf, 177, 2) = MKI$(8363) ' c2spd
+    MID$(buf, 193, 9) = "Lead STX "
+    ' Signed sample bytes at ofs 224 (1-based 225): verify NOT XORed with 0x80
+    ASC(buf, 225) = 10: ASC(buf, 226) = 250
+    ' Pattern 0 at ofs 240 (1-based 241): ch0 note C-4 ins1 vol40 D02 (vol slide down 2), then 64 EORs
+    DIM stxPat AS STRING: stxPat = CHR$(&HE0) + CHR$(&H40) + CHR$(1) + CHR$(40) + CHR$(4) + CHR$(&H02) + STRING$(64, 0)
+    buf = LEFT$(buf, 240) + stxPat
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, buf), "Auto-detect and load synthetic STX"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_STX, "Format is STX"
+    TEST_CHECK p.song.subtype = "STX1", "Subtype is STX1"
+    TEST_CHECK p.song.caption = "STX Test 1", "Title parsed"
+    TEST_CHECK p.song.defaultSpeed = 5, "Speed parsed from MSN(tempoByte)"
+    TEST_CHECK p.song.defaultGlobalVolume = 48, "Global volume parsed"
+    TEST_CHECK p.song.useST300VolumeSlides, "ST3.00 volume slides enabled"
+    TEST_CHECK p.instrument(0).volume = 50, "Instrument volume parsed"
+    TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) > 0!, "Signed STX sample byte +10 stays positive"
+    TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) < 0!, "Signed STX sample byte -6 stays negative"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_VOLUME_FINE_SLIDE, "STX Dxy maps to volume fine slide"
+    TEST_CHECK p.pattern(0).note(0, 0).operand = &H02, "STX D02 operand preserved"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 2. Synthetic OKT (6 channels, 7-bit PCM, OKT arpeggio 10/11/12 & note slides)
+    TEST_CASE_BEGIN "OKTLoader: Header, 7-bit PCM, dynamic PBOD, and effects"
+    DIM oktBuf AS STRING
+    oktBuf = "OKTASONG"
+    oktBuf = oktBuf + "CMOD" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(8) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(1) + CHR$(0) + CHR$(1) + CHR$(0) + CHR$(0) ' 1+2+2+1 = 6 ch
+    DIM oktSamp AS STRING: oktSamp = LEFT$("OktaBass" + STRING$(20, 0), 20) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(4) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(48) + CHR$(0) + CHR$(0)
+    oktBuf = oktBuf + "SAMP" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(32) + oktSamp
+    oktBuf = oktBuf + "SPEE" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(2) + CHR$(0) + CHR$(4)
+    oktBuf = oktBuf + "SLEN" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(2) + CHR$(0) + CHR$(1)
+    oktBuf = oktBuf + "PLEN" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(2) + CHR$(0) + CHR$(1)
+    oktBuf = oktBuf + "PATT" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(1) + CHR$(0) + CHR$(0) ' padded even
+    ' PBOD: 2 rows x 6 ch x 4 bytes = 48 + 2 = 50 bytes
+    DIM oktCells AS STRING: oktCells = STRING$(48, 0)
+    ' Row 0 ch 0: note 1 (C-4), ins 0, fx 10 (ARP3), op &H34
+    ASC(oktCells, 1) = 1: ASC(oktCells, 2) = 0: ASC(oktCells, 3) = 10: ASC(oktCells, 4) = &H34
+    ' Row 0 ch 1: note 5, ins 0, fx 13 (row note slide down), op 2
+    ASC(oktCells, 5) = 5: ASC(oktCells, 6) = 0: ASC(oktCells, 7) = 13: ASC(oktCells, 8) = 2
+    oktBuf = oktBuf + "PBOD" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(50) + CHR$(0) + CHR$(2) + oktCells
+    ' SBOD: 4 bytes 7-bit signed (+40, -40, +64, -64)
+    oktBuf = oktBuf + "SBOD" + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(4) + CHR$(40) + CHR$(216) + CHR$(64) + CHR$(192)
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, oktBuf), "Auto-detect and load synthetic OKT"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_OKT, "Format is OKT"
+    TEST_CHECK p.song.channels = 6, "6 split channels"
+    TEST_CHECK p.pattern(0).rows = 2, "Dynamic 2-row PBOD parsed"
+    TEST_CHECK p.song.defaultSpeed = 4, "SPEE parsed"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_OKT_ARP3, "OKT fx 10 -> OKT_ARP3"
+    TEST_CHECK p.pattern(0).note(0, 1).effect = __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN, "OKT fx 13 -> ROW_NOTE_SLIDE_DOWN"
+    TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) - (80! / 128!)) < 0.02!, "7-bit sample +40 scaled to +80/128"
+    TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) - (-80! / 128!)) < 0.02!, "7-bit sample -40 scaled to -80/128"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 3. Synthetic DSM (both DSIK RIFF/DSMF and Dynamic Studio DSm\x1A)
+    TEST_CASE_BEGIN "DSMLoader: Both DSIK RIFF/DSMF and Dynamic Studio formats"
+    DIM dsmSong AS STRING: dsmSong = LEFT$("DSIK Song" + STRING$(28, 0), 28)
+    dsmSong = dsmSong + MKI$(&H100) + MKI$(0) + MKI$(0) + MKI$(0) ' ver, flags, orderPos, restartPos
+    dsmSong = dsmSong + MKI$(1) + MKI$(1) + MKI$(1) + MKI$(2) ' orders=1, samples=1, pats=1, ch=2
+    dsmSong = dsmSong + CHR$(64) + CHR$(64) + CHR$(6) + CHR$(125) ' gvol, mvol, spd, bpm
+    dsmSong = dsmSong + STRING$(64, &H40) ' pan map
+    dsmSong = dsmSong + CHR$(0) + STRING$(127, 0) ' orders
+    DIM dsmIns AS STRING: dsmIns = LEFT$("dsmsmp.raw" + STRING$(13, 0), 13) + MKI$(&H40) + CHR$(55) + MKL$(4) + MKL$(0) + MKL$(0) + MKL$(0) + MKL$(8363) + LEFT$("DeltaSmp" + STRING$(28, 0), 28) + CHR$(10) + CHR$(5) + CHR$(251) + CHR$(10)
+    DIM dsmPat AS STRING: dsmPat = MKI$(2 + 64) + STRING$(64, 0)
+    DIM dsmBuf AS STRING: dsmBuf = "RIFF" + MKL$(0) + "DSMF" + "SONG" + MKL$(LEN(dsmSong)) + dsmSong + "INST" + MKL$(LEN(dsmIns)) + dsmIns + "PATT" + MKL$(LEN(dsmPat)) + dsmPat
+    MID$(dsmBuf, 5, 4) = MKL$(LEN(dsmBuf) - 8)
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, dsmBuf), "Auto-detect and load DSIK RIFF/DSMF"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM, "Format is DSM"
+    TEST_CHECK p.song.subtype = "DSMF", "Subtype is DSMF"
+    TEST_CHECK p.song.channels = 2, "2 channels"
+    TEST_CHECK p.instrument(0).caption = "DeltaSmp", "DSIK instrument caption parsed"
+    TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) - (15! / 128!)) < 0.02!, "DSIK delta flag 0x40 decoded (10+5=15)"
+    MODPlayer_Finalize p
+
+    ' Dynamic Studio DSm\x1A v0x20
+    DIM dsHdr AS STRING: dsHdr = "DSm" + CHR$(&H1A) + CHR$(&H20) + LEFT$("DynStudio" + STRING$(20, 0), 20) + LEFT$("Author" + STRING$(20, 0), 20)
+    dsHdr = dsHdr + CHR$(2) + CHR$(1) + CHR$(1) + CHR$(0) + CHR$(100) ' 2 ch, 1 smp, 1 ord, pack, 100% gvol
+    dsHdr = LEFT$(dsHdr + STRING$(64, 0), 64)
+    dsHdr = dsHdr + CHR$(0) + CHR$(15) ' pan ch0=0, ch1=255
+    dsHdr = dsHdr + CHR$(0) ' order 0
+    dsHdr = dsHdr + STRING$(16, "T") ' track names (1 pat * 2 ch * 8)
+    DIM dsSmpHdr AS STRING: dsSmpHdr = LEFT$("DynSmp" + STRING$(22, 0), 22) + CHR$(8) + MKI$(4) + CHR$(0) + CHR$(60) + MKI$(0) + MKI$(0) + CHR$(0)
+    DIM dsPat AS STRING: dsPat = STRING$(2 * 64 * 4, 0)
+    DIM dsBuf AS STRING: dsBuf = dsHdr + dsSmpHdr + dsPat + CHR$(32) + CHR$(224) + CHR$(0) + CHR$(0)
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, dsBuf), "Auto-detect and load Dynamic Studio DSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM, "Format is DSM"
+    TEST_CHECK p.song.subtype = "DSm!", "Subtype is DSm!"
+    TEST_CHECK p.song.caption = "DynStudio", "Dynamic Studio title parsed"
+    TEST_CHECK p.instrument(0).volume = 60, "Dynamic Studio sample volume parsed"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 4. Synthetic PTM (16-bit byte-delta sample, bidi loop, note slide + retrig, non-linear vol table)
+    TEST_CASE_BEGIN "PTMLoader: Header, 8-bit delta 16-bit PCM, bidi loop, and PTM vol curve"
+    DIM ptmBuf AS STRING: ptmBuf = STRING$(608, 0)
+    MID$(ptmBuf, 1, 14) = "PTM Synth Test"
+    ASC(ptmBuf, 29) = &H1A: ASC(ptmBuf, 30) = 3: ASC(ptmBuf, 31) = 2 ' ver 2.03
+    MID$(ptmBuf, 33, 2) = MKI$(1) ' ordNum
+    MID$(ptmBuf, 35, 2) = MKI$(1) ' insNum
+    MID$(ptmBuf, 37, 2) = MKI$(1) ' patNum
+    MID$(ptmBuf, 39, 2) = MKI$(2) ' chnNum
+    MID$(ptmBuf, 45, 4) = "PTMF"
+    ASC(ptmBuf, 65) = 0: ASC(ptmBuf, 66) = 15 ' channel pans
+    MID$(ptmBuf, 353, 2) = MKI$(44) ' patSeg(0) = 44 (ofs 704)
+    ' Instrument 0 at ofs 608 (80 bytes)
+    DIM ptmIns AS STRING: ptmIns = STRING$(80, 0)
+    ASC(ptmIns, 1) = 1 OR 8 OR 16 ' PCM + bidi loop + 16-bit
+    ASC(ptmIns, 14) = 48 ' vol
+    MID$(ptmIns, 15, 2) = MKI$(8363) ' c4spd
+    MID$(ptmIns, 19, 4) = MKL$(688) ' smp offset (16-byte aligned before pat)
+    MID$(ptmIns, 23, 4) = MKL$(8) ' 8 bytes = 4 16-bit frames
+    MID$(ptmIns, 27, 4) = MKL$(0) ' loopStart
+    MID$(ptmIns, 31, 4) = MKL$(8) ' loopEnd
+    MID$(ptmIns, 49, 10) = "Bidi16 Smp"
+    MID$(ptmIns, 77, 4) = "PTMS"
+    ' Sample bytes at ofs 688 (16 bytes padded), byte-delta S8
+    DIM ptmSmp AS STRING: ptmSmp = CHR$(0) + CHR$(16) + CHR$(0) + CHR$(16) + CHR$(0) + CHR$(0) + CHR$(0) + CHR$(0) + STRING$(8, 0)
+    ' Pattern 0 at ofs 704: row 0 ch0 note 37 ins1 fx 0x15 (note slide down+retrig) op &H12 vol 20, then 64 EORs
+    DIM ptmPat AS STRING: ptmPat = CHR$(&HE0) + CHR$(37) + CHR$(1) + CHR$(&H15) + CHR$(&H12) + CHR$(20) + STRING$(64, 0)
+    ptmBuf = ptmBuf + ptmIns + ptmSmp + ptmPat
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, ptmBuf), "Auto-detect and load synthetic PTM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PTM, "Format is PTM"
+    TEST_CHECK p.song.usePTMVolTable, "PTM non-linear volume curve enabled"
+    TEST_CHECK p.instrument(0).bytesPerSample = 2, "16-bit sample flag parsed"
+    TEST_CHECK p.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP, "Bidi loop flag parsed"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, "PTM 0x15 -> NOTE_SLIDE_DOWN_RETRIG"
+    TEST_CHECK __MODPlayer_GetPTMVolume(0) = 0!, "PTM vol curve(0) = 0"
+    TEST_CHECK __MODPlayer_GetPTMVolume(1) = 5! / 64!, "PTM vol curve(1) = 5/64"
+    TEST_CHECK __MODPlayer_GetPTMVolume(64) = 1!, "PTM vol curve(64) = 1"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 5. Synthetic HSC (strict validation, KSL bit flip, signed finetune, instrument-in-effect-byte, fade-in, rhythm)
+    TEST_CASE_BEGIN "HSCLoader: KSL flip, finetune, inst-change byte, effects, and strict dispatch"
+    DIM hscBuf AS STRING: hscBuf = STRING$(1587 + 1152, 0)
+    ' Instrument 0: carFlags=&H21, modFlags=&H21, carKslVol=&H45 (bit 6 flips bit 7 -> &HC5), modKslVol=&H02, fbConn=&H05, tune=&HE0 (-32 >> 4 = -2)
+    ASC(hscBuf, 1) = &H21: ASC(hscBuf, 2) = &H21: ASC(hscBuf, 3) = &H45: ASC(hscBuf, 4) = &H02
+    ASC(hscBuf, 9) = &H05: ASC(hscBuf, 12) = &HE0
+    ASC(hscBuf, 1537) = 0 ' order 0 = pattern 0
+    ASC(hscBuf, 1538) = &HFF ' end
+    ' Row 0 ch0: set inst 3 (note=&H80, fx=2), row 1 ch0: note 49 (C-4), fx &H03 (fade-in), row 2 ch0: note 0, fx &HA4 (car vol = 63-16=47)
+    ASC(hscBuf, 1588) = &H80: ASC(hscBuf, 1589) = 2
+    ASC(hscBuf, 1588 + 18) = 49: ASC(hscBuf, 1589 + 18) = &H03
+    ASC(hscBuf, 1588 + 36) = 0: ASC(hscBuf, 1589 + 36) = &HA4
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, hscBuf), "Auto-detect and load synthetic HSC"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_HSC, "Format is HSC"
+    TEST_CHECK p.song.hasFMChannels, "HSC marks hasFMChannels"
+    TEST_CHECK p.song.defaultBPM = 46, "HSC fixed 18.2 Hz BPM"
+    TEST_CHECK p.instrument(0).adlib(3) = &HC5, "HSC carrier KSL bit 7 flipped when bit 6 set"
+    TEST_CHECK _CAST(_BYTE, p.instrument(0).adlib(11)) = -2, "HSC signed finetune shifted right by 4"
+    TEST_CHECK p.pattern(0).note(0, 0).instrument = 3, "HSC high-bit note pulls instrument from effect byte"
+    TEST_CHECK p.pattern(0).note(1, 0).effect = __MODPLAYER_FX_HSC_FADE_IN, "HSC 0x03 -> HSC_FADE_IN"
+    TEST_CHECK p.pattern(0).note(2, 0).effect = __MODPLAYER_FX_FM_CAR_VOL, "HSC 0xA4 -> FM_CAR_VOL"
+    TEST_CHECK p.pattern(0).note(2, 0).operand = 47, "HSC 0xA4 converts attenuation to vol 47"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 6. Synthetic AMD (both unpacked 0x10 and packed 0x11)
+    TEST_CASE_BEGIN "AMDLoader: Unpacked (0x10) and packed (0x11) OPL2 modules"
+    DIM amdHdr AS STRING: amdHdr = STRING$(1072, 0)
+    MID$(amdHdr, 1, 9) = "AMD Synth"
+    MID$(amdHdr, 25, 6) = "Tester"
+    MID$(amdHdr, 49, 4) = "Lead"
+    ASC(amdHdr, 72) = &H21 ' inst 0 mod flags
+    ASC(amdHdr, 77) = &H22 ' inst 0 car flags
+    ASC(amdHdr, 82) = &H05 ' inst 0 fb/conn
+    ASC(amdHdr, 933) = 1 ' songLen = 1
+    ASC(amdHdr, 934) = 0 ' nop - 1 = 0 -> 1 pattern
+    ASC(amdHdr, 935) = 0 ' order(0) = 0
+    MID$(amdHdr, 1063, 9) = "MaDoKaN96"
+    ASC(amdHdr, 1072) = &H10 ' unpacked
+    ' Unpacked pattern 0: row 0 ch0 = note C-2 (oct=2,semi=1 -> b2=&H14), inst 1 (b1 hi=1), cmd 4 (alt vol dec 50 -> convvol 37)
+    DIM amdPatU AS STRING: amdPatU = STRING$(64 * 9 * 3, 0)
+    ASC(amdPatU, 1) = 50: ASC(amdPatU, 2) = &H14: ASC(amdPatU, 3) = &H14
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, amdHdr + amdPatU), "Auto-detect and load unpacked AMD"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_AMD, "Format is AMD"
+    TEST_CHECK p.song.subtype = "AMDu", "Subtype is AMDu"
+    TEST_CHECK p.song.caption = "AMD Synth", "AMD title parsed"
+    TEST_CHECK p.instrument(0).adlib(0) = &H21 AND p.instrument(0).adlib(1) = &H22 AND p.instrument(0).adlib(10) = &H05, "AMD OPL registers reordered"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_FM_INST_VOL, "AMD cmd 4 -> FM_INST_VOL"
+    TEST_CHECK p.pattern(0).note(0, 0).operand = 37, "AMD convvol(50) = 37"
+    MODPlayer_Finalize p
+
+    ' Packed AMD 0x11
+    ASC(amdHdr, 1072) = &H11
+    DIM amdTrkOrd AS STRING: amdTrkOrd = STRING$(18, 0) ' 9 channels all track 0
+    DIM amdPacked AS STRING: amdPacked = MKI$(1) + MKI$(0) + CHR$(&H80 OR 63) + CHR$(12) + CHR$(&H19) + CHR$(&H14) ' skip 63 rows, row 63 ext 12 (cell vibrato 2)
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, amdHdr + amdTrkOrd + amdPacked), "Auto-detect and load packed AMD"
+    TEST_CHECK p.song.subtype = "AMDp", "Subtype is AMDp"
+    TEST_CHECK p.pattern(0).note(63, 0).effect = __MODPLAYER_FX_FM_CELL_VIBRATO, "AMD packed E12 -> FM_CELL_VIBRATO"
+    TEST_CHECK p.pattern(0).note(63, 0).operand = 2, "AMD packed E12 operand = 2"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 7. Synthetic GDM (dual effects, unsigned 16-bit PCM, 2GDM fine effect translation)
+    TEST_CASE_BEGIN "GDMLoader: Header, dual effects, unsigned 16-bit PCM, and 2GDM translation"
+    DIM gdmHdr AS STRING: gdmHdr = STRING$(137, 0)
+    MID$(gdmHdr, 1, 4) = "GDM" + CHR$(&HFE)
+    MID$(gdmHdr, 5, 8) = "GDM Test"
+    MID$(gdmHdr, &H48, 4) = "GMFS"
+    ASC(gdmHdr, &H4C) = 1: ASC(gdmHdr, &H4D) = 0 ' ver 1.0
+    ASC(gdmHdr, 82) = 0: ASC(gdmHdr, 83) = 15 ' pan ch0=0, ch1=240
+    ASC(gdmHdr, 114) = 56 ' gvol
+    ASC(gdmHdr, 115) = 5 ' spd
+    ASC(gdmHdr, 116) = 128 ' bpm
+    MID$(gdmHdr, 119, 4) = MKL$(137) ' ordOfs
+    ASC(gdmHdr, 123) = 0 ' numOrders - 1
+    MID$(gdmHdr, 124, 4) = MKL$(138) ' patOfs
+    ASC(gdmHdr, 128) = 0 ' numPatterns - 1
+    MID$(gdmHdr, 129, 4) = MKL$(148) ' insOfs
+    MID$(gdmHdr, 133, 4) = MKL$(210) ' smpOfs
+    ASC(gdmHdr, 137) = 0 ' numInstruments - 1
+    DIM gdmOrd AS STRING: gdmOrd = CHR$(0)
+    ' Pattern: ch1 (c=1 | &H20 | &H40), note &H21, ins 1, slot0 fx &HE (EAx fine vol up 3 -> volslide &H3F) with more bit &H20, slot1 fx &H1F (tempo 140)
+    DIM gdmPat AS STRING: gdmPat = MKI$(10) + CHR$(&H61) + CHR$(&H21) + CHR$(1) + CHR$(&H2E) + CHR$(&HA3) + CHR$(&H5F) + CHR$(140) + CHR$(0)
+    DIM gdmIns AS STRING: gdmIns = STRING$(62, 0)
+    MID$(gdmIns, 1, 8) = "Gdm16Bit"
+    MID$(gdmIns, 46, 4) = MKL$(4) ' 4 bytes (2 16-bit samples)
+    ASC(gdmIns, 58) = &H02 ' 16-bit
+    MID$(gdmIns, 59, 2) = MKI$(8363)
+    ASC(gdmIns, 61) = 60 ' vol
+    ' Unsigned 16-bit sample: 0 (&H0000 -> -32768) and 49152 (&HC000 -> +16384)
+    DIM gdmSmp AS STRING: gdmSmp = CHR$(0) + CHR$(0) + CHR$(0) + CHR$(&HC0)
+
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, gdmHdr + gdmOrd + gdmPat + gdmIns + gdmSmp), "Auto-detect and load synthetic GDM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_GDM, "Format is GDM"
+    TEST_CHECK p.song.channels = 2, "2-pass scan detected 2 channels"
+    TEST_CHECK p.song.defaultGlobalVolume = 56, "Global vol parsed"
+    TEST_CHECK p.instrument(0).bytesPerSample = 2, "16-bit sample flag parsed"
+    TEST_CHECK p.pattern(0).note(0, 1).effect = __MODPLAYER_FX_VOLUME_SLIDE, "2GDM EAx translated to volume slide"
+    TEST_CHECK p.pattern(0).note(0, 1).operand = &H3F, "2GDM EA3 translated to &H3F"
+    TEST_CHECK p.pattern(0).note(0, 1).effect2 = __MODPLAYER_FX_TEMPO, "Secondary effect slot decoded as TEMPO"
+    TEST_CHECK p.pattern(0).note(0, 1).operand2 = 140, "Secondary tempo operand = 140"
+    TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 0) < -0.9!, "Unsigned 16-bit 0 converted to -1.0"
+    TEST_CHECK SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) > 0.45!, "Unsigned 16-bit 49152 converted to +0.5"
+    MODPlayer_Finalize p
+    TEST_CASE_END
+
+    ' 8. Synthetic PSM (both IFF "PSM " checking 0x10 fxp>>4 fix, and classic MASI 16 "PSM\xFE" with dual fx)
+    TEST_CASE_BEGIN "PSMLoader: Both IFF MASI (fxp>>4 fix) and MASI 16 (dual fx + bidi loop)"
+    DIM psmTitl AS STRING: psmTitl = "PSM IFF Test"
+    DIM psmOplh AS STRING: psmOplh = MKI$(2) + CHR$(&H01) + "P0  " + CHR$(0)
+    DIM psmSong AS STRING: psmSong = LEFT$("MAINSONG" + STRING$(9, 0), 9) + CHR$(0) + CHR$(2) + "OPLH" + MKL$(LEN(psmOplh)) + psmOplh
+    ' PBOD: bodySize(4) + id(4) + rows(2) + rowLen(2) + flag(&H10) + chan(0) + fx(&H10) + fxp(&H30)
+    DIM psmPbod AS STRING: psmPbod = MKL$(0) + "P0  " + MKI$(1) + MKI$(6) + CHR$(&H10) + CHR$(0) + CHR$(&H10) + CHR$(&H30) + STRING$(8, 0)
+    DIM psmDsmp AS STRING: psmDsmp = CHR$(0) + STRING$(8, 0) + "SMP0" + LEFT$("PsmSmp" + STRING$(31, 0), 31) + STRING$(10, 0) + MKL$(4) + MKL$(0) + MKL$(0) + MKI$(0) + CHR$(100) + MKL$(0) + MKI$(8363) + STRING$(16, 0) + CHR$(10) + CHR$(5) + CHR$(251) + CHR$(10)
+    DIM psmIff AS STRING: psmIff = "PSM " + MKL$(0) + "FILE" + "TITL" + MKL$(LEN(psmTitl)) + psmTitl + "SONG" + MKL$(LEN(psmSong)) + psmSong + "PBOD" + MKL$(LEN(psmPbod)) + psmPbod + "DSMP" + MKL$(LEN(psmDsmp)) + psmDsmp
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, psmIff), "Auto-detect and load synthetic IFF PSM"
+    TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM, "Format is PSM"
+    TEST_CHECK p.song.subtype = "MASI", "Subtype is MASI"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE, "PSM IFF 0x10 -> PORTAMENTO_VOLUME_SLIDE"
+    TEST_CHECK p.pattern(0).note(0, 0).operand = &H30, "PSM IFF 0x10 preserves fxp high nibble (&H30, not libxmp fxt bug)"
+    TEST_CHECK ABS(SoftSynth_PeekSoundFrameSingle(p.synth, 0, 1) - (15! / 128!)) < 0.02!, "PSM delta S8 decoded"
+    MODPlayer_Finalize p
+
+    ' Classic MASI 16 ("PSM\xFE")
+    DIM p16Hdr AS STRING: p16Hdr = "PSM" + CHR$(&HFE) + LEFT$("MASI16 Test" + STRING$(60, 0), 60)
+    p16Hdr = p16Hdr + CHR$(0) + CHR$(&H10) + CHR$(0) + CHR$(5) + CHR$(125) + CHR$(0) + MKI$(1) + MKI$(1) + MKI$(1) + MKI$(1) + MKI$(2) + MKI$(2)
+    DIM p16OrdOfs AS LONG: p16OrdOfs = LEN(p16Hdr) + 16
+    DIM p16ChnOfs AS LONG: p16ChnOfs = p16OrdOfs + 1
+    DIM p16InsOfs AS LONG: p16InsOfs = p16ChnOfs + 16
+    DIM p16PatOfs AS LONG: p16PatOfs = p16InsOfs + 64
+    DIM p16SmpOfs AS LONG: p16SmpOfs = p16PatOfs + 8
+    p16Hdr = p16Hdr + MKL$(p16OrdOfs) + MKL$(p16ChnOfs) + MKL$(p16PatOfs) + MKL$(p16InsOfs)
+    DIM p16Ins AS STRING: p16Ins = STRING$(64, 0)
+    MID$(p16Ins, 14, 10) = "Masi16 Smp"
+    MID$(p16Ins, 38, 4) = MKL$(p16SmpOfs)
+    MID$(p16Ins, 46, 2) = MKI$(1) ' 1-based sample num
+    ASC(p16Ins, 48) = &HA0 ' loop + bidi
+    MID$(p16Ins, 49, 4) = MKL$(4) ' length
+    MID$(p16Ins, 53, 4) = MKL$(0) ' loopStart
+    MID$(p16Ins, 57, 4) = MKL$(4) ' loopEnd
+    ASC(p16Ins, 62) = 52 ' vol
+    MID$(p16Ins, 63, 2) = MKI$(8363)
+    ' Pattern: len(11), rows(1), chans(2), b=&H20 (fx follows, ch0), fx=16 (toneporta+vslide up), p1=4, eor=0
+    DIM p16Pat AS STRING: p16Pat = MKI$(8) + CHR$(1) + CHR$(2) + CHR$(&H20) + CHR$(16) + CHR$(4) + CHR$(0)
+    DIM p16Buf AS STRING: p16Buf = p16Hdr + CHR$(0) + CHR$(0) + CHR$(15) + STRING$(14, 0) + p16Ins + p16Pat + CHR$(12) + CHR$(4) + CHR$(0) + CHR$(0)
+    TEST_REQUIRE MODPlayer_LoadFromMemory(p, p16Buf), "Auto-detect and load synthetic MASI 16 PSM"
+    TEST_CHECK p.song.subtype = "PS16", "Subtype is PS16"
+    TEST_CHECK p.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP, "MASI 16 bidi loop parsed"
+    TEST_CHECK p.pattern(0).note(0, 0).effect = __MODPLAYER_FX_PORTAMENTO, "MASI 16 fx 16 primary = PORTAMENTO"
+    TEST_CHECK p.pattern(0).note(0, 0).effect2 = __MODPLAYER_FX_VOLUME_SLIDE, "MASI 16 fx 16 secondary = VOLUME_SLIDE"
+    TEST_CHECK p.pattern(0).note(0, 0).operand2 = &H40, "MASI 16 fx 16 vslide up = &H40"
+    MODPlayer_Finalize p
+    TEST_CASE_END
 END SUB
 
 IF _DIREXISTS("../mods") THEN CHDIR ".."
@@ -6980,5 +7361,6 @@ Test_Playlist
 Test_Pathname
 Test_Online
 Test_UI_Views
+Test_QuickWinLoaders
 
 TEST_END_ALL

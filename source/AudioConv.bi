@@ -105,3 +105,41 @@ FUNCTION AudioConv_ConvertADPCM4ToS8$ (buffer AS STRING, compTab AS STRING)
 
     AudioConv_ConvertADPCM4ToS8 = result
 END FUNCTION
+
+''' @brief Decodes 8-bit signed delta-encoded PCM samples in-place.
+''' @param buffer The delta-encoded 8-bit sample buffer.
+SUB AudioConv_DecodeDeltaS8 (buffer AS STRING)
+    DIM acc AS _BYTE
+    DIM i AS _UNSIGNED LONG
+    FOR i = 1 TO LEN(buffer)
+        acc = acc + _CAST(_BYTE, ASC(buffer, i))
+        ASC(buffer, i) = acc
+    NEXT i
+END SUB
+
+''' @brief Decodes 16-bit little-endian signed delta-encoded PCM samples in-place.
+''' @param buffer The delta-encoded 16-bit sample buffer.
+SUB AudioConv_DecodeDeltaS16 (buffer AS STRING)
+    DIM acc AS INTEGER
+    DIM delta AS INTEGER
+    DIM i AS _UNSIGNED LONG
+    FOR i = 1 TO LEN(buffer) - 1 STEP 2
+        delta = _CAST(INTEGER, _SHL(_CAST(LONG, ASC(buffer, i + 1)), 8) OR ASC(buffer, i))
+        acc = acc + delta
+        ASC(buffer, i) = acc AND &HFF
+        ASC(buffer, i + 1) = _SHR(acc, 8) AND &HFF
+    NEXT i
+END SUB
+
+''' @brief Converts 7-bit signed PCM samples (-64..63, e.g. Oktalyzer) to 8-bit signed PCM in-place.
+''' @param buffer The 7-bit signed sample buffer.
+SUB AudioConv_Convert7BitToS8 (buffer AS STRING)
+    DIM v AS LONG
+    DIM i AS _UNSIGNED LONG
+    FOR i = 1 TO LEN(buffer)
+        v = CLNG(_CAST(_BYTE, ASC(buffer, i))) * 2
+        IF v > 127 THEN v = 127
+        IF v < -128 THEN v = -128
+        ASC(buffer, i) = _CAST(_UNSIGNED _BYTE, _CAST(_BYTE, v))
+    NEXT i
+END SUB

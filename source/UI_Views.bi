@@ -111,6 +111,14 @@ FUNCTION UI_GetFormatName$ (fmt AS _UNSIGNED INTEGER)
         CASE MODPLAYER_FORMAT_ULT: UI_GetFormatName = "ULT"
         CASE MODPLAYER_FORMAT_MDL: UI_GetFormatName = "MDL"
         CASE MODPLAYER_FORMAT_AMF: UI_GetFormatName = "AMF"
+        CASE MODPLAYER_FORMAT_STX: UI_GetFormatName = "STX"
+        CASE MODPLAYER_FORMAT_OKT: UI_GetFormatName = "OKT"
+        CASE MODPLAYER_FORMAT_DSM: UI_GetFormatName = "DSM"
+        CASE MODPLAYER_FORMAT_PTM: UI_GetFormatName = "PTM"
+        CASE MODPLAYER_FORMAT_HSC: UI_GetFormatName = "HSC"
+        CASE MODPLAYER_FORMAT_AMD: UI_GetFormatName = "AMD"
+        CASE MODPLAYER_FORMAT_GDM: UI_GetFormatName = "GDM"
+        CASE MODPLAYER_FORMAT_PSM: UI_GetFormatName = "PSM"
         CASE ELSE: UI_GetFormatName = "???"
     END SELECT
 END FUNCTION

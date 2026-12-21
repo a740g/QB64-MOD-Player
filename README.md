@@ -14,6 +14,14 @@ Supports classic module formats:
 - **ULT**: UltraTracker
 - **MDL**: Digitrakker
 - **AMF**: Advanced Music Format
+- **STX**: Scream Tracker Music Interface Kit (STMIK)
+- **OKT**: Oktalyzer (`.OKT`, `.OKTA`)
+- **DSM**: DSIK (`RIFF/DSMF`) & Dynamic Studio (`.DSM`)
+- **PTM**: PolyTracker 2.03
+- **HSC**: HSC-Tracker (OPL2 FM)
+- **AMD**: AMusic Adlib Tracker (OPL2 FM)
+- **GDM**: General Digital Music v1.0
+- **PSM**: Epic MegaGames MASI / Sinaria / MASI 16
 
 ---
 
@@ -67,7 +75,7 @@ OPTION _EXPLICIT
 
 DIM Player AS MODPlayer
 
-IF NOT MODPlayer_LoadFromDisk(Player, "mods/Enigma.mod") THEN
+IF NOT MODPlayer_LoadFromDisk(Player, "mods/mod/Enigma.mod") THEN
     PRINT "Failed to load module!"
     END
 END IF

@@ -22,6 +22,14 @@ CONST MODPLAYER_FORMAT_RAD~% = 7~%
 CONST MODPLAYER_FORMAT_ULT~% = 8~%
 CONST MODPLAYER_FORMAT_MDL~% = 9~%
 CONST MODPLAYER_FORMAT_AMF~% = 10~%
+CONST MODPLAYER_FORMAT_STX~% = 11~%
+CONST MODPLAYER_FORMAT_OKT~% = 12~%
+CONST MODPLAYER_FORMAT_DSM~% = 13~%
+CONST MODPLAYER_FORMAT_PTM~% = 14~%
+CONST MODPLAYER_FORMAT_HSC~% = 15~%
+CONST MODPLAYER_FORMAT_AMD~% = 16~%
+CONST MODPLAYER_FORMAT_GDM~% = 17~%
+CONST MODPLAYER_FORMAT_PSM~% = 18~%
 
 CONST __MODPLAYER_NOTE_NONE~%% = 132~%% ' Note will be set to this when there is nothing
 CONST __MODPLAYER_NOTE_KEY_OFF~%% = 133~%% ' We'll use this in a future version
@@ -116,6 +124,28 @@ CONST __MODPLAYER_FX_669_TONE_PORTA~%% = 43~%% ' Composer 669 linear tone portam
 CONST __MODPLAYER_FX_669_FREQ_ADJUST~%% = 44~%% ' Composer 669 linear freq adjust (+80 Hz * param, persists in channel freq)
 CONST __MODPLAYER_FX_669_VIBRATO~%% = 45~%% ' Composer 669 linear vibrato (+668 Hz * param on odd ticks, single row)
 CONST __MODPLAYER_FX_669_PAN_SLIDE~%% = 46~%% ' Composer/UNIS 669 pan slide (-16 for 0, +16 for 1 per row, persistent)
+CONST __MODPLAYER_FX_NOTE_SLIDE_DOWN~%% = 47~%% ' PTM 13 / OKT 21: every x ticks slide note down y semitones
+CONST __MODPLAYER_FX_NOTE_SLIDE_UP~%% = 48~%% ' PTM 14 / OKT 30: every x ticks slide note up y semitones
+CONST __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG~%% = 49~%% ' PTM 15: note slide down + retrigger
+CONST __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG~%% = 50~%% ' PTM 16: note slide up + retrigger
+CONST __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN~%% = 51~%% ' OKT 13: slide note down param semitones on row tick
+CONST __MODPLAYER_FX_ROW_NOTE_SLIDE_UP~%% = 52~%% ' OKT 17: slide note up param semitones on row tick
+CONST __MODPLAYER_FX_OKT_ARP3~%% = 53~%% ' OKT 10: arpeggio [-x, 0, +y]
+CONST __MODPLAYER_FX_OKT_ARP4~%% = 54~%% ' OKT 11: arpeggio [0, +y, 0, -x]
+CONST __MODPLAYER_FX_OKT_ARP5~%% = 55~%% ' OKT 12: arpeggio [+y, +y, 0]
+CONST __MODPLAYER_FX_FM_CAR_VOL~%% = 56~%% ' HSC Ax / AMD: set carrier volume (0..63)
+CONST __MODPLAYER_FX_FM_MOD_VOL~%% = 57~%% ' HSC Bx / AMD: set modulator volume (0..63)
+CONST __MODPLAYER_FX_FM_INST_VOL~%% = 58~%% ' HSC Cx / AMD: set carrier (+mod if additive) volume (0..63)
+CONST __MODPLAYER_FX_FM_FEEDBACK~%% = 59~%% ' HSC 6x: set channel feedback (0..7)
+CONST __MODPLAYER_FX_FM_RHYTHM_MODE~%% = 60~%% ' HSC 05/06: OPL2 rhythm mode on/off
+CONST __MODPLAYER_FX_FM_RHYTHM_KEY~%% = 61~%% ' HSC 5x: write rhythm key mask to OPL reg 0xBD
+CONST __MODPLAYER_FX_FM_CELL_TREMOLO~%% = 62~%% ' AMD E0x: toggle OPL tremolo depth bit
+CONST __MODPLAYER_FX_FM_CELL_VIBRATO~%% = 63~%% ' AMD E1x: toggle OPL vibrato depth bit
+CONST __MODPLAYER_FX_FM_FINE_VOL_UP~%% = 64~%% ' AMD E4x: fine volume up
+CONST __MODPLAYER_FX_FM_FINE_VOL_DOWN~%% = 65~%% ' AMD E5x: fine volume down
+CONST __MODPLAYER_FX_FM_FINE_SLIDE_UP~%% = 66~%% ' AMD E6x: row-tick pitch slide up
+CONST __MODPLAYER_FX_FM_FINE_SLIDE_DOWN~%% = 67~%% ' AMD E7x: row-tick pitch slide down
+CONST __MODPLAYER_FX_HSC_FADE_IN~%% = 68~%% ' HSC 03: fade main volume in over 32 rows
 CONST __MODPLAYER_MAX_ENV_POINTS~%% = 15~%% ' Maximum envelope nodes per Digitrakker envelope
 CONST __MODPLAYER_MAX_ENVELOPES~%% = 64~%% ' Maximum envelopes per type (VE/PE/FE)
 
@@ -282,6 +312,15 @@ TYPE __MODPlayerChannel
     c669TargetFreq AS LONG ' Target note frequency in Hz for 2x tone portamento
     c669Effect AS _UNSIGNED _BYTE ' Active persistent 669 effect (0=none, 1=up, 2=down, 3=tonePorta, 4=panSlide)
     c669Param AS _UNSIGNED _BYTE ' Parameter for active persistent 669 effect
+    noteSlideSpeed AS _UNSIGNED _BYTE ' Ticks between semitone steps for PTM/OKT note slides
+    noteSlideStep AS INTEGER ' Signed semitone step per trigger for PTM/OKT note slides
+    noteSlideCount AS _UNSIGNED _BYTE ' Remaining ticks until next note slide step
+    noteSlideRetrig AS _BYTE ' True when PTM 15/16 retriggers note on slide step
+    oktArpX AS _UNSIGNED _BYTE ' OKT arpeggio high nibble
+    oktArpY AS _UNSIGNED _BYTE ' OKT arpeggio low nibble
+    fmVolMod AS _BYTE ' Explicit HSC/AMD modulator attenuation override (0..63), or -1 if default
+    fmVolCar AS _BYTE ' Explicit HSC/AMD carrier attenuation override (0..63), or -1 if default
+    fmFeedback AS _BYTE ' Explicit HSC feedback override (0..7), or -1 if instrument default
 END TYPE
 
 TYPE __MODPlayerSong
@@ -327,6 +366,9 @@ TYPE __MODPlayerSong
     usesOPL3Waveforms AS _BYTE ' S3M uses an operator waveform from the OPL3 set
     useST3PortamentoAfterArpeggio AS _BYTE ' E/F slides start from the last arpeggio step
     useST3FMTonePortamento AS _BYTE ' G/L with an FM note applies the target on the following row
+    usePTMVolTable AS _BYTE ' Apply PolyTracker non-linear output volume table
+    oplRegBD AS _UNSIGNED _BYTE ' Cached OPL2 register 0xBD state (tremolo/vibrato depth + rhythm bits)
+    hscFadeRow AS _UNSIGNED _BYTE ' HSC 03 fade-in row counter (0 = inactive, 1..32 = ramping)
     isStereo AS _BYTE ' true if song uses stereo panning, false for mono
     pcmMasterGain AS SINGLE ' S3M master volume and channel attenuation multiplier for PCM channels
     fmMasterGain AS SINGLE ' OPL FM mixer gain multiplier (attenuated for mono)

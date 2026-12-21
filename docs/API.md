@@ -28,6 +28,14 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [UltraTracker Loader (`ULTLoader.bi`)](#ultratracker-loader-ultloaderbi)
   - [Digitrakker Loader (`MDLLoader.bi`)](#digitrakker-loader-mdlloaderbi)
   - [Advanced Music Format Loader (`AMFLoader.bi`)](#advanced-music-format-loader-amfloaderbi)
+  - [STMIK Loader (`STXLoader.bi`)](#stmik-loader-stxloaderbi)
+  - [Oktalyzer Loader (`OKTLoader.bi`)](#oktalyzer-loader-oktloaderbi)
+  - [DSM Loader (`DSMLoader.bi`)](#dsm-loader-dsmloaderbi)
+  - [PolyTracker Loader (`PTMLoader.bi`)](#polytracker-loader-ptmloaderbi)
+  - [HSC-Tracker Loader (`HSCLoader.bi`)](#hsc-tracker-loader-hscloaderbi)
+  - [AMusic Adlib Tracker Loader (`AMDLoader.bi`)](#amusic-adlib-tracker-loader-amdloaderbi)
+  - [General Digital Music Loader (`GDMLoader.bi`)](#general-digital-music-loader-gdmloaderbi)
+  - [Epic MegaGames MASI Loader (`PSMLoader.bi`)](#epic-megagames-masi-loader-psmloaderbi)
 - [Software Synthesizer API (`SoftSynth.bi`)](#software-synthesizer-api-softsynthbi)
   - [Constants](#softsynth-constants)
   - [Types](#softsynth-types)
@@ -81,6 +89,14 @@ CONST MODPLAYER_FORMAT_RAD~%  = 7~% ' Reality Adlib Tracker v1.0 only (.RAD)
 CONST MODPLAYER_FORMAT_ULT~%  = 8~% ' UltraTracker (.ULT)
 CONST MODPLAYER_FORMAT_MDL~%  = 9~% ' Digitrakker (.MDL)
 CONST MODPLAYER_FORMAT_AMF~%  = 10~% ' Advanced Music Format (.AMF / DSMI / Asylum)
+CONST MODPLAYER_FORMAT_STX~%  = 11~% ' STMIK (.STX)
+CONST MODPLAYER_FORMAT_OKT~%  = 12~% ' Oktalyzer (.OKT / .OKTA)
+CONST MODPLAYER_FORMAT_DSM~%  = 13~% ' DSIK RIFF/DSMF & Dynamic Studio (.DSM)
+CONST MODPLAYER_FORMAT_PTM~%  = 14~% ' PolyTracker 2.03 (.PTM)
+CONST MODPLAYER_FORMAT_HSC~%  = 15~% ' HSC-Tracker OPL2 (.HSC)
+CONST MODPLAYER_FORMAT_AMD~%  = 16~% ' AMusic Adlib Tracker OPL2 (.AMD)
+CONST MODPLAYER_FORMAT_GDM~%  = 17~% ' General Digital Music v1.0 (.GDM)
+CONST MODPLAYER_FORMAT_PSM~%  = 18~% ' Epic MegaGames MASI / Sinaria / MASI 16 (.PSM)
 ```
 
 ### MODPlayer Types
@@ -151,7 +167,8 @@ FUNCTION MODPlayer_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
 
 - **Description**: Loads and parses a tracker module file from disk.
   Automatically identifies the file format across all registered loaders
-  (FAR, S3M, MTM, STM, 669, RAD v1.0, ULT, MDL, AMF, MOD), auto-detects any
+  (FAR, S3M, MTM, STX, STM, 669, RAD v1.0, ULT, MDL, AMF, OKT, DSM, PTM, GDM,
+  PSM, AMD, MOD, and HSC strictly last), auto-detects any
   StarTrekker companion instrument files (`.mod.nt`, `.nt`, `.as`), and
   delegates parsing to the appropriate format loader.
 - **Parameters**:
@@ -166,8 +183,8 @@ FUNCTION MODPlayer_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
 ```
 
 - **Description**: Parses a tracker module from an in-memory binary string.
-  Automatically tries registered loaders (FAR, S3M, MTM, STM, 669, RAD v1.0, ULT,
-  MDL, AMF, MOD) in sequence.
+  Automatically tries registered loaders (FAR, S3M, MTM, STX, STM, 669,
+  RAD v1.0, ULT, MDL, AMF, OKT, DSM, PTM, GDM, PSM, AMD, MOD, HSC) in sequence.
 - **Parameters**:
   - `player`: Target MOD player instance.
   - `buffer`: In-memory binary representation of the module file.
@@ -650,6 +667,78 @@ FUNCTION AMFLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
   - `fileName`: Path to the module file.
   - `buffer`: In-memory binary representation of the module file.
 - **Returns**: `_TRUE` on successful parse; `_FALSE` if incompatible or invalid.
+
+### STMIK Loader (`STXLoader.bi`)
+
+```vb
+FUNCTION STXLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION STXLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Scream Tracker Music Interface Kit (STMIK 0.2 / STM2STX 1.0 & 1.1 / `BMOD2STM`) `.STX` modules with `"!Scream!"` or `"BMOD2STM"` header signature and `"SCRM"` marker. Uses S3M semantics with ST3.00 volume slides and broken-1.0 pattern length detection.
+
+### Oktalyzer Loader (`OKTLoader.bi`)
+
+```vb
+FUNCTION OKTLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION OKTLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Amiga Oktalyzer (`OKTASONG`) `.OKT` / `.OKTA` IFF modules supporting 4 to 8 channels, 7-bit and 8-bit signed PCM samples, dynamic `PBOD` row counts, OKT arpeggios (`10`/`11`/`12`), note slides (`13`/`17`/`21`/`30`), and volume/fine-volume commands (`31`).
+
+### DSM Loader (`DSMLoader.bi`)
+
+```vb
+FUNCTION DSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION DSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Both Digital Sound Interface Kit (`RIFF`/`DSMF` and alternate `DSMF` header) and Dynamic Studio (`DSm\x1A` v0x20) `.DSM` modules with 8/16-bit PCM, delta/unsigned/signed decoding, surround panning, and format-specific effects.
+
+### PolyTracker Loader (`PTMLoader.bi`)
+
+```vb
+FUNCTION PTMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION PTMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: PolyTracker 2.03 (`PTMF`) `.PTM` modules with 1 to 32 channels, 8/16-bit byte-delta PCM samples, bidirectional loops, non-linear PTM volume curve, note slides with optional retrigger (`0x13`-`0x16`), and sample reversal (`0x17`).
+
+### HSC-Tracker Loader (`HSCLoader.bi`)
+
+```vb
+FUNCTION HSCLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION HSCLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: HSC-Tracker `.HSC` 9-channel OPL2 FM modules (up to 50 patterns, 128 instruments with KSL correction and signed finetune, fixed 18.2 Hz timer, 6-voice rhythm mode, fade-in `0x03`, carrier/modulator/instrument volume, feedback, and manual slides). Because HSC has no magic header, strict size/order/cell validation is applied and the unified dispatcher probes it strictly last.
+
+### AMusic Adlib Tracker Loader (`AMDLoader.bi`)
+
+```vb
+FUNCTION AMDLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION AMDLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: AMusic Adlib Tracker `.AMD` 9-channel OPL2 FM modules in both unpacked (`0x10`) and packed-track (`0x11`) forms (`<o\xEFQU\xEERoR` / `MaDoKaN96`), 26 instruments, decimal effect translation, `convvol[64]` scaling, rhythm/tremolo/vibrato depth toggles, and tempo/speed control.
+
+### General Digital Music Loader (`GDMLoader.bi`)
+
+```vb
+FUNCTION GDMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION GDMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: General Digital Music v1.0 (`GDM\xFE` / `GMFS`) `.GDM` modules with 2-pass channel detection, dual effects per cell, unsigned 8/16-bit PCM samples, and `2GDM` extended/fine effect translation using S3M semantics.
+
+### Epic MegaGames MASI Loader (`PSMLoader.bi`)
+
+```vb
+FUNCTION PSMLoader_LoadFromDisk%% (player AS MODPlayer, fileName AS STRING)
+FUNCTION PSMLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
+```
+
+- **Supported Formats**: Both IFF `"PSM "` (Epic MegaGames MASI & Sinaria, with 4x Epic effect scaling and `fxp >> 4` fix for `0x10`) and classic `"PSM\xFE"` (MASI 16 with sample deduplication, bidirectional loops, and dual-effect commands `16`/`17`/`22`/`23`) `.PSM` modules using 8-bit delta PCM.
 
 ---
 
@@ -1253,6 +1342,36 @@ SUB AudioConv_ConvertU16ToS16 (buffer AS STRING)
 - **Description**: Converts unsigned 16-bit little-endian PCM audio samples (`0..65535`) to signed 16-bit PCM samples (`-32768..32767`) in-place by toggling the high-byte sign bit (`XOR &H80~%%`).
 - **Parameters**:
   - `buffer`: Unsigned 16-bit little-endian audio sample buffer (modified in-place).
+
+#### `AudioConv_DecodeDeltaS8`
+
+```vb
+SUB AudioConv_DecodeDeltaS8 (buffer AS STRING)
+```
+
+- **Description**: Decodes 8-bit signed delta-encoded PCM samples in-place by accumulating wrapping signed byte deltas.
+- **Parameters**:
+  - `buffer`: Delta-encoded 8-bit sample buffer (modified in-place).
+
+#### `AudioConv_DecodeDeltaS16`
+
+```vb
+SUB AudioConv_DecodeDeltaS16 (buffer AS STRING)
+```
+
+- **Description**: Decodes 16-bit little-endian signed delta-encoded PCM samples in-place by accumulating wrapping signed 16-bit deltas.
+- **Parameters**:
+  - `buffer`: Delta-encoded 16-bit little-endian sample buffer (modified in-place).
+
+#### `AudioConv_Convert7BitToS8`
+
+```vb
+SUB AudioConv_Convert7BitToS8 (buffer AS STRING)
+```
+
+- **Description**: Scales 7-bit signed PCM samples (`-64..63`, e.g., Oktalyzer) to 8-bit signed PCM (`-128..127`) in-place with clamping.
+- **Parameters**:
+  - `buffer`: 7-bit signed sample buffer (modified in-place).
 
 ---
 

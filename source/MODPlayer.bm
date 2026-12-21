@@ -12,12 +12,20 @@ $INCLUDEONCE
 '$INCLUDE:'MODLoader.bi'
 '$INCLUDE:'MTMLoader.bi'
 '$INCLUDE:'S3MLoader.bi'
+'$INCLUDE:'STXLoader.bi'
 '$INCLUDE:'STMLoader.bi'
 '$INCLUDE:'C669Loader.bi'
 '$INCLUDE:'RADLoader.bi'
 '$INCLUDE:'ULTLoader.bi'
 '$INCLUDE:'MDLLoader.bi'
 '$INCLUDE:'AMFLoader.bi'
+'$INCLUDE:'OKTLoader.bi'
+'$INCLUDE:'DSMLoader.bi'
+'$INCLUDE:'PTMLoader.bi'
+'$INCLUDE:'GDMLoader.bi'
+'$INCLUDE:'PSMLoader.bi'
+'$INCLUDE:'AMDLoader.bi'
+'$INCLUDE:'HSCLoader.bi'
 
 ''' @brief Loads the period, sine, and invert loop speed tables into memory for use by the MOD player.
 SUB __MODPlayer_LoadTables
@@ -132,6 +140,9 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.usesOPL3Waveforms = _FALSE
     player.song.useST3PortamentoAfterArpeggio = _FALSE
     player.song.useST3FMTonePortamento = _FALSE
+    player.song.usePTMVolTable = _FALSE
+    player.song.oplRegBD = 0
+    player.song.hscFadeRow = 0
     player.song.isStereo = _FALSE
     player.song.pcmMasterGain = 1.0!
     player.song.fmMasterGain = 1.0!
@@ -327,6 +338,11 @@ FUNCTION MODPlayer_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
         EXIT FUNCTION
     END IF
 
+    IF STXLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
     IF STMLoader_LoadFromMemory(player, buffer) THEN
         MODPlayer_LoadWithCompanion = _TRUE
         EXIT FUNCTION
@@ -357,7 +373,43 @@ FUNCTION MODPlayer_LoadWithCompanion%% (player AS MODPlayer, buffer AS STRING, c
         EXIT FUNCTION
     END IF
 
+    IF OKTLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    IF DSMLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    IF PTMLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    IF GDMLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    IF PSMLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    IF AMDLoader_LoadFromMemory(player, buffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
     IF MODLoader_LoadWithCompanion(player, buffer, companionBuffer) THEN
+        MODPlayer_LoadWithCompanion = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    ' HSC has no magic header; always probe strictly last.
+    IF HSCLoader_LoadFromMemory(player, buffer) THEN
         MODPlayer_LoadWithCompanion = _TRUE
         EXIT FUNCTION
     END IF
@@ -441,11 +493,11 @@ SUB MODPlayer_Finalize (player AS MODPlayer)
     END IF
 END SUB
 
-''' @brief Checks whether the loaded song uses S3M effect and volume semantics (S3M or STM).
+''' @brief Checks whether the loaded song uses S3M effect and volume semantics (S3M, STM, STX, PTM, GDM).
 ''' @param player The MOD player instance.
-''' @return _TRUE if S3M/STM semantics apply, _FALSE otherwise.
+''' @return _TRUE if S3M-family semantics apply, _FALSE otherwise.
 FUNCTION __MODPlayer_UsesS3MSemantics%% (player AS MODPlayer)
-    __MODPlayer_UsesS3MSemantics = (player.song.format = MODPLAYER_FORMAT_S3M _ORELSE player.song.format = MODPLAYER_FORMAT_STM)
+    __MODPlayer_UsesS3MSemantics = (player.song.format = MODPLAYER_FORMAT_S3M _ORELSE player.song.format = MODPLAYER_FORMAT_STM _ORELSE player.song.format = MODPLAYER_FORMAT_STX _ORELSE player.song.format = MODPLAYER_FORMAT_PTM _ORELSE player.song.format = MODPLAYER_FORMAT_GDM)
 END FUNCTION
 
 ''' @brief Prepares channels, initializes the audio mixer, and begins song playback.
@@ -464,6 +516,8 @@ SUB MODPlayer_Play (player AS MODPlayer)
     player.song.tick = player.song.speed
     player.song.rowTickDelay = 0
     player.song.patternDelay = 0
+    player.song.oplRegBD = 0
+    player.song.hscFadeRow = 0
     player.song.isPaused = _FALSE
 
     player.song.globalVolume = player.song.defaultGlobalVolume
@@ -510,6 +564,15 @@ SUB MODPlayer_Play (player AS MODPlayer)
             player.channel(channelIndex).mdlVolGain = 1.0!
             player.channel(channelIndex).mdlAutoVibPos = 0
             player.channel(channelIndex).mdlAutoVibSweep = 0
+            player.channel(channelIndex).noteSlideSpeed = 0
+            player.channel(channelIndex).noteSlideStep = 0
+            player.channel(channelIndex).noteSlideCount = 0
+            player.channel(channelIndex).noteSlideRetrig = _FALSE
+            player.channel(channelIndex).oktArpX = 0
+            player.channel(channelIndex).oktArpY = 0
+            player.channel(channelIndex).fmVolMod = -1
+            player.channel(channelIndex).fmVolCar = -1
+            player.channel(channelIndex).fmFeedback = -1
             player.channel(channelIndex).noteDelayPending = _FALSE
             player.channel(channelIndex).noteDelayTick = 0
             player.channel(channelIndex).delayedNote = __MODPLAYER_NOTE_NONE
@@ -580,6 +643,30 @@ SUB MODPlayer_Play (player AS MODPlayer)
                     player.channel(channelIndex).sampleOffsetHigh = 0
                     player.channel(channelIndex).playModeOverride = -1
                 END IF
+                SoftSynth_SetVoiceBalance player.synth, channelIndex, (CSNG(player.channel(channelIndex).panning) / 255!) * 2! - 1!
+            ELSEIF player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD THEN
+                player.channel(channelIndex).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+                player.channel(channelIndex).panning = 128
+                player.channel(channelIndex).portamentoSpeed = 0
+                player.channel(channelIndex).portamentoTo = 0
+                player.channel(channelIndex).oplFNum = 0
+                player.channel(channelIndex).oplBlock = 0
+                player.channel(channelIndex).oplKeyOn = _FALSE
+                SoftSynth_SetVoiceBalance player.synth, channelIndex, SOFTSYNTH_VOICE_PAN_CENTER
+                Opal_SetPan player.opl, player.channel(channelIndex).oplChannel, 64
+                IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO channelIndex < 9 _ANDALSO channelIndex < player.song.instruments THEN
+                    player.channel(channelIndex).instrument = channelIndex
+                    player.channel(channelIndex).volume = player.instrument(channelIndex).volume
+                    __MODPlayer_TriggerFMPatch player, channelIndex, channelIndex
+                END IF
+            ELSEIF player.song.format = MODPLAYER_FORMAT_OKT _ORELSE player.song.format = MODPLAYER_FORMAT_DSM _ORELSE player.song.format = MODPLAYER_FORMAT_PSM THEN
+                player.channel(channelIndex).panning = player.channel(channelIndex).defaultPanning
+                SoftSynth_SetVoiceSurround player.synth, channelIndex, _FALSE
+                player.channel(channelIndex).portamentoSpeed = 0
+                player.channel(channelIndex).portamentoTo = 0
+                player.channel(channelIndex).vibratoPosition = 0
+                player.channel(channelIndex).vibratoSpeed = 0
+                player.channel(channelIndex).vibratoDepth = 0
                 SoftSynth_SetVoiceBalance player.synth, channelIndex, (CSNG(player.channel(channelIndex).panning) / 255!) * 2! - 1!
             ELSEIF player.song.format = MODPLAYER_FORMAT_MOD THEN
                 player.channel(channelIndex).instrument = 0
@@ -1128,9 +1215,143 @@ SUB __MODPlayer_Apply669Effect (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
     END IF
 END SUB
 
+SUB __MODPlayer_GetHSCAMDNotePitch (isAMD AS _BYTE, nNote AS _UNSIGNED _BYTE, fineTune AS LONG, fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE)
+    DIM idx AS LONG: idx = _MAX(0, CLNG(nNote) - 1)
+    oplBlock = _MIN(idx \ 12, 7)
+    DIM baseFreq AS LONG
+    IF isAMD THEN
+        SELECT CASE idx MOD 12
+            CASE 0: baseFreq = 340
+            CASE 1: baseFreq = 363
+            CASE 2: baseFreq = 385
+            CASE 3: baseFreq = 408
+            CASE 4: baseFreq = 432
+            CASE 5: baseFreq = 458
+            CASE 6: baseFreq = 485
+            CASE 7: baseFreq = 514
+            CASE 8: baseFreq = 544
+            CASE 9: baseFreq = 577
+            CASE 10: baseFreq = 611
+            CASE 11: baseFreq = 647
+        END SELECT
+    ELSE
+        SELECT CASE idx MOD 12
+            CASE 0: baseFreq = 363
+            CASE 1: baseFreq = 385
+            CASE 2: baseFreq = 408
+            CASE 3: baseFreq = 432
+            CASE 4: baseFreq = 458
+            CASE 5: baseFreq = 485
+            CASE 6: baseFreq = 514
+            CASE 7: baseFreq = 544
+            CASE 8: baseFreq = 577
+            CASE 9: baseFreq = 611
+            CASE 10: baseFreq = 647
+            CASE 11: baseFreq = 686
+        END SELECT
+    END IF
+    fNum = _CLAMP(baseFreq + fineTune, 0, 1023)
+END SUB
+
+SUB __MODPlayer_ShiftFMPitch (player AS MODPlayer, nChannel AS _UNSIGNED LONG, delta AS LONG)
+    IF delta = 0 _ORELSE player.channel(nChannel).oplFNum = 0 THEN EXIT SUB
+    DIM fNum AS LONG: fNum = CLNG(player.channel(nChannel).oplFNum) + delta
+    DIM oplBlock AS LONG: oplBlock = player.channel(nChannel).oplBlock
+    DIM span AS LONG: span = __MODPLAYER_RAD_FNUM_MAX - __MODPLAYER_RAD_FNUM_MIN
+    DO WHILE fNum < __MODPLAYER_RAD_FNUM_MIN _ANDALSO oplBlock > 0
+        oplBlock = oplBlock - 1
+        fNum = fNum + span
+    LOOP
+    DO WHILE fNum > __MODPLAYER_RAD_FNUM_MAX _ANDALSO oplBlock < 7
+        oplBlock = oplBlock + 1
+        fNum = fNum - span
+    LOOP
+    fNum = _CLAMP(fNum, 0, 1023)
+    __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+END SUB
+
+SUB __MODPlayer_ApplyNoteSlideStep (player AS MODPlayer, nChannel AS _UNSIGNED LONG, semitoneStep AS LONG, doRetrig AS _BYTE)
+    SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
+    IF semitoneStep = 0 _ORELSE player.channel(nChannel).note >= __MODPLAYER_NOTE_NONE THEN EXIT SUB
+    DIM newNote AS LONG: newNote = _CLAMP(CLNG(player.channel(nChannel).note) + semitoneStep, 0, __MODPLAYER_NOTE_NONE - 1)
+    player.channel(nChannel).note = newNote
+    DIM c2 AS _UNSIGNED LONG: c2 = player.channel(nChannel).c2Spd
+    IF c2 = 0 _ANDALSO player.channel(nChannel).instrument < player.song.instruments THEN
+        c2 = player.instrument(player.channel(nChannel).instrument).c2Spd
+    END IF
+    IF c2 = 0 THEN c2 = 8363
+    DIM newPeriod AS LONG: newPeriod = (8363 * CLNG(__MODPlayer_PeriodTable(_MIN(newNote, UBOUND(__MODPlayer_PeriodTable))))) \ c2
+    IF newPeriod < 1 THEN newPeriod = 1
+    player.channel(nChannel).period = newPeriod
+    SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(newPeriod)
+    IF doRetrig THEN __MODPlayer_PlayPCMChannelVoice player, nChannel
+END SUB
+
+FUNCTION __MODPlayer_GetPTMVolume! (vol AS LONG)
+    SELECT CASE _CLAMP(vol, 0, 64)
+        CASE 0: __MODPlayer_GetPTMVolume = 0!
+        CASE 1: __MODPlayer_GetPTMVolume = 5! / 64!
+        CASE 2: __MODPlayer_GetPTMVolume = 8! / 64!
+        CASE 3: __MODPlayer_GetPTMVolume = 10! / 64!
+        CASE 4: __MODPlayer_GetPTMVolume = 12! / 64!
+        CASE 5: __MODPlayer_GetPTMVolume = 14! / 64!
+        CASE 6: __MODPlayer_GetPTMVolume = 15! / 64!
+        CASE 7: __MODPlayer_GetPTMVolume = 17! / 64!
+        CASE 8: __MODPlayer_GetPTMVolume = 18! / 64!
+        CASE 9: __MODPlayer_GetPTMVolume = 20! / 64!
+        CASE 10: __MODPlayer_GetPTMVolume = 21! / 64!
+        CASE 11: __MODPlayer_GetPTMVolume = 22! / 64!
+        CASE 12: __MODPlayer_GetPTMVolume = 23! / 64!
+        CASE 13: __MODPlayer_GetPTMVolume = 25! / 64!
+        CASE 14: __MODPlayer_GetPTMVolume = 26! / 64!
+        CASE 15: __MODPlayer_GetPTMVolume = 27! / 64!
+        CASE 16: __MODPlayer_GetPTMVolume = 28! / 64!
+        CASE 17: __MODPlayer_GetPTMVolume = 29! / 64!
+        CASE 18: __MODPlayer_GetPTMVolume = 30! / 64!
+        CASE 19: __MODPlayer_GetPTMVolume = 31! / 64!
+        CASE 20: __MODPlayer_GetPTMVolume = 32! / 64!
+        CASE 21: __MODPlayer_GetPTMVolume = 33! / 64!
+        CASE 22: __MODPlayer_GetPTMVolume = 34! / 64!
+        CASE 23: __MODPlayer_GetPTMVolume = 35! / 64!
+        CASE 24: __MODPlayer_GetPTMVolume = 36! / 64!
+        CASE 25, 26: __MODPlayer_GetPTMVolume = 37! / 64!
+        CASE 27: __MODPlayer_GetPTMVolume = 38! / 64!
+        CASE 28: __MODPlayer_GetPTMVolume = 39! / 64!
+        CASE 29: __MODPlayer_GetPTMVolume = 40! / 64!
+        CASE 30: __MODPlayer_GetPTMVolume = 41! / 64!
+        CASE 31, 32: __MODPlayer_GetPTMVolume = 42! / 64!
+        CASE 33: __MODPlayer_GetPTMVolume = 43! / 64!
+        CASE 34: __MODPlayer_GetPTMVolume = 44! / 64!
+        CASE 35: __MODPlayer_GetPTMVolume = 45! / 64!
+        CASE 36, 37: __MODPlayer_GetPTMVolume = 46! / 64!
+        CASE 38: __MODPlayer_GetPTMVolume = 47! / 64!
+        CASE 39: __MODPlayer_GetPTMVolume = 48! / 64!
+        CASE 40, 41: __MODPlayer_GetPTMVolume = 49! / 64!
+        CASE 42: __MODPlayer_GetPTMVolume = 50! / 64!
+        CASE 43, 44: __MODPlayer_GetPTMVolume = 51! / 64!
+        CASE 45: __MODPlayer_GetPTMVolume = 52! / 64!
+        CASE 46: __MODPlayer_GetPTMVolume = 53! / 64!
+        CASE 47, 48: __MODPlayer_GetPTMVolume = 54! / 64!
+        CASE 49: __MODPlayer_GetPTMVolume = 55! / 64!
+        CASE 50, 51: __MODPlayer_GetPTMVolume = 56! / 64!
+        CASE 52: __MODPlayer_GetPTMVolume = 57! / 64!
+        CASE 53, 54: __MODPlayer_GetPTMVolume = 58! / 64!
+        CASE 55, 56: __MODPlayer_GetPTMVolume = 59! / 64!
+        CASE 57: __MODPlayer_GetPTMVolume = 60! / 64!
+        CASE 58, 59: __MODPlayer_GetPTMVolume = 61! / 64!
+        CASE 60, 61: __MODPlayer_GetPTMVolume = 62! / 64!
+        CASE 62, 63: __MODPlayer_GetPTMVolume = 63! / 64!
+        CASE ELSE: __MODPlayer_GetPTMVolume = 1!
+    END SELECT
+END FUNCTION
+
 SUB __MODPlayer_ApplyChannelVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
     IF player.channel(nChannel).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH THEN EXIT SUB
-    __MODPlayer_SetVoiceVolume player, nChannel, player.channel(nChannel).volume / __MODPLAYER_INSTRUMENT_VOLUME_MAX
+    IF player.song.usePTMVolTable THEN
+        __MODPlayer_SetVoiceVolume player, nChannel, __MODPlayer_GetPTMVolume(player.channel(nChannel).volume)
+    ELSE
+        __MODPlayer_SetVoiceVolume player, nChannel, player.channel(nChannel).volume / __MODPLAYER_INSTRUMENT_VOLUME_MAX
+    END IF
 END SUB
 
 SUB __MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
@@ -1541,22 +1762,42 @@ SUB __MODPlayer_UpdateFMVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG)
         DIM d03 AS _UNSIGNED _BYTE
         d03 = player.instrument(instIdx).adlib(3)
         DIM carVol AS LONG
-        carVol = _CLAMP(63 - (((63 - CLNG(d03 AND 63)) * vol + 32) \ 64), 0, 63)
+        IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO player.song.hscFadeRow > 0 THEN
+            carVol = _CLAMP(CLNG(player.song.hscFadeRow) * 2, 0, 63)
+        ELSEIF (player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD) _ANDALSO player.channel(nChannel).fmVolCar >= 0 THEN
+            IF player.channel(nChannel).isMuted THEN
+                carVol = 63
+            ELSE
+                carVol = _CLAMP(63 - CLNG(player.channel(nChannel).fmVolCar), 0, 63)
+            END IF
+        ELSE
+            carVol = _CLAMP(63 - (((63 - CLNG(d03 AND 63)) * vol + 32) \ 64), 0, 63)
+        END IF
         DIM carTL AS _UNSIGNED _BYTE
         carTL = (d03 AND &HC0) OR (carVol AND 63)
         player.channel(nChannel).oplCarrierTotalLevel = carTL
         Opal_Write player.opl, &H40 + carOffset, carTL
 
-        ' If additive synthesis, modulator is also a voice output
+        ' If additive synthesis (or explicit HSC/AMD mod vol override), update modulator
         DIM d0a AS _UNSIGNED _BYTE
         d0a = player.instrument(instIdx).adlib(10)
-        IF (d0a AND 1) <> 0 THEN
+        IF (d0a AND 1) <> 0 _ORELSE ((player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD) _ANDALSO player.channel(nChannel).fmVolMod >= 0) THEN
             DIM modOffset AS _UNSIGNED INTEGER
             modOffset = __MODPlayer_GetOPLModOffset(oplChan)
             DIM d02 AS _UNSIGNED _BYTE
             d02 = player.instrument(instIdx).adlib(2)
             DIM modVol AS LONG
-            modVol = _CLAMP(63 - (((63 - CLNG(d02 AND 63)) * vol + 32) \ 64), 0, 63)
+            IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO player.song.hscFadeRow > 0 THEN
+                modVol = _CLAMP(CLNG(player.song.hscFadeRow) * 2, 0, 63)
+            ELSEIF (player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD) _ANDALSO player.channel(nChannel).fmVolMod >= 0 THEN
+                IF player.channel(nChannel).isMuted _ANDALSO (d0a AND 1) <> 0 THEN
+                    modVol = 63
+                ELSE
+                    modVol = _CLAMP(63 - CLNG(player.channel(nChannel).fmVolMod), 0, 63)
+                END IF
+            ELSE
+                modVol = _CLAMP(63 - (((63 - CLNG(d02 AND 63)) * vol + 32) \ 64), 0, 63)
+            END IF
             Opal_Write player.opl, &H40 + modOffset, (d02 AND &HC0) OR (modVol AND 63)
         END IF
     END IF
@@ -1599,7 +1840,11 @@ SUB __MODPlayer_TriggerFMPatch (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
         Opal_Write player.opl, &HE0 + modOffset, player.instrument(instIdx).adlib(8)
         Opal_Write player.opl, &HE0 + carOffset, player.instrument(instIdx).adlib(9)
         ' Enable both hardware outputs in OPL3 mode. The player's pan controls their gains.
-        Opal_Write player.opl, &HC0 + oplChan, (player.instrument(instIdx).adlib(10) AND &HF) OR &H30
+        IF player.channel(nChannel).fmFeedback >= 0 THEN
+            Opal_Write player.opl, &HC0 + oplChan, _SHL(player.channel(nChannel).fmFeedback AND 7, 1) OR (player.instrument(instIdx).adlib(10) AND 1) OR &H30
+        ELSE
+            Opal_Write player.opl, &HC0 + oplChan, (player.instrument(instIdx).adlib(10) AND &HF) OR &H30
+        END IF
     END IF
 
     ' Update Carrier (and additive Modulator) Volume
@@ -1614,6 +1859,9 @@ SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED L
             player.channel(nChannel).instrument = instIdx
             player.channel(nChannel).c2Spd = 0
             player.channel(nChannel).volume = player.instrument(instIdx).volume
+            player.channel(nChannel).fmVolMod = -1
+            player.channel(nChannel).fmVolCar = -1
+            player.channel(nChannel).fmFeedback = -1
             __MODPlayer_TriggerFMPatch player, nChannel, instIdx
         END IF
     END IF
@@ -1643,6 +1891,12 @@ SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED L
     DIM fNum AS _UNSIGNED INTEGER, oplBlock AS _UNSIGNED _BYTE
     IF player.song.format = MODPLAYER_FORMAT_RAD THEN
         __MODPlayer_GetRADNotePitch nNote, fNum, oplBlock
+    ELSEIF player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD THEN
+        DIM fmTune AS LONG: fmTune = 0
+        IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO player.channel(nChannel).instrument < player.song.instruments THEN
+            fmTune = CLNG(_CAST(_BYTE, player.instrument(player.channel(nChannel).instrument).adlib(11)))
+        END IF
+        __MODPlayer_GetHSCAMDNotePitch (player.song.format = MODPLAYER_FORMAT_AMD), nNote, fmTune, fNum, oplBlock
     ELSE
         DIM notePeriod AS LONG: notePeriod = __MODPlayer_GetFMNotePeriod(player, nChannel, nNote)
         IF notePeriod = 0 THEN EXIT SUB
@@ -1656,6 +1910,24 @@ SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED L
     IF player.song.format = MODPLAYER_FORMAT_RAD _ANDALSO nInstrument = 0 THEN
         ' A pitch-only RAD note keeps the current key state.
         __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+        EXIT SUB
+    END IF
+    IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO (player.song.oplRegBD AND &H20) <> 0 _ANDALSO nChannel >= 6 THEN
+        ' HSC 6-voice rhythm mode: trigger drum bit on channels 6/7/8 without melody key-on.
+        player.channel(nChannel).oplKeyOn = _FALSE
+        __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
+        SELECT CASE nChannel
+            CASE 6
+                Opal_Write player.opl, &HBD, player.song.oplRegBD AND (NOT &H10)
+                player.song.oplRegBD = player.song.oplRegBD OR &H30
+            CASE 7
+                Opal_Write player.opl, &HBD, player.song.oplRegBD AND (NOT &H01)
+                player.song.oplRegBD = player.song.oplRegBD OR &H21
+            CASE 8
+                Opal_Write player.opl, &HBD, player.song.oplRegBD AND (NOT &H02)
+                player.song.oplRegBD = player.song.oplRegBD OR &H22
+        END SELECT
+        Opal_Write player.opl, &HBD, player.song.oplRegBD
         EXIT SUB
     END IF
     IF player.channel(nChannel).oplKeyOn THEN __MODPlayer_FMKeyOff player, nChannel
@@ -1842,6 +2114,54 @@ SUB __MODPlayer_UpdateFMChannelTick (player AS MODPlayer, nChannel AS _UNSIGNED 
         EXIT SUB
     END IF
 
+    IF player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD THEN
+        DIM fmTarget AS LONG, fmCur AS LONG, fmSlide AS LONG
+        SELECT CASE nEffect
+            CASE __MODPLAYER_FX_ARPEGGIO
+                IF nOperand > 0 _ANDALSO player.channel(nChannel).oplKeyOn THEN
+                    DIM fmArpOff AS LONG
+                    SELECT CASE player.song.tick MOD 3
+                        CASE 0: fmArpOff = 0
+                        CASE 1: fmArpOff = _SHR(nOperand, 4)
+                        CASE 2: fmArpOff = nOperand AND &H0F
+                    END SELECT
+                    DIM fmArpFNum AS _UNSIGNED INTEGER, fmArpBlk AS _UNSIGNED _BYTE
+                    __MODPlayer_GetHSCAMDNotePitch (player.song.format = MODPLAYER_FORMAT_AMD), _CLAMP(CLNG(player.channel(nChannel).note) + fmArpOff, 1, 96), 0, fmArpFNum, fmArpBlk
+                    __MODPlayer_WriteFMPitch player, nChannel, fmArpFNum, fmArpBlk
+                END IF
+            CASE __MODPLAYER_FX_PORTAMENTO_UP
+                __MODPlayer_ShiftFMPitch player, nChannel, CLNG(nOperand)
+            CASE __MODPLAYER_FX_PORTAMENTO_DOWN
+                __MODPlayer_ShiftFMPitch player, nChannel, -CLNG(nOperand)
+            CASE __MODPLAYER_FX_PORTAMENTO
+                fmTarget = player.channel(nChannel).portamentoTo
+                IF fmTarget > 0 _ANDALSO player.channel(nChannel).portamentoSpeed > 0 THEN
+                    fmCur = _SHL(CLNG(player.channel(nChannel).oplBlock), 10) + player.channel(nChannel).oplFNum
+                    IF fmCur < fmTarget THEN fmSlide = player.channel(nChannel).portamentoSpeed
+                    IF fmCur > fmTarget THEN fmSlide = -CLNG(player.channel(nChannel).portamentoSpeed)
+                    IF fmSlide <> 0 THEN
+                        __MODPlayer_ShiftFMPitch player, nChannel, fmSlide
+                        fmCur = _SHL(CLNG(player.channel(nChannel).oplBlock), 10) + player.channel(nChannel).oplFNum
+                        IF (fmSlide > 0 AND fmCur >= fmTarget) OR (fmSlide < 0 AND fmCur <= fmTarget) THEN
+                            __MODPlayer_WriteFMPitch player, nChannel, fmTarget AND &H3FF, _SHR(fmTarget, 10)
+                        END IF
+                    END IF
+                END IF
+            CASE __MODPLAYER_FX_VOLUME_SLIDE
+                IF (player.song.tick MOD 4) = 0 THEN
+                    DIM amdVolDelta AS LONG
+                    IF _SHR(nOperand, 4) > 0 THEN amdVolDelta = _SHR(nOperand, 4) ELSE amdVolDelta = -CLNG(nOperand AND &H0F)
+                    player.channel(nChannel).volume = _CLAMP(player.channel(nChannel).volume + amdVolDelta, 0, 63)
+                    player.channel(nChannel).fmVolCar = player.channel(nChannel).volume
+                    IF (player.instrument(player.channel(nChannel).instrument).adlib(10) AND 1) <> 0 THEN
+                        player.channel(nChannel).fmVolMod = player.channel(nChannel).volume
+                    END IF
+                    __MODPlayer_UpdateFMVolume player, nChannel
+                END IF
+        END SELECT
+        EXIT SUB
+    END IF
+
     DIM oplChan AS _UNSIGNED _BYTE
     oplChan = player.channel(nChannel).oplChannel
     DIM nOpX AS _UNSIGNED _BYTE: nOpX = _SHR(nOperand, 4)
@@ -1917,6 +2237,10 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
     ' Set the active channel count to zero
     player.song.activeChannels = 0
 
+    IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO player.song.hscFadeRow > 0 THEN
+        player.song.hscFadeRow = player.song.hscFadeRow - 1
+    END IF
+
     ' Process all channels
     FOR nChannel = 0 TO player.song.channels - 1
         nNote = player.pattern(player.song.tickPattern).note(player.song.tickPatternRow, nChannel).note
@@ -1956,11 +2280,15 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 player.channel(nChannel).delayedInstrument = nInstrument
                 player.channel(nChannel).delayedVolume = nVolume
                 player.channel(nChannel).noteDelayTick = nOpY
-            ELSEIF player.song.format = MODPLAYER_FORMAT_RAD THEN
+            ELSEIF player.song.format = MODPLAYER_FORMAT_RAD _ORELSE player.song.format = MODPLAYER_FORMAT_AMD THEN
                 IF nEffect = __MODPLAYER_FX_PORTAMENTO THEN
                     IF nNote < __MODPLAYER_NOTE_NONE THEN
                         DIM radFNum AS _UNSIGNED INTEGER, radBlock AS _UNSIGNED _BYTE
-                        __MODPlayer_GetRADNotePitch nNote, radFNum, radBlock
+                        IF player.song.format = MODPLAYER_FORMAT_RAD THEN
+                            __MODPlayer_GetRADNotePitch nNote, radFNum, radBlock
+                        ELSE
+                            __MODPlayer_GetHSCAMDNotePitch _TRUE, nNote, 0, radFNum, radBlock
+                        END IF
                         player.channel(nChannel).portamentoTo = _SHL(CLng(radBlock), 10) + radFNum
                     END IF
                 ELSE
@@ -1983,8 +2311,8 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 END IF
             END IF
 
-            ' S3M and RAD song and channel-volume effects remain meaningful on OPL rows.
-            IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_RAD THEN
+            ' S3M, RAD, HSC, and AMD song and channel-volume effects remain meaningful on OPL rows.
+            IF __MODPlayer_UsesS3MSemantics(player) _ORELSE player.song.format = MODPLAYER_FORMAT_RAD _ORELSE player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD THEN
                 SELECT CASE nEffect
                     CASE __MODPLAYER_FX_SPEED
                         IF nOperand THEN
@@ -2140,7 +2468,87 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                                 END IF
                             END IF
                         END IF
+
+                    CASE __MODPLAYER_FX_FM_CAR_VOL
+                        player.channel(nChannel).fmVolCar = _CLAMP(nOperand, 0, 63)
+                        player.channel(nChannel).volume = player.channel(nChannel).fmVolCar
+                        __MODPlayer_UpdateFMVolume player, nChannel
+
+                    CASE __MODPLAYER_FX_FM_MOD_VOL
+                        player.channel(nChannel).fmVolMod = _CLAMP(nOperand, 0, 63)
+                        __MODPlayer_UpdateFMVolume player, nChannel
+
+                    CASE __MODPLAYER_FX_FM_INST_VOL
+                        DIM fmIV AS LONG: fmIV = _CLAMP(nOperand, 0, 63)
+                        player.channel(nChannel).fmVolCar = fmIV
+                        player.channel(nChannel).volume = fmIV
+                        IF player.channel(nChannel).instrument < player.song.instruments _ANDALSO (player.instrument(player.channel(nChannel).instrument).adlib(10) AND 1) <> 0 THEN
+                            player.channel(nChannel).fmVolMod = fmIV
+                        END IF
+                        __MODPlayer_UpdateFMVolume player, nChannel
+
+                    CASE __MODPLAYER_FX_FM_FEEDBACK
+                        player.channel(nChannel).fmFeedback = nOperand AND 7
+                        IF player.channel(nChannel).instrument < player.song.instruments THEN
+                            Opal_Write player.opl, &HC0 + player.channel(nChannel).oplChannel, _SHL(player.channel(nChannel).fmFeedback, 1) OR (player.instrument(player.channel(nChannel).instrument).adlib(10) AND 1) OR &H30
+                        END IF
+
+                    CASE __MODPLAYER_FX_FM_RHYTHM_MODE
+                        IF nOperand <> 0 THEN
+                            player.song.oplRegBD = player.song.oplRegBD OR &H20
+                        ELSE
+                            player.song.oplRegBD = player.song.oplRegBD AND (NOT &H20)
+                        END IF
+                        Opal_Write player.opl, &HBD, player.song.oplRegBD
+
+                    CASE __MODPLAYER_FX_FM_RHYTHM_KEY
+                        player.song.oplRegBD = (player.song.oplRegBD AND &HE0) OR (_SHL(1, nOperand AND 4) AND &H1F)
+                        Opal_Write player.opl, &HBD, player.song.oplRegBD
+
+                    CASE __MODPLAYER_FX_FM_CELL_TREMOLO
+                        IF nOperand <> 0 THEN
+                            player.song.oplRegBD = player.song.oplRegBD OR &H80
+                        ELSE
+                            player.song.oplRegBD = player.song.oplRegBD AND &H7F
+                        END IF
+                        Opal_Write player.opl, &HBD, player.song.oplRegBD
+
+                    CASE __MODPLAYER_FX_FM_CELL_VIBRATO
+                        IF nOperand <> 0 THEN
+                            player.song.oplRegBD = player.song.oplRegBD OR &H40
+                        ELSE
+                            player.song.oplRegBD = player.song.oplRegBD AND &HBF
+                        END IF
+                        Opal_Write player.opl, &HBD, player.song.oplRegBD
+
+                    CASE __MODPLAYER_FX_FM_FINE_VOL_UP
+                        player.channel(nChannel).volume = _CLAMP(player.channel(nChannel).volume + nOperand, 0, 63)
+                        player.channel(nChannel).fmVolCar = player.channel(nChannel).volume
+                        IF player.channel(nChannel).instrument < player.song.instruments _ANDALSO (player.instrument(player.channel(nChannel).instrument).adlib(10) AND 1) <> 0 THEN
+                            player.channel(nChannel).fmVolMod = player.channel(nChannel).volume
+                        END IF
+                        __MODPlayer_UpdateFMVolume player, nChannel
+
+                    CASE __MODPLAYER_FX_FM_FINE_VOL_DOWN
+                        player.channel(nChannel).volume = _CLAMP(player.channel(nChannel).volume - nOperand, 0, 63)
+                        player.channel(nChannel).fmVolCar = player.channel(nChannel).volume
+                        IF player.channel(nChannel).instrument < player.song.instruments _ANDALSO (player.instrument(player.channel(nChannel).instrument).adlib(10) AND 1) <> 0 THEN
+                            player.channel(nChannel).fmVolMod = player.channel(nChannel).volume
+                        END IF
+                        __MODPlayer_UpdateFMVolume player, nChannel
+
+                    CASE __MODPLAYER_FX_FM_FINE_SLIDE_UP
+                        __MODPlayer_ShiftFMPitch player, nChannel, CLNG(nOperand)
+
+                    CASE __MODPLAYER_FX_FM_FINE_SLIDE_DOWN
+                        __MODPlayer_ShiftFMPitch player, nChannel, -CLNG(nOperand)
+
+                    CASE __MODPLAYER_FX_HSC_FADE_IN
+                        player.song.hscFadeRow = 31
                 END SELECT
+            END IF
+            IF player.song.format = MODPLAYER_FORMAT_HSC _ANDALSO player.song.hscFadeRow > 0 THEN
+                __MODPlayer_UpdateFMVolume player, nChannel
             END IF
             IF player.song.format = MODPLAYER_FORMAT_RAD THEN __MODPlayer_UpdateRADChannelEffects player, nChannel, nEffect, nOperand
             _CONTINUE
@@ -2771,6 +3179,34 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                     player.channel(nChannel).c669Param = nOperand
                 END IF
 
+            CASE __MODPLAYER_FX_NOTE_SLIDE_DOWN, __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG
+                IF nOpX > 0 THEN player.channel(nChannel).noteSlideSpeed = nOpX
+                IF nOpY > 0 THEN player.channel(nChannel).noteSlideStep = -CLNG(nOpY)
+                player.channel(nChannel).noteSlideCount = player.channel(nChannel).noteSlideSpeed
+                player.channel(nChannel).noteSlideRetrig = (nEffect = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG)
+
+            CASE __MODPLAYER_FX_NOTE_SLIDE_UP, __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG
+                IF nOpX > 0 THEN player.channel(nChannel).noteSlideSpeed = nOpX
+                IF nOpY > 0 THEN player.channel(nChannel).noteSlideStep = CLNG(nOpY)
+                player.channel(nChannel).noteSlideCount = player.channel(nChannel).noteSlideSpeed
+                player.channel(nChannel).noteSlideRetrig = (nEffect = __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG)
+
+            CASE __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN
+                player.channel(nChannel).noteSlideSpeed = 1
+                player.channel(nChannel).noteSlideStep = -CLNG(nOperand)
+                player.channel(nChannel).noteSlideCount = 1
+                player.channel(nChannel).noteSlideRetrig = _FALSE
+
+            CASE __MODPLAYER_FX_ROW_NOTE_SLIDE_UP
+                player.channel(nChannel).noteSlideSpeed = 1
+                player.channel(nChannel).noteSlideStep = CLNG(nOperand)
+                player.channel(nChannel).noteSlideCount = 1
+                player.channel(nChannel).noteSlideRetrig = _FALSE
+
+            CASE __MODPLAYER_FX_OKT_ARP3, __MODPLAYER_FX_OKT_ARP4, __MODPLAYER_FX_OKT_ARP5
+                player.channel(nChannel).oktArpX = nOpX
+                player.channel(nChannel).oktArpY = nOpY
+
         END SELECT
         NEXT effSlot
 
@@ -3149,6 +3585,46 @@ SUB __MODPlayer_UpdateTick (player AS MODPlayer)
 
                 CASE __MODPLAYER_FX_PANBRELLO
                     IF player.channel(nChannel).panbrelloActive THEN __MODPlayer_DoPanbrello player, nChannel
+
+                CASE __MODPLAYER_FX_NOTE_SLIDE_DOWN, __MODPLAYER_FX_NOTE_SLIDE_UP, __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG, __MODPLAYER_FX_ROW_NOTE_SLIDE_DOWN, __MODPLAYER_FX_ROW_NOTE_SLIDE_UP
+                    IF player.channel(nChannel).noteSlideSpeed > 0 _ANDALSO player.channel(nChannel).noteSlideStep <> 0 THEN
+                        IF player.channel(nChannel).noteSlideCount > 0 THEN player.channel(nChannel).noteSlideCount = player.channel(nChannel).noteSlideCount - 1
+                        IF player.channel(nChannel).noteSlideCount = 0 THEN
+                            player.channel(nChannel).noteSlideCount = player.channel(nChannel).noteSlideSpeed
+                            __MODPlayer_ApplyNoteSlideStep player, nChannel, player.channel(nChannel).noteSlideStep, player.channel(nChannel).noteSlideRetrig
+                        END IF
+                    END IF
+
+                CASE __MODPLAYER_FX_OKT_ARP3, __MODPLAYER_FX_OKT_ARP4, __MODPLAYER_FX_OKT_ARP5
+                    IF player.channel(nChannel).period > 0 THEN
+                        DIM oktOff AS LONG
+                        IF nEffect = __MODPLAYER_FX_OKT_ARP3 THEN
+                            SELECT CASE player.song.tick MOD 3
+                                CASE 0: oktOff = -CLNG(player.channel(nChannel).oktArpX)
+                                CASE 1: oktOff = 0
+                                CASE 2: oktOff = CLNG(player.channel(nChannel).oktArpY)
+                            END SELECT
+                        ELSEIF nEffect = __MODPLAYER_FX_OKT_ARP4 THEN
+                            SELECT CASE player.song.tick MOD 4
+                                CASE 0, 2: oktOff = 0
+                                CASE 1: oktOff = CLNG(player.channel(nChannel).oktArpY)
+                                CASE 3: oktOff = -CLNG(player.channel(nChannel).oktArpX)
+                            END SELECT
+                        ELSE
+                            SELECT CASE player.song.tick MOD 3
+                                CASE 0, 1: oktOff = CLNG(player.channel(nChannel).oktArpY)
+                                CASE 2: oktOff = 0
+                            END SELECT
+                        END IF
+                        DIM oktC2 AS _UNSIGNED LONG: oktC2 = player.channel(nChannel).c2Spd
+                        IF oktC2 = 0 _ANDALSO player.channel(nChannel).instrument < player.song.instruments THEN
+                            oktC2 = player.instrument(player.channel(nChannel).instrument).c2Spd
+                        END IF
+                        IF oktC2 = 0 THEN oktC2 = 8363
+                        DIM oktNote AS LONG: oktNote = _CLAMP(CLNG(player.channel(nChannel).note) + oktOff, 0, UBOUND(__MODPlayer_PeriodTable))
+                        DIM oktPer AS LONG: oktPer = _MAX(1, (8363 * CLNG(__MODPlayer_PeriodTable(oktNote))) \ oktC2)
+                        SoftSynth_SetVoiceFrequency player.synth, nChannel, __MODPlayer_GetFrequencyFromPeriod(oktPer)
+                    END IF
 
             END SELECT
             NEXT effSlot
