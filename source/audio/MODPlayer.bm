@@ -150,7 +150,10 @@ SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.iceSpeed2 = 0
     player.song.iceSpeedToggle = _FALSE
     player.song.sa2HasSpecialArp = _FALSE
+    player.song.isRADv2 = _FALSE
     player.song.isStereo = _FALSE
+    player.radv2.active = _FALSE
+    player.radv2.rawData = _STR_EMPTY
     player.song.pcmMasterGain = 1.0!
     player.song.fmMasterGain = 1.0!
     player.mdlHasEnvelopes = _FALSE
@@ -481,6 +484,12 @@ FUNCTION MODPlayer_Initialize%% (player AS MODPlayer)
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
 
+    IF player.song.isRADv2 THEN
+        __MODPlayer_RADv2Reset player
+        player.song.isPlaying = _TRUE
+        EXIT SUB
+    END IF
+
     Opal_Initialize player.opl, SoftSynth_GetSampleRate(player.synth)
     Opal_Write player.opl, &H01, &H20
     Opal_Write player.opl, &H08, 0
@@ -510,6 +519,8 @@ SUB MODPlayer_Finalize (player AS MODPlayer)
         REDIM player.mdlVolEnv(0 TO 0) AS __MODPlayerEnvelope
         REDIM player.mdlPanEnv(0 TO 0) AS __MODPlayerEnvelope
         REDIM player.mdlFrqEnv(0 TO 0) AS __MODPlayerEnvelope
+        player.radv2.active = _FALSE
+        player.radv2.rawData = _STR_EMPTY
         __MODPlayer_InitializeSong player
         player.initialized = _FALSE
     END IF
@@ -550,6 +561,12 @@ SUB MODPlayer_Play (player AS MODPlayer)
 
     ' Set default BPM
     __MODPlayer_SetBPM player, player.song.defaultBPM
+
+    IF player.song.isRADv2 THEN
+        __MODPlayer_RADv2Reset player
+        player.song.isPlaying = _TRUE
+        EXIT SUB
+    END IF
 
     Opal_Initialize player.opl, SoftSynth_GetSampleRate(player.synth)
     IF player.song.usesOPL3Waveforms THEN Opal_SetChipType player.opl, OPAL_CHIP_TYPE_OPL3
@@ -735,6 +752,12 @@ SUB MODPlayer_Stop (player AS MODPlayer)
     IF NOT player.initialized THEN EXIT SUB
 
     SoftSynth_Finalize player.synth
+    IF player.song.isRADv2 THEN
+        __MODPlayer_RADv2Reset player
+        player.song.isPlaying = _TRUE
+        EXIT SUB
+    END IF
+
     Opal_Initialize player.opl, SoftSynth_GetSampleRate(player.synth)
     Opal_Write player.opl, &H01, &H20
     Opal_Write player.opl, &H08, 0
@@ -767,6 +790,19 @@ SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
         ' 2. Playback was not requested
         ' 3. Playback is paused
         IF _NEGATE player.song.isPlaying _ORELSE player.song.orderPosition >= player.song.orders _ORELSE player.song.isPaused THEN EXIT SUB
+
+        IF player.song.isRADv2 THEN
+            __MODPlayer_RADv2Update player
+            IF player.radv2.repeating _ANDALSO NOT player.song.isLooping THEN
+                player.song.isPlaying = _FALSE
+                EXIT SUB
+            END IF
+            SoftSynth_Render player.synth, player.song.framesPerTick
+            Opal_MixSamples player.opl, player.synth.soundBuffer(), player.song.framesPerTick, player.synth.globalVolume * player.song.fmMasterGain
+            SoftSynth_PushAudio player.synth
+            player.song.tick = player.song.tick + 1
+            _CONTINUE
+        END IF
 
         IF player.song.tick >= player.song.speed + player.song.rowTickDelay THEN
             ' Reset song tick
@@ -4176,6 +4212,7 @@ SUB MODPlayer_GoToNextPosition (player AS MODPlayer)
     LOOP WHILE player.song.orderPosition <> startPos _ANDALSO (player.order(player.song.orderPosition) = __MODPLAYER_PATTERN_MARKER _ORELSE player.order(player.song.orderPosition) = __MODPLAYER_PATTERN_END)
 
     player.song.patternRow = 0
+    IF player.song.isRADv2 THEN __MODPlayer_RADv2SetTunePos player, player.song.orderPosition, 0
 END SUB
 
 ''' @brief Rewinds playback position to the previous pattern order, wrapping if looping.
@@ -4196,6 +4233,7 @@ SUB MODPlayer_GoToPreviousPosition (player AS MODPlayer)
     LOOP WHILE player.song.orderPosition <> startPos _ANDALSO (player.order(player.song.orderPosition) = __MODPLAYER_PATTERN_MARKER _ORELSE player.order(player.song.orderPosition) = __MODPLAYER_PATTERN_END)
 
     player.song.patternRow = 0
+    IF player.song.isRADv2 THEN __MODPlayer_RADv2SetTunePos player, player.song.orderPosition, 0
 END SUB
 
 ''' @brief Sets the current pattern order playback position.
@@ -4210,6 +4248,7 @@ SUB MODPlayer_SetPosition (player AS MODPlayer, position AS _UNSIGNED INTEGER)
         IF targetPos < player.song.orders _ANDALSO player.order(targetPos) <> __MODPLAYER_PATTERN_END THEN
             player.song.orderPosition = targetPos
             player.song.patternRow = 0
+            IF player.song.isRADv2 THEN __MODPlayer_RADv2SetTunePos player, targetPos, 0
         END IF
     END IF
 END SUB
@@ -4265,6 +4304,11 @@ SUB MODPlayer_MuteChannel (player AS MODPlayer, nChannel AS LONG, isMuted AS _BY
     IF nChannel < 0 _ORELSE nChannel >= player.song.channels THEN EXIT SUB
 
     player.channel(nChannel).isMuted = isMuted
+
+    IF player.song.isRADv2 THEN
+        __MODPlayer_RADv2SetVolume player, nChannel, player.radv2.chan(nChannel).volume
+        EXIT SUB
+    END IF
 
     IF isMuted THEN
         IF player.channel(nChannel).subtype >= __MODPLAYER_INSTRUMENT_FM_MELODY _ANDALSO player.channel(nChannel).subtype <= __MODPLAYER_INSTRUMENT_FM_HIHAT THEN
@@ -4342,4 +4386,873 @@ SUB MODPlayer_UnmuteAllChannels (player AS MODPlayer)
     FOR c = 0 TO player.song.channels - 1
         MODPlayer_MuteChannel player, c, _FALSE
     NEXT c
+END SUB
+
+'-----------------------------------------------------------------------------------------------------------------------
+' Reality AdLib Tracker v2.1 (OPL3 4-op + Instrument/Channel Riffs) Runtime Replayer
+' Ported from Shayde/Reality's Public Domain player20.hpp (with Lachesis's MegaZeux fixes)
+'-----------------------------------------------------------------------------------------------------------------------
+
+FUNCTION __MODPlayer_RADv2ChanOff1~% (ch AS LONG)
+    SELECT CASE ch
+        CASE 0: __MODPlayer_RADv2ChanOff1 = &H000
+        CASE 1: __MODPlayer_RADv2ChanOff1 = &H001
+        CASE 2: __MODPlayer_RADv2ChanOff1 = &H002
+        CASE 3: __MODPlayer_RADv2ChanOff1 = &H100
+        CASE 4: __MODPlayer_RADv2ChanOff1 = &H101
+        CASE 5: __MODPlayer_RADv2ChanOff1 = &H102
+        CASE 6: __MODPlayer_RADv2ChanOff1 = &H006
+        CASE 7: __MODPlayer_RADv2ChanOff1 = &H007
+        CASE 8: __MODPlayer_RADv2ChanOff1 = &H008
+    END SELECT
+END FUNCTION
+
+FUNCTION __MODPlayer_RADv2ChanOff2~% (ch AS LONG)
+    SELECT CASE ch
+        CASE 0: __MODPlayer_RADv2ChanOff2 = &H003
+        CASE 1: __MODPlayer_RADv2ChanOff2 = &H004
+        CASE 2: __MODPlayer_RADv2ChanOff2 = &H005
+        CASE 3: __MODPlayer_RADv2ChanOff2 = &H103
+        CASE 4: __MODPlayer_RADv2ChanOff2 = &H104
+        CASE 5: __MODPlayer_RADv2ChanOff2 = &H105
+        CASE 6: __MODPlayer_RADv2ChanOff2 = &H106
+        CASE 7: __MODPlayer_RADv2ChanOff2 = &H107
+        CASE 8: __MODPlayer_RADv2ChanOff2 = &H108
+    END SELECT
+END FUNCTION
+
+FUNCTION __MODPlayer_RADv2OpOff~% (ch AS LONG, opIdx AS LONG)
+    SELECT CASE ch
+        CASE 0: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H00B: CASE 1: __MODPlayer_RADv2OpOff = &H008: CASE 2: __MODPlayer_RADv2OpOff = &H003: CASE 3: __MODPlayer_RADv2OpOff = &H000: END SELECT
+        CASE 1: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H00C: CASE 1: __MODPlayer_RADv2OpOff = &H009: CASE 2: __MODPlayer_RADv2OpOff = &H004: CASE 3: __MODPlayer_RADv2OpOff = &H001: END SELECT
+        CASE 2: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H00D: CASE 1: __MODPlayer_RADv2OpOff = &H00A: CASE 2: __MODPlayer_RADv2OpOff = &H005: CASE 3: __MODPlayer_RADv2OpOff = &H002: END SELECT
+        CASE 3: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H10B: CASE 1: __MODPlayer_RADv2OpOff = &H108: CASE 2: __MODPlayer_RADv2OpOff = &H103: CASE 3: __MODPlayer_RADv2OpOff = &H100: END SELECT
+        CASE 4: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H10C: CASE 1: __MODPlayer_RADv2OpOff = &H109: CASE 2: __MODPlayer_RADv2OpOff = &H104: CASE 3: __MODPlayer_RADv2OpOff = &H101: END SELECT
+        CASE 5: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H10D: CASE 1: __MODPlayer_RADv2OpOff = &H10A: CASE 2: __MODPlayer_RADv2OpOff = &H105: CASE 3: __MODPlayer_RADv2OpOff = &H102: END SELECT
+        CASE 6: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H113: CASE 1: __MODPlayer_RADv2OpOff = &H110: CASE 2: __MODPlayer_RADv2OpOff = &H013: CASE 3: __MODPlayer_RADv2OpOff = &H010: END SELECT
+        CASE 7: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H114: CASE 1: __MODPlayer_RADv2OpOff = &H111: CASE 2: __MODPlayer_RADv2OpOff = &H014: CASE 3: __MODPlayer_RADv2OpOff = &H011: END SELECT
+        CASE 8: SELECT CASE opIdx: CASE 0: __MODPlayer_RADv2OpOff = &H115: CASE 1: __MODPlayer_RADv2OpOff = &H112: CASE 2: __MODPlayer_RADv2OpOff = &H015: CASE 3: __MODPlayer_RADv2OpOff = &H012: END SELECT
+    END SELECT
+END FUNCTION
+
+FUNCTION __MODPlayer_RADv2NoteFreq~% (note1to12 AS LONG)
+    SELECT CASE note1to12
+        CASE 1: __MODPlayer_RADv2NoteFreq = &H16B
+        CASE 2: __MODPlayer_RADv2NoteFreq = &H181
+        CASE 3: __MODPlayer_RADv2NoteFreq = &H198
+        CASE 4: __MODPlayer_RADv2NoteFreq = &H1B0
+        CASE 5: __MODPlayer_RADv2NoteFreq = &H1CA
+        CASE 6: __MODPlayer_RADv2NoteFreq = &H1E5
+        CASE 7: __MODPlayer_RADv2NoteFreq = &H202
+        CASE 8: __MODPlayer_RADv2NoteFreq = &H220
+        CASE 9: __MODPlayer_RADv2NoteFreq = &H241
+        CASE 10: __MODPlayer_RADv2NoteFreq = &H263
+        CASE 11: __MODPlayer_RADv2NoteFreq = &H287
+        CASE 12: __MODPlayer_RADv2NoteFreq = &H2AE
+    END SELECT
+END FUNCTION
+
+FUNCTION __MODPlayer_RADv2IsCarrier%% (alg AS _UNSIGNED _BYTE, opIdx AS LONG)
+    IF opIdx = 0 THEN
+        __MODPlayer_RADv2IsCarrier = _TRUE
+    ELSEIF opIdx = 1 THEN
+        __MODPlayer_RADv2IsCarrier = (alg = 1 _ORELSE alg = 6)
+    ELSEIF opIdx = 2 THEN
+        __MODPlayer_RADv2IsCarrier = (alg = 4 _ORELSE alg = 5 _ORELSE alg = 6)
+    ELSEIF opIdx = 3 THEN
+        __MODPlayer_RADv2IsCarrier = (alg = 3 _ORELSE alg = 5 _ORELSE alg = 6)
+    END IF
+END FUNCTION
+
+FUNCTION __MODPlayer_RADv2NoteSize& (chanDef AS _UNSIGNED _BYTE)
+    SELECT CASE _SHR(chanDef, 4) AND 7
+        CASE 1: __MODPlayer_RADv2NoteSize = 2
+        CASE 2: __MODPlayer_RADv2NoteSize = 1
+        CASE 3: __MODPlayer_RADv2NoteSize = 3
+        CASE 4: __MODPlayer_RADv2NoteSize = 1
+        CASE 5: __MODPlayer_RADv2NoteSize = 3
+        CASE 6: __MODPlayer_RADv2NoteSize = 2
+        CASE 7: __MODPlayer_RADv2NoteSize = 4
+        CASE ELSE: __MODPlayer_RADv2NoteSize = 0
+    END SELECT
+END FUNCTION
+
+SUB __MODPlayer_RADv2SetOPL3 (player AS MODPlayer, reg AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE)
+    player.radv2.oplRegs(reg AND &H1FF) = valByte
+    Opal_WriteBuffered player.opl, reg, valByte
+END SUB
+
+SUB __MODPlayer_RADv2ResetFX (fx AS __MODPlayerRADv2Effects)
+    fx.portSlide = 0
+    fx.volSlide = 0
+    fx.toneSlideDir = 0
+END SUB
+
+SUB __MODPlayer_RADv2GetTrack (player AS MODPlayer)
+    IF player.radv2.orderSize = 0 THEN
+        player.radv2.trackPos = 0
+        player.radv2.trackEnd = 0
+        EXIT SUB
+    END IF
+
+    IF player.radv2.order >= player.radv2.orderSize THEN player.radv2.order = 0
+
+    DIM trkNum AS _UNSIGNED _BYTE
+    trkNum = ASC(player.radv2.rawData, player.radv2.orderOff + player.radv2.order)
+    IF (trkNum AND &H80) <> 0 THEN
+        player.radv2.order = trkNum AND &H7F
+        IF player.radv2.order >= player.radv2.orderSize THEN player.radv2.order = 0
+        trkNum = ASC(player.radv2.rawData, player.radv2.orderOff + player.radv2.order) AND &H7F
+    END IF
+
+    IF player.radv2.order < 128 THEN
+        DIM wordIdx AS LONG: wordIdx = _SHR(player.radv2.order, 5)
+        DIM bitMask AS _UNSIGNED LONG: bitMask = _SHL(1~&, player.radv2.order AND 31)
+        IF (player.radv2.orderMap(wordIdx) AND bitMask) <> 0 THEN
+            player.radv2.repeating = _TRUE
+        ELSE
+            player.radv2.orderMap(wordIdx) = player.radv2.orderMap(wordIdx) OR bitMask
+        END IF
+    END IF
+
+    IF trkNum < 100 _ANDALSO player.radv2.trackOff(trkNum) > 0 _ANDALSO player.radv2.trackLen(trkNum) > 0 THEN
+        player.radv2.trackPos = player.radv2.trackOff(trkNum)
+        player.radv2.trackEnd = player.radv2.trackPos + player.radv2.trackLen(trkNum)
+        player.song.tickPattern = trkNum
+    ELSE
+        player.radv2.trackPos = 0
+        player.radv2.trackEnd = 0
+    END IF
+END SUB
+
+SUB __MODPlayer_RADv2SkipToLine (player AS MODPlayer, trkStart AS _UNSIGNED LONG, trkEnd AS _UNSIGNED LONG, targetLine AS _UNSIGNED _BYTE, isChanRiff AS _BYTE, outPos AS _UNSIGNED LONG)
+    outPos = 0
+    IF trkStart = 0 _ORELSE trkStart >= trkEnd THEN EXIT SUB
+
+    DIM curPos AS _UNSIGNED LONG: curPos = trkStart
+    DO WHILE curPos < trkEnd
+        DIM lineId AS _UNSIGNED _BYTE: lineId = ASC(player.radv2.rawData, curPos)
+        IF (lineId AND &H7F) >= targetLine THEN
+            outPos = curPos
+            EXIT SUB
+        END IF
+        IF (lineId AND &H80) <> 0 THEN EXIT SUB
+        curPos = curPos + 1
+
+        DO WHILE curPos < trkEnd
+            DIM chanId AS _UNSIGNED _BYTE: chanId = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+            curPos = curPos + __MODPlayer_RADv2NoteSize(chanId)
+            IF (chanId AND &H80) <> 0 _ORELSE isChanRiff THEN EXIT DO
+        LOOP
+    LOOP
+END SUB
+
+FUNCTION __MODPlayer_RADv2UnpackNote%% (player AS MODPlayer, curPos AS _UNSIGNED LONG, trkEnd AS _UNSIGNED LONG, lastInst AS _UNSIGNED _BYTE)
+    player.radv2.instNum = 0
+    player.radv2.fxNum = 0
+    player.radv2.param = 0
+    IF curPos >= trkEnd THEN
+        player.radv2.noteNum = 0
+        player.radv2.octNum = 0
+        __MODPlayer_RADv2UnpackNote = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    DIM chanId AS _UNSIGNED _BYTE: chanId = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+    DIM noteVal AS _UNSIGNED _BYTE: noteVal = 0
+
+    IF (chanId AND &H40) <> 0 _ANDALSO curPos < trkEnd THEN
+        DIM n AS _UNSIGNED _BYTE: n = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+        noteVal = n AND &H7F
+        IF (n AND &H80) <> 0 THEN player.radv2.instNum = lastInst
+    END IF
+
+    IF (chanId AND &H20) <> 0 _ANDALSO curPos < trkEnd THEN
+        player.radv2.instNum = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+        lastInst = player.radv2.instNum
+    END IF
+
+    IF (chanId AND &H10) <> 0 _ANDALSO curPos + 1 < trkEnd THEN
+        player.radv2.fxNum = ASC(player.radv2.rawData, curPos)
+        player.radv2.param = ASC(player.radv2.rawData, curPos + 1)
+        curPos = curPos + 2
+    END IF
+
+    player.radv2.noteNum = noteVal AND 15
+    player.radv2.octNum = _SHR(noteVal, 4)
+    __MODPlayer_RADv2UnpackNote = ((chanId AND &H80) <> 0)
+END FUNCTION
+
+SUB __MODPlayer_RADv2Transpose (player AS MODPlayer, tNoteIn AS _BYTE, tOctIn AS _BYTE)
+    IF player.radv2.noteNum >= 1 _ANDALSO player.radv2.noteNum <= 12 THEN
+        DIM tOct AS LONG: tOct = CLNG(tOctIn) - 3
+        IF tOct <> 0 THEN
+            DIM newOct AS LONG: newOct = CLNG(player.radv2.octNum) + tOct
+            IF newOct < 0 THEN newOct = 0
+            IF newOct > 7 THEN newOct = 7
+            player.radv2.octNum = newOct
+        END IF
+
+        DIM tNot AS LONG: tNot = CLNG(tNoteIn) - 12
+        IF tNot <> 0 THEN
+            DIM newNote AS LONG: newNote = CLNG(player.radv2.noteNum) + tNot
+            IF newNote < 1 THEN
+                newNote = newNote + 12
+                IF player.radv2.octNum > 0 THEN
+                    player.radv2.octNum = player.radv2.octNum - 1
+                ELSE
+                    newNote = 1
+                END IF
+            ELSEIF newNote > 12 THEN
+                newNote = newNote - 12
+                IF player.radv2.octNum < 7 THEN
+                    player.radv2.octNum = player.radv2.octNum + 1
+                ELSE
+                    newNote = 12
+                END IF
+            END IF
+            player.radv2.noteNum = newNote
+        END IF
+    END IF
+END SUB
+
+SUB __MODPlayer_RADv2LoadInstOPL3 (player AS MODPlayer, ch AS LONG)
+    DIM instIdx AS LONG: instIdx = player.radv2.chan(ch).instIdx
+    IF instIdx < 0 _ORELSE instIdx > 126 THEN EXIT SUB
+
+    DIM alg AS _UNSIGNED _BYTE: alg = player.radv2.inst(instIdx).algorithm
+    player.radv2.chan(ch).volume = player.radv2.inst(instIdx).volume
+    player.channel(ch).volume = player.radv2.chan(ch).volume
+    player.channel(ch).instrument = instIdx
+    player.radv2.chan(ch).detuneA = _SHR(player.radv2.inst(instIdx).detune + 1, 1)
+    player.radv2.chan(ch).detuneB = _SHR(player.radv2.inst(instIdx).detune, 1)
+
+    IF ch < 6 THEN
+        DIM mask AS _UNSIGNED _BYTE: mask = _SHL(1, ch)
+        DIM cur104 AS _UNSIGNED _BYTE: cur104 = player.radv2.oplRegs(&H104)
+        IF alg = 2 _ORELSE alg = 3 THEN
+            __MODPlayer_RADv2SetOPL3 player, &H104, cur104 OR mask
+        ELSE
+            __MODPlayer_RADv2SetOPL3 player, &H104, cur104 AND (NOT mask)
+        END IF
+    END IF
+
+    DIM c1 AS _UNSIGNED _BYTE, c2 AS _UNSIGNED _BYTE
+    c1 = _SHL(player.radv2.inst(instIdx).panning1 XOR 3, 4) OR _SHL(player.radv2.inst(instIdx).feedback1, 1)
+    IF alg = 3 _ORELSE alg = 5 _ORELSE alg = 6 THEN c1 = c1 OR 1
+    c2 = _SHL(player.radv2.inst(instIdx).panning0 XOR 3, 4) OR _SHL(player.radv2.inst(instIdx).feedback0, 1)
+    IF alg = 1 _ORELSE alg = 6 THEN c2 = c2 OR 1
+    __MODPlayer_RADv2SetOPL3 player, &HC0 + __MODPlayer_RADv2ChanOff1(ch), c1
+    __MODPlayer_RADv2SetOPL3 player, &HC0 + __MODPlayer_RADv2ChanOff2(ch), c2
+
+    DIM i AS LONG, reg AS _UNSIGNED INTEGER
+    DIM op0 AS _UNSIGNED _BYTE, op1 AS _UNSIGNED _BYTE, op2 AS _UNSIGNED _BYTE, op3 AS _UNSIGNED _BYTE, op4 AS _UNSIGNED _BYTE
+    DIM effVol AS LONG
+    FOR i = 0 TO 3
+        IF alg < 2 _ANDALSO i >= 2 THEN
+            op0 = 0: op1 = &H3F: op2 = 0: op3 = &HF0: op4 = 0
+        ELSE
+            op0 = player.radv2.inst(instIdx).ops(i, 0)
+            op1 = player.radv2.inst(instIdx).ops(i, 1)
+            op2 = player.radv2.inst(instIdx).ops(i, 2)
+            op3 = player.radv2.inst(instIdx).ops(i, 3)
+            op4 = player.radv2.inst(instIdx).ops(i, 4)
+        END IF
+        reg = __MODPlayer_RADv2OpOff(ch, i)
+        effVol = (NOT op1) AND &H3F
+        IF __MODPlayer_RADv2IsCarrier(alg, i) THEN
+            DIM mVol AS LONG: mVol = player.radv2.masterVol
+            IF player.channel(ch).isMuted THEN mVol = 0
+            effVol = (effVol * CLNG(player.radv2.inst(instIdx).volume)) \ 64
+            effVol = (effVol * mVol) \ 64
+        END IF
+        __MODPlayer_RADv2SetOPL3 player, reg + &H20, op0
+        __MODPlayer_RADv2SetOPL3 player, reg + &H40, (op1 AND &HC0) OR ((effVol XOR &H3F) AND &H3F)
+        __MODPlayer_RADv2SetOPL3 player, reg + &H60, op2
+        __MODPlayer_RADv2SetOPL3 player, reg + &H80, op3
+        __MODPlayer_RADv2SetOPL3 player, reg + &HE0, op4
+    NEXT i
+END SUB
+
+SUB __MODPlayer_RADv2SetVolume (player AS MODPlayer, ch AS LONG, volIn AS _UNSIGNED _BYTE)
+    DIM vol AS LONG: vol = volIn
+    IF vol > 64 THEN vol = 64
+    player.radv2.chan(ch).volume = vol
+    player.channel(ch).volume = vol
+
+    DIM instIdx AS LONG: instIdx = player.radv2.chan(ch).instIdx
+    IF instIdx < 0 _ORELSE instIdx > 126 THEN EXIT SUB
+    DIM alg AS _UNSIGNED _BYTE: alg = player.radv2.inst(instIdx).algorithm
+    IF alg >= 7 THEN EXIT SUB
+
+    DIM mVol AS LONG: mVol = player.radv2.masterVol
+    IF player.channel(ch).isMuted THEN mVol = 0
+    DIM scaledVol AS LONG: scaledVol = (vol * mVol) \ 64
+
+    DIM i AS LONG, op1 AS _UNSIGNED _BYTE, opVol AS LONG, reg AS _UNSIGNED INTEGER
+    FOR i = 0 TO 3
+        IF __MODPlayer_RADv2IsCarrier(alg, i) THEN
+            op1 = player.radv2.inst(instIdx).ops(i, 1)
+            opVol = (CLNG((op1 AND 63) XOR 63) * scaledVol) \ 64
+            reg = &H40 + __MODPlayer_RADv2OpOff(ch, i)
+            __MODPlayer_RADv2SetOPL3 player, reg, (player.radv2.oplRegs(reg AND &H1FF) AND &HC0) OR (opVol XOR &H3F)
+        END IF
+    NEXT i
+END SUB
+
+SUB __MODPlayer_RADv2PlayNoteOPL3 (player AS MODPlayer, ch AS LONG, octVal AS _BYTE, noteVal AS _BYTE)
+    DIM o1 AS _UNSIGNED INTEGER: o1 = __MODPlayer_RADv2ChanOff1(ch)
+    DIM o2 AS _UNSIGNED INTEGER: o2 = __MODPlayer_RADv2ChanOff2(ch)
+
+    IF (player.radv2.chan(ch).keyFlags AND 2) <> 0 THEN
+        player.radv2.chan(ch).keyFlags = player.radv2.chan(ch).keyFlags AND (NOT 6)
+        __MODPlayer_RADv2SetOPL3 player, &HB0 + o1, player.radv2.oplRegs((&HB0 + o1) AND &H1FF) AND (NOT &H20)
+        __MODPlayer_RADv2SetOPL3 player, &HB0 + o2, player.radv2.oplRegs((&HB0 + o2) AND &H1FF) AND (NOT &H20)
+        player.channel(ch).oplKeyOn = _FALSE
+    END IF
+
+    IF noteVal = 15 _ORELSE noteVal < 1 _ORELSE noteVal > 12 THEN EXIT SUB
+
+    DIM instIdx AS LONG: instIdx = player.radv2.chan(ch).instIdx
+    DIM op4 AS _BYTE: op4 = (instIdx >= 0 _ANDALSO player.radv2.inst(instIdx).algorithm >= 2)
+
+    DIM baseFreq AS LONG: baseFreq = __MODPlayer_RADv2NoteFreq(noteVal)
+    DIM freq AS LONG: freq = baseFreq
+    DIM frq2 AS LONG: frq2 = baseFreq
+    player.radv2.chan(ch).currFreq = baseFreq
+    player.radv2.chan(ch).currOct = octVal
+    player.channel(ch).oplFNum = baseFreq
+    player.channel(ch).oplBlock = octVal
+    IF noteVal = 12 THEN
+        player.channel(ch).note = (CLNG(octVal) + 1) * 12
+    ELSE
+        player.channel(ch).note = CLNG(octVal) * 12 + CLNG(noteVal)
+    END IF
+
+    freq = freq + player.radv2.chan(ch).detuneA
+    frq2 = frq2 - player.radv2.chan(ch).detuneB
+
+    IF op4 THEN __MODPlayer_RADv2SetOPL3 player, &HA0 + o1, frq2 AND &HFF
+    __MODPlayer_RADv2SetOPL3 player, &HA0 + o2, freq AND &HFF
+
+    IF (player.radv2.chan(ch).keyFlags AND 1) <> 0 THEN
+        player.radv2.chan(ch).keyFlags = (player.radv2.chan(ch).keyFlags AND (NOT 1)) OR 4
+    END IF
+    DIM keyBit AS _UNSIGNED _BYTE
+    IF (player.radv2.chan(ch).keyFlags AND 4) <> 0 THEN keyBit = &H20: player.channel(ch).oplKeyOn = _TRUE
+
+    IF op4 THEN
+        __MODPlayer_RADv2SetOPL3 player, &HB0 + o1, (_SHR(frq2, 8) AND 3) OR _SHL(octVal AND 7, 2) OR keyBit
+    ELSE
+        __MODPlayer_RADv2SetOPL3 player, &HB0 + o1, 0
+    END IF
+    __MODPlayer_RADv2SetOPL3 player, &HB0 + o2, (_SHR(freq, 8) AND 3) OR _SHL(octVal AND 7, 2) OR keyBit
+END SUB
+
+SUB __MODPlayer_RADv2GetSlideDir (player AS MODPlayer, ch AS LONG, fx AS __MODPlayerRADv2Effects)
+    DIM spd AS LONG: spd = fx.toneSlideSpeed
+    IF spd > 0 THEN
+        DIM oldFreq AS LONG: oldFreq = player.radv2.chan(ch).currFreq
+        DIM oldOct AS LONG: oldOct = player.radv2.chan(ch).currOct
+        IF oldOct > fx.toneSlideOct THEN
+            spd = -spd
+        ELSEIF oldOct = fx.toneSlideOct THEN
+            IF oldFreq > fx.toneSlideFreq THEN
+                spd = -spd
+            ELSEIF oldFreq = fx.toneSlideFreq THEN
+                spd = 0
+            END IF
+        END IF
+    END IF
+    fx.toneSlideDir = spd
+END SUB
+
+SUB __MODPlayer_RADv2Portamento (player AS MODPlayer, ch AS LONG, fx AS __MODPlayerRADv2Effects, amount AS _BYTE, isToneSlide AS _BYTE)
+    DIM freq AS LONG: freq = CLNG(player.radv2.chan(ch).currFreq) + CLNG(amount)
+    DIM octVal AS LONG: octVal = player.radv2.chan(ch).currOct
+
+    IF freq < &H156 THEN
+        IF octVal > 0 THEN
+            octVal = octVal - 1
+            freq = freq + (&H2AE - &H156)
+        ELSE
+            freq = &H156
+        END IF
+    ELSEIF freq > &H2AE THEN
+        IF octVal < 7 THEN
+            octVal = octVal + 1
+            freq = freq - (&H2AE - &H156)
+        ELSE
+            freq = &H2AE
+        END IF
+    END IF
+
+    IF isToneSlide THEN
+        IF amount >= 0 THEN
+            IF octVal > fx.toneSlideOct _ORELSE (octVal = fx.toneSlideOct _ANDALSO freq >= fx.toneSlideFreq) THEN
+                freq = fx.toneSlideFreq
+                octVal = fx.toneSlideOct
+            END IF
+        ELSE
+            IF octVal < fx.toneSlideOct _ORELSE (octVal = fx.toneSlideOct _ANDALSO freq <= fx.toneSlideFreq) THEN
+                freq = fx.toneSlideFreq
+                octVal = fx.toneSlideOct
+            END IF
+        END IF
+    END IF
+
+    player.radv2.chan(ch).currFreq = freq
+    player.radv2.chan(ch).currOct = octVal
+    player.channel(ch).oplFNum = freq
+    player.channel(ch).oplBlock = octVal
+
+    DIM frq2 AS LONG: frq2 = freq - player.radv2.chan(ch).detuneB
+    freq = freq + player.radv2.chan(ch).detuneA
+
+    DIM o2 AS _UNSIGNED INTEGER: o2 = __MODPlayer_RADv2ChanOff2(ch)
+    __MODPlayer_RADv2SetOPL3 player, &HA0 + o2, freq AND &HFF
+    __MODPlayer_RADv2SetOPL3 player, &HB0 + o2, (_SHR(freq, 8) AND 3) OR _SHL(octVal AND 7, 2) OR (player.radv2.oplRegs((&HB0 + o2) AND &H1FF) AND &HE0)
+
+    DIM o1 AS _UNSIGNED INTEGER: o1 = __MODPlayer_RADv2ChanOff1(ch)
+    __MODPlayer_RADv2SetOPL3 player, &HA0 + o1, frq2 AND &HFF
+    __MODPlayer_RADv2SetOPL3 player, &HB0 + o1, (_SHR(frq2, 8) AND 3) OR _SHL(octVal AND 7, 2) OR (player.radv2.oplRegs((&HB0 + o1) AND &H1FF) AND &HE0)
+END SUB
+
+SUB __MODPlayer_RADv2ApplyFX (player AS MODPlayer, ch AS LONG, fx AS __MODPlayerRADv2Effects, src AS LONG, opIdx AS LONG, cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYTE)
+    DIM reg AS _UNSIGNED INTEGER
+    SELECT CASE cmd
+        CASE &HC ' Set volume
+            __MODPlayer_RADv2SetVolume player, ch, param
+        CASE &HF ' Set speed
+            IF src = 0 THEN
+                IF param > 0 THEN player.radv2.speed = param: player.radv2.speedCnt = param: player.song.speed = param
+            ELSEIF src = 1 THEN
+                player.radv2.chan(ch).riff.speed = param: player.radv2.chan(ch).riff.speedCnt = param
+            ELSEIF src = 2 THEN
+                player.radv2.chan(ch).iRiff.speed = param: player.radv2.chan(ch).iRiff.speedCnt = param
+            END IF
+        CASE &H1 ' Portamento up
+            fx.portSlide = param
+        CASE &H2 ' Portamento down
+            fx.portSlide = -CLNG(param)
+        CASE &HA ' Volume slide
+            IF param >= 50 THEN fx.volSlide = -(CLNG(param) - 50) ELSE fx.volSlide = param
+        CASE &H5 ' Tone portamento + volume slide
+            IF param >= 50 THEN fx.volSlide = -(CLNG(param) - 50) ELSE fx.volSlide = param
+            IF param <> 0 THEN fx.toneSlideSpeed = param
+            __MODPlayer_RADv2GetSlideDir player, ch, fx
+        CASE &H3 ' Tone portamento
+            IF param <> 0 THEN fx.toneSlideSpeed = param
+            __MODPlayer_RADv2GetSlideDir player, ch, fx
+        CASE &HD ' Jump to line
+            IF param < 64 _ANDALSO src = 0 THEN player.radv2.lineJump = param
+        CASE 22 ' 'M' - operator multiplier (instrument riff only)
+            IF src = 2 THEN
+                reg = &H20 + __MODPlayer_RADv2OpOff(ch, opIdx)
+                __MODPlayer_RADv2SetOPL3 player, reg, (player.radv2.oplRegs(reg AND &H1FF) AND &HF0) OR (param AND 15)
+            END IF
+        CASE 31 ' 'V' - operator volume (instrument riff only)
+            IF src = 2 THEN
+                reg = &H40 + __MODPlayer_RADv2OpOff(ch, opIdx)
+                __MODPlayer_RADv2SetOPL3 player, reg, (player.radv2.oplRegs(reg AND &H1FF) AND &HC0) OR ((param AND &H3F) XOR &H3F)
+            END IF
+        CASE 30 ' 'U' - feedback (instrument riff only)
+            IF src = 2 THEN
+                DIM which AS LONG: which = param \ 10
+                DIM fb AS LONG: fb = param MOD 10
+                IF which = 0 THEN
+                    reg = &HC0 + __MODPlayer_RADv2ChanOff2(ch)
+                    __MODPlayer_RADv2SetOPL3 player, reg, (player.radv2.oplRegs(reg AND &H1FF) AND &H31) OR _SHL(fb AND 7, 1)
+                ELSEIF which = 1 THEN
+                    reg = &HC0 + __MODPlayer_RADv2ChanOff1(ch)
+                    __MODPlayer_RADv2SetOPL3 player, reg, (player.radv2.oplRegs(reg AND &H1FF) AND &H31) OR _SHL(fb AND 7, 1)
+                END IF
+            END IF
+    END SELECT
+END SUB
+
+SUB __MODPlayer_RADv2PlayNote (player AS MODPlayer, ch AS LONG, noteIn AS _BYTE, octIn AS _BYTE, instIn AS _UNSIGNED _BYTE, cmd AS _UNSIGNED _BYTE, param AS _UNSIGNED _BYTE, src AS LONG, opIdx AS LONG)
+    IF ch < 0 _ORELSE ch > 8 THEN EXIT SUB
+    IF player.radv2.entrances >= 8 THEN EXIT SUB
+    player.radv2.entrances = player.radv2.entrances + 1
+
+    ' Copy note/effect parameters locally because QB64-PE passes BYREF and recursive TickRiff calls UnpackNote.
+    DIM lNote AS _BYTE: lNote = noteIn
+    DIM lOct AS _BYTE: lOct = octIn
+    DIM lInst AS _UNSIGNED _BYTE: lInst = instIn
+    DIM lCmd AS _UNSIGNED _BYTE: lCmd = cmd
+    DIM lParam AS _UNSIGNED _BYTE: lParam = param
+
+    DIM fxCopy AS __MODPlayerRADv2Effects
+    IF src = 1 THEN
+        fxCopy = player.radv2.chan(ch).riff.fx
+    ELSEIF src = 2 THEN
+        fxCopy = player.radv2.chan(ch).iRiff.fx
+    ELSE
+        fxCopy = player.radv2.chan(ch).fx
+    END IF
+
+    DIM transposing AS _BYTE: transposing = _FALSE
+
+    IF lCmd = &H3 THEN
+        IF lNote > 0 _ANDALSO lNote <= 12 THEN
+            fxCopy.toneSlideOct = lOct
+            fxCopy.toneSlideFreq = __MODPlayer_RADv2NoteFreq(lNote)
+        END IF
+        __MODPlayer_RADv2ApplyFX player, ch, fxCopy, src, opIdx, lCmd, lParam
+        IF src = 1 THEN
+            player.radv2.chan(ch).riff.fx = fxCopy
+        ELSEIF src = 2 THEN
+            player.radv2.chan(ch).iRiff.fx = fxCopy
+        ELSE
+            player.radv2.chan(ch).fx = fxCopy
+        END IF
+        player.radv2.entrances = player.radv2.entrances - 1
+        EXIT SUB
+    END IF
+
+    IF lInst > 0 _ANDALSO lInst <= 127 THEN
+        DIM oldInst AS INTEGER: oldInst = player.radv2.chan(ch).instIdx
+        DIM newInst AS INTEGER: newInst = CLNG(lInst) - 1
+        player.radv2.chan(ch).instIdx = newInst
+        IF player.radv2.inst(newInst).algorithm < 7 THEN
+            __MODPlayer_RADv2LoadInstOPL3 player, ch
+            player.radv2.chan(ch).keyFlags = player.radv2.chan(ch).keyFlags OR 3
+            __MODPlayer_RADv2ResetFX player.radv2.chan(ch).iRiff.fx
+            IF src = 2 THEN __MODPlayer_RADv2ResetFX fxCopy
+            IF src <> 2 _ORELSE newInst <> oldInst THEN
+                IF player.radv2.inst(newInst).riffOff > 0 _ANDALSO player.radv2.inst(newInst).riffSpeed > 0 THEN
+                    player.radv2.chan(ch).iRiff.trackStart = player.radv2.inst(newInst).riffOff
+                    player.radv2.chan(ch).iRiff.trackPos = player.radv2.inst(newInst).riffOff
+                    player.radv2.chan(ch).iRiff.trackEnd = player.radv2.inst(newInst).riffOff + player.radv2.inst(newInst).riffLen
+                    player.radv2.chan(ch).iRiff.lineNum = 0
+                    player.radv2.chan(ch).iRiff.speed = player.radv2.inst(newInst).riffSpeed
+                    player.radv2.chan(ch).iRiff.lastInst = 0
+                    IF lNote >= 1 _ANDALSO lNote <= 12 THEN
+                        player.radv2.chan(ch).iRiff.transposeOct = lOct
+                        player.radv2.chan(ch).iRiff.transposeNote = lNote
+                        transposing = _TRUE
+                    ELSE
+                        player.radv2.chan(ch).iRiff.transposeOct = 3
+                        player.radv2.chan(ch).iRiff.transposeNote = 12
+                    END IF
+                    player.radv2.chan(ch).iRiff.speedCnt = 1
+                    __MODPlayer_RADv2TickRiff player, ch, _FALSE
+                    IF src = 2 THEN fxCopy = player.radv2.chan(ch).iRiff.fx
+                ELSE
+                    player.radv2.chan(ch).iRiff.speedCnt = 0
+                END IF
+            END IF
+        ELSE
+            player.radv2.chan(ch).instIdx = -1
+        END IF
+    END IF
+
+    ' 'R' (27) = channel riff, 'T' (29) = transposed channel riff
+    IF lCmd = 27 _ORELSE lCmd = 29 THEN
+        __MODPlayer_RADv2ResetFX player.radv2.chan(ch).riff.fx
+        IF src = 1 THEN __MODPlayer_RADv2ResetFX fxCopy
+        DIM rp0 AS LONG: rp0 = lParam \ 10
+        DIM rp1 AS LONG: rp1 = lParam MOD 10
+        IF rp0 >= 0 _ANDALSO rp0 <= 9 _ANDALSO rp1 > 0 _ANDALSO rp1 <= 9 _ANDALSO player.radv2.riffOff(rp0, rp1 - 1) > 0 THEN
+            player.radv2.chan(ch).riff.trackStart = player.radv2.riffOff(rp0, rp1 - 1)
+            player.radv2.chan(ch).riff.trackPos = player.radv2.chan(ch).riff.trackStart
+            player.radv2.chan(ch).riff.trackEnd = player.radv2.chan(ch).riff.trackStart + player.radv2.riffLen(rp0, rp1 - 1)
+            player.radv2.chan(ch).riff.lineNum = 0
+            player.radv2.chan(ch).riff.speed = player.radv2.speed
+            player.radv2.chan(ch).riff.lastInst = 0
+            IF lCmd = 29 _ANDALSO lNote >= 1 _ANDALSO lNote <= 12 THEN
+                player.radv2.chan(ch).riff.transposeOct = lOct
+                player.radv2.chan(ch).riff.transposeNote = lNote
+                transposing = _TRUE
+            ELSE
+                player.radv2.chan(ch).riff.transposeOct = 3
+                player.radv2.chan(ch).riff.transposeNote = 12
+            END IF
+            player.radv2.chan(ch).riff.speedCnt = 1
+            __MODPlayer_RADv2TickRiff player, ch, _TRUE
+            IF src = 1 THEN fxCopy = player.radv2.chan(ch).riff.fx
+        ELSE
+            player.radv2.chan(ch).riff.speedCnt = 0
+        END IF
+    END IF
+
+    IF NOT transposing _ANDALSO lNote > 0 THEN
+        IF lNote = 15 THEN player.radv2.chan(ch).keyFlags = player.radv2.chan(ch).keyFlags OR 2
+        IF player.radv2.chan(ch).instIdx < 0 _ORELSE player.radv2.inst(player.radv2.chan(ch).instIdx).algorithm < 7 THEN
+            __MODPlayer_RADv2PlayNoteOPL3 player, ch, lOct, lNote
+        END IF
+    END IF
+
+    __MODPlayer_RADv2ApplyFX player, ch, fxCopy, src, opIdx, lCmd, lParam
+    IF src = 1 THEN
+        player.radv2.chan(ch).riff.fx = fxCopy
+    ELSEIF src = 2 THEN
+        player.radv2.chan(ch).iRiff.fx = fxCopy
+    ELSE
+        player.radv2.chan(ch).fx = fxCopy
+    END IF
+    player.radv2.entrances = player.radv2.entrances - 1
+END SUB
+
+SUB __MODPlayer_RADv2TickRiff (player AS MODPlayer, ch AS LONG, isChanRiff AS _BYTE)
+    DIM rf AS __MODPlayerRADv2Riff
+    IF isChanRiff THEN rf = player.radv2.chan(ch).riff ELSE rf = player.radv2.chan(ch).iRiff
+    rf.updated = _TRUE
+
+    IF rf.speedCnt = 0 THEN
+        __MODPlayer_RADv2ResetFX rf.fx
+        IF isChanRiff THEN player.radv2.chan(ch).riff = rf ELSE player.radv2.chan(ch).iRiff = rf
+        EXIT SUB
+    END IF
+
+    rf.speedCnt = rf.speedCnt - 1
+    IF rf.speedCnt > 0 THEN
+        IF isChanRiff THEN player.radv2.chan(ch).riff = rf ELSE player.radv2.chan(ch).iRiff = rf
+        EXIT SUB
+    END IF
+    rf.speedCnt = rf.speed
+
+    DIM curLine AS _UNSIGNED _BYTE: curLine = rf.lineNum
+    rf.lineNum = rf.lineNum + 1
+    IF rf.lineNum >= 64 THEN rf.speedCnt = 0
+    __MODPlayer_RADv2ResetFX rf.fx
+
+    DIM curPos AS _UNSIGNED LONG: curPos = rf.trackPos
+    DIM trkEnd AS _UNSIGNED LONG: trkEnd = rf.trackEnd
+    IF isChanRiff THEN player.radv2.chan(ch).riff = rf ELSE player.radv2.chan(ch).iRiff = rf
+
+    IF curPos > 0 _ANDALSO curPos < trkEnd THEN
+        IF (ASC(player.radv2.rawData, curPos) AND &H7F) = curLine THEN
+            DIM lineId AS _UNSIGNED _BYTE: lineId = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+            rf.updated = _FALSE
+            IF isChanRiff THEN player.radv2.chan(ch).riff = rf ELSE player.radv2.chan(ch).iRiff = rf
+
+            IF isChanRiff THEN
+                DIM lastInsC AS _UNSIGNED _BYTE: lastInsC = rf.lastInst
+                DIM ignC AS _BYTE: ignC = __MODPlayer_RADv2UnpackNote(player, curPos, trkEnd, lastInsC)
+                rf.lastInst = lastInsC
+                player.radv2.chan(ch).riff.lastInst = lastInsC
+                __MODPlayer_RADv2Transpose player, rf.transposeNote, rf.transposeOct
+                __MODPlayer_RADv2PlayNote player, ch, player.radv2.noteNum, player.radv2.octNum, player.radv2.instNum, player.radv2.fxNum, player.radv2.param, 1, 0
+            ELSE
+                DIM lastCell AS _BYTE: lastCell = _FALSE
+                DO WHILE curPos < trkEnd
+                    DIM colNum AS LONG: colNum = ASC(player.radv2.rawData, curPos) AND 15
+                    DIM lastInsI AS _UNSIGNED _BYTE: lastInsI = player.radv2.chan(ch).iRiff.lastInst
+                    lastCell = __MODPlayer_RADv2UnpackNote(player, curPos, trkEnd, lastInsI)
+                    player.radv2.chan(ch).iRiff.lastInst = lastInsI
+                    IF player.radv2.fxNum <> 18 THEN ' 'I' = ignore transpose
+                        __MODPlayer_RADv2Transpose player, player.radv2.chan(ch).iRiff.transposeNote, player.radv2.chan(ch).iRiff.transposeOct
+                    END IF
+                    DIM opIdx AS LONG: opIdx = 0
+                    IF colNum > 0 THEN opIdx = (colNum - 1) AND 3
+                    __MODPlayer_RADv2PlayNote player, ch, player.radv2.noteNum, player.radv2.octNum, player.radv2.instNum, player.radv2.fxNum, player.radv2.param, 2, opIdx
+                    IF lastCell THEN EXIT DO
+                LOOP
+            END IF
+
+            IF isChanRiff THEN
+                IF player.radv2.chan(ch).riff.updated THEN EXIT SUB
+                player.radv2.chan(ch).riff.updated = _TRUE
+            ELSE
+                IF player.radv2.chan(ch).iRiff.updated THEN EXIT SUB
+                player.radv2.chan(ch).iRiff.updated = _TRUE
+            END IF
+
+            IF (lineId AND &H80) <> 0 THEN curPos = 0
+            IF isChanRiff THEN
+                player.radv2.chan(ch).riff.trackPos = curPos
+                rf = player.radv2.chan(ch).riff
+            ELSE
+                player.radv2.chan(ch).iRiff.trackPos = curPos
+                rf = player.radv2.chan(ch).iRiff
+            END IF
+        END IF
+    END IF
+
+    ' Look ahead for Dxx jump on the next line
+    IF curPos > 0 _ANDALSO curPos < trkEnd THEN
+        IF (ASC(player.radv2.rawData, curPos) AND &H7F) = rf.lineNum THEN
+            DIM lookPos AS _UNSIGNED LONG: lookPos = curPos + 1
+            DIM dummyLast AS _UNSIGNED _BYTE: dummyLast = 0
+            DIM ignL AS _BYTE: ignL = __MODPlayer_RADv2UnpackNote(player, lookPos, trkEnd, dummyLast)
+            IF player.radv2.fxNum = &HD _ANDALSO player.radv2.param < 64 THEN
+                rf.lineNum = player.radv2.param
+                DIM skipPos AS _UNSIGNED LONG
+                __MODPlayer_RADv2SkipToLine player, rf.trackStart, rf.trackEnd, player.radv2.param, isChanRiff, skipPos
+                rf.trackPos = skipPos
+                IF isChanRiff THEN player.radv2.chan(ch).riff = rf ELSE player.radv2.chan(ch).iRiff = rf
+            END IF
+        END IF
+    END IF
+END SUB
+
+SUB __MODPlayer_RADv2ContinueFX (player AS MODPlayer, ch AS LONG, fx AS __MODPlayerRADv2Effects)
+    IF fx.portSlide <> 0 THEN
+        __MODPlayer_RADv2Portamento player, ch, fx, fx.portSlide, _FALSE
+    END IF
+    IF fx.volSlide <> 0 THEN
+        DIM v AS LONG: v = CLNG(player.radv2.chan(ch).volume) - CLNG(fx.volSlide)
+        IF v < 0 THEN v = 0
+        __MODPlayer_RADv2SetVolume player, ch, v
+    END IF
+    IF fx.toneSlideDir <> 0 THEN
+        __MODPlayer_RADv2Portamento player, ch, fx, fx.toneSlideDir, _TRUE
+    END IF
+END SUB
+
+SUB __MODPlayer_RADv2Reset (player AS MODPlayer)
+    DIM sampleRate AS _UNSIGNED LONG: sampleRate = SoftSynth_GetSampleRate(player.synth)
+    Opal_Initialize player.opl, sampleRate
+    Opal_SetChipType player.opl, OPAL_CHIP_TYPE_OPL3
+    Opal_Write player.opl, &H105, 1
+
+    DIM i AS LONG
+    FOR i = 0 TO 511
+        player.radv2.oplRegs(i) = 255
+    NEXT i
+
+    DIM reg AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _BYTE
+    FOR reg = &H20 TO &HF5
+        IF reg >= &H60 _ANDALSO reg < &HA0 THEN valByte = &HFF ELSE valByte = 0
+        __MODPlayer_RADv2SetOPL3 player, reg, valByte
+        __MODPlayer_RADv2SetOPL3 player, reg + &H100, valByte
+    NEXT reg
+
+    __MODPlayer_RADv2SetOPL3 player, &H001, &H20
+    __MODPlayer_RADv2SetOPL3 player, &H008, 0
+    __MODPlayer_RADv2SetOPL3 player, &H0BD, 0
+    __MODPlayer_RADv2SetOPL3 player, &H104, 0
+    __MODPlayer_RADv2SetOPL3 player, &H105, 1
+    Opal_FlushWriteBuffer player.opl
+
+    player.radv2.repeating = _FALSE
+    FOR i = 0 TO 3
+        player.radv2.orderMap(i) = 0
+    NEXT i
+
+    player.radv2.speed = player.song.defaultSpeed
+    player.radv2.speedCnt = 1
+    player.radv2.order = 0
+    player.radv2.lineNum = 0
+    player.radv2.entrances = 0
+    player.radv2.masterVol = 64
+    player.radv2.lineJump = -1
+    __MODPlayer_RADv2GetTrack player
+
+    FOR i = 0 TO 8
+        player.radv2.chan(i).lastInst = 0
+        player.radv2.chan(i).instIdx = -1
+        player.radv2.chan(i).volume = 0
+        player.radv2.chan(i).detuneA = 0
+        player.radv2.chan(i).detuneB = 0
+        player.radv2.chan(i).keyFlags = 0
+        player.radv2.chan(i).currFreq = 0
+        player.radv2.chan(i).currOct = 0
+        __MODPlayer_RADv2ResetFX player.radv2.chan(i).fx
+        player.radv2.chan(i).fx.toneSlideSpeed = 0
+        player.radv2.chan(i).riff.speedCnt = 0
+        player.radv2.chan(i).riff.trackPos = 0
+        player.radv2.chan(i).iRiff.speedCnt = 0
+        player.radv2.chan(i).iRiff.trackPos = 0
+        player.channel(i).volume = 0
+        player.channel(i).note = __MODPLAYER_NOTE_NONE
+        player.channel(i).oplKeyOn = _FALSE
+        player.channel(i).oplFNum = 0
+        player.channel(i).oplBlock = 0
+    NEXT i
+
+    IF player.radv2.hertz > 0 THEN
+        player.song.framesPerTick = sampleRate \ player.radv2.hertz
+    END IF
+    player.song.orderPosition = player.radv2.order
+    player.song.patternRow = 0
+    player.song.tickPatternRow = 0
+END SUB
+
+SUB __MODPlayer_RADv2SetTunePos (player AS MODPlayer, newOrder AS LONG, newLine AS LONG)
+    DIM o AS LONG: o = newOrder
+    DIM l AS LONG: l = newLine
+    IF l < 0 _ORELSE l >= 64 THEN l = 0
+    IF o < 0 _ORELSE o >= player.radv2.orderSize THEN o = 0
+
+    player.radv2.order = o
+    player.radv2.lineNum = l
+    player.radv2.speedCnt = 1
+    player.radv2.repeating = _FALSE
+    __MODPlayer_RADv2GetTrack player
+    IF l > 0 _ANDALSO player.radv2.trackPos > 0 THEN
+        DIM skipPos AS _UNSIGNED LONG
+        __MODPlayer_RADv2SkipToLine player, player.radv2.trackPos, player.radv2.trackEnd, l, _FALSE, skipPos
+        player.radv2.trackPos = skipPos
+    END IF
+    player.song.orderPosition = player.radv2.order
+    player.song.patternRow = player.radv2.lineNum
+    player.song.tickPatternRow = player.radv2.lineNum
+END SUB
+
+SUB __MODPlayer_RADv2Update (player AS MODPlayer)
+    IF NOT player.radv2.active THEN EXIT SUB
+
+    DIM ch AS LONG
+    FOR ch = 0 TO 8
+        __MODPlayer_RADv2TickRiff player, ch, _FALSE
+        __MODPlayer_RADv2TickRiff player, ch, _TRUE
+    NEXT ch
+
+    ' PlayLine
+    player.radv2.speedCnt = player.radv2.speedCnt - 1
+    IF player.radv2.speedCnt = 0 THEN
+        player.radv2.speedCnt = player.radv2.speed
+        FOR ch = 0 TO 8
+            __MODPlayer_RADv2ResetFX player.radv2.chan(ch).fx
+        NEXT ch
+        player.radv2.lineJump = -1
+        player.song.tickPatternRow = player.radv2.lineNum
+        player.song.orderPosition = player.radv2.order
+        player.song.patternRow = player.radv2.lineNum
+
+        DIM curPos AS _UNSIGNED LONG: curPos = player.radv2.trackPos
+        DIM trkEnd AS _UNSIGNED LONG: trkEnd = player.radv2.trackEnd
+        IF curPos > 0 _ANDALSO curPos < trkEnd THEN
+            IF (ASC(player.radv2.rawData, curPos) AND &H7F) <= player.radv2.lineNum THEN
+                DIM lineId AS _UNSIGNED _BYTE: lineId = ASC(player.radv2.rawData, curPos): curPos = curPos + 1
+                DIM lastCell AS _BYTE: lastCell = _FALSE
+                DO WHILE curPos < trkEnd
+                    DIM chNum AS LONG: chNum = ASC(player.radv2.rawData, curPos) AND 15
+                    DIM lastIns AS _UNSIGNED _BYTE: lastIns = player.radv2.chan(chNum).lastInst
+                    lastCell = __MODPlayer_RADv2UnpackNote(player, curPos, trkEnd, lastIns)
+                    player.radv2.chan(chNum).lastInst = lastIns
+                    __MODPlayer_RADv2PlayNote player, chNum, player.radv2.noteNum, player.radv2.octNum, player.radv2.instNum, player.radv2.fxNum, player.radv2.param, 0, 0
+                    IF lastCell THEN EXIT DO
+                LOOP
+                IF (lineId AND &H80) <> 0 THEN curPos = 0
+                player.radv2.trackPos = curPos
+            END IF
+        END IF
+
+        player.radv2.lineNum = player.radv2.lineNum + 1
+        IF player.radv2.lineNum >= 64 _ORELSE player.radv2.lineJump >= 0 THEN
+            IF player.radv2.lineJump >= 0 THEN
+                player.radv2.lineNum = player.radv2.lineJump
+            ELSE
+                player.radv2.lineNum = 0
+            END IF
+            player.radv2.order = player.radv2.order + 1
+            __MODPlayer_RADv2GetTrack player
+            IF player.radv2.lineNum > 0 _ANDALSO player.radv2.trackPos > 0 THEN
+                DIM jumpPos AS _UNSIGNED LONG
+                __MODPlayer_RADv2SkipToLine player, player.radv2.trackPos, player.radv2.trackEnd, player.radv2.lineNum, _FALSE, jumpPos
+                player.radv2.trackPos = jumpPos
+            END IF
+        END IF
+    END IF
+
+    ' ContinueFX across all 3 effect sources
+    FOR ch = 0 TO 8
+        __MODPlayer_RADv2ContinueFX player, ch, player.radv2.chan(ch).iRiff.fx
+        __MODPlayer_RADv2ContinueFX player, ch, player.radv2.chan(ch).riff.fx
+        __MODPlayer_RADv2ContinueFX player, ch, player.radv2.chan(ch).fx
+    NEXT ch
 END SUB

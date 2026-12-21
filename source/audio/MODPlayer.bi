@@ -336,6 +336,88 @@ TYPE __MODPlayerChannel
     sa2ArpSpdCnt AS _UNSIGNED _BYTE ' SA2 active arpeggio tick countdown
 END TYPE
 
+TYPE __MODPlayerRADv2Effects
+    portSlide AS _BYTE
+    volSlide AS _BYTE
+    toneSlideFreq AS _UNSIGNED INTEGER
+    toneSlideOct AS _UNSIGNED _BYTE
+    toneSlideSpeed AS _UNSIGNED _BYTE
+    toneSlideDir AS _BYTE
+END TYPE
+
+TYPE __MODPlayerRADv2Riff
+    fx AS __MODPlayerRADv2Effects
+    trackStart AS _UNSIGNED LONG
+    trackPos AS _UNSIGNED LONG
+    trackEnd AS _UNSIGNED LONG
+    lineNum AS _UNSIGNED _BYTE
+    speed AS _UNSIGNED _BYTE
+    speedCnt AS _UNSIGNED _BYTE
+    transposeOct AS _BYTE
+    transposeNote AS _BYTE
+    lastInst AS _UNSIGNED _BYTE
+    updated AS _BYTE
+END TYPE
+
+TYPE __MODPlayerRADv2Inst
+    feedback0 AS _UNSIGNED _BYTE
+    feedback1 AS _UNSIGNED _BYTE
+    panning0 AS _UNSIGNED _BYTE
+    panning1 AS _UNSIGNED _BYTE
+    algorithm AS _UNSIGNED _BYTE
+    detune AS _UNSIGNED _BYTE
+    volume AS _UNSIGNED _BYTE
+    riffSpeed AS _UNSIGNED _BYTE
+    riffOff AS _UNSIGNED LONG
+    riffLen AS _UNSIGNED LONG
+    ops(0 TO 3, 0 TO 4) AS _UNSIGNED _BYTE
+END TYPE
+
+TYPE __MODPlayerRADv2Chan
+    lastInst AS _UNSIGNED _BYTE
+    instIdx AS INTEGER ' 0-based into inst(), or -1 if none
+    volume AS _UNSIGNED _BYTE
+    detuneA AS _UNSIGNED _BYTE
+    detuneB AS _UNSIGNED _BYTE
+    keyFlags AS _UNSIGNED _BYTE
+    currFreq AS _UNSIGNED INTEGER
+    currOct AS _BYTE
+    fx AS __MODPlayerRADv2Effects
+    riff AS __MODPlayerRADv2Riff
+    iRiff AS __MODPlayerRADv2Riff
+END TYPE
+
+TYPE __MODPlayerRADv2State
+    active AS _BYTE
+    rawData AS STRING
+    inst(0 TO 126) AS __MODPlayerRADv2Inst
+    chan(0 TO 8) AS __MODPlayerRADv2Chan
+    orderOff AS _UNSIGNED LONG
+    orderSize AS _UNSIGNED _BYTE
+    trackOff(0 TO 99) AS _UNSIGNED LONG
+    trackLen(0 TO 99) AS _UNSIGNED LONG
+    riffOff(0 TO 9, 0 TO 9) AS _UNSIGNED LONG
+    riffLen(0 TO 9, 0 TO 9) AS _UNSIGNED LONG
+    oplRegs(0 TO 511) AS _UNSIGNED _BYTE
+    orderMap(0 TO 3) AS _UNSIGNED LONG
+    repeating AS _BYTE
+    hertz AS INTEGER
+    speed AS _UNSIGNED _BYTE
+    speedCnt AS _UNSIGNED _BYTE
+    order AS _UNSIGNED _BYTE
+    lineNum AS _UNSIGNED _BYTE
+    entrances AS _BYTE
+    masterVol AS _UNSIGNED _BYTE
+    lineJump AS INTEGER
+    trackPos AS _UNSIGNED LONG
+    trackEnd AS _UNSIGNED LONG
+    noteNum AS _BYTE
+    octNum AS _BYTE
+    instNum AS _UNSIGNED _BYTE
+    fxNum AS _UNSIGNED _BYTE
+    param AS _UNSIGNED _BYTE
+END TYPE
+
 TYPE __MODPlayerSong
     caption AS STRING ' song name
     subtype AS STRING * 4 ' 4 char MOD type - use this to find out what tracker was used
@@ -386,6 +468,7 @@ TYPE __MODPlayerSong
     iceSpeed2 AS _UNSIGNED _BYTE ' ST26/Ice Tracker alternating odd-row speed (0 = disabled)
     iceSpeedToggle AS _BYTE ' ST26/Ice Tracker current parity flag
     sa2HasSpecialArp AS _BYTE ' True when SA2 module includes special arpeggio tables
+    isRADv2 AS _BYTE ' True when loaded RAD module is v2.1 (OPL3 4-op + riffs)
     isStereo AS _BYTE ' true if song uses stereo panning, false for mono
     pcmMasterGain AS SINGLE ' S3M master volume and channel attenuation multiplier for PCM channels
     fmMasterGain AS SINGLE ' OPL FM mixer gain multiplier (attenuated for mono)
@@ -405,6 +488,7 @@ TYPE MODPlayer
     mdlHasEnvelopes AS _BYTE
     sa2ArpList(0 TO 255) AS _UNSIGNED _BYTE
     sa2ArpCmd(0 TO 255) AS _UNSIGNED _BYTE
+    radv2 AS __MODPlayerRADv2State
     initialized AS _BYTE
 END TYPE
 

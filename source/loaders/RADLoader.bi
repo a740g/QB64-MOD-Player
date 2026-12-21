@@ -14,14 +14,435 @@ $INCLUDEONCE
 
 CONST __RADLOADER_MAGIC = "RAD by REALiTY!!"
 CONST __RADLOADER_VERSION_10 = &H10
+CONST __RADLOADER_VERSION_21 = &H21
 CONST __RADLOADER_CHANNELS = 9
 CONST __RADLOADER_ROWS_PER_PATTERN = 64
 CONST __RADLOADER_MAX_INSTRUMENTS = 31
+CONST __RADLOADER_MAX_INSTRUMENTS_V2 = 127
 CONST __RADLOADER_MAX_PATTERNS = 32
+CONST __RADLOADER_MAX_PATTERNS_V2 = 100
 CONST __RADLOADER_MAX_ORDERS = 128
 CONST __RADLOADER_HEADER_MIN_SIZE = 32
 
-''' @brief Parses and loads a Reality Adlib Tracker (RAD) v1.0 module from a memory buffer.
+''' @brief Flips RAD v2.1 operator KSL bits (6 and 7) to match real OPL3 hardware ordering.
+FUNCTION __RADLoader_FixV21KSL~%% (v AS _UNSIGNED _BYTE)
+    __RADLoader_FixV21KSL = _SHR(v AND &H80, 1) OR _SHL(v AND &H40, 1) OR (v AND &H3F)
+END FUNCTION
+
+''' @brief Returns packed byte count for a RAD v2.1 cell's optional payload bits.
+FUNCTION __RADLoader_V21NoteSize& (chanDef AS _UNSIGNED _BYTE)
+    SELECT CASE _SHR(chanDef, 4) AND 7
+        CASE 1: __RADLoader_V21NoteSize = 2
+        CASE 2: __RADLoader_V21NoteSize = 1
+        CASE 3: __RADLoader_V21NoteSize = 3
+        CASE 4: __RADLoader_V21NoteSize = 1
+        CASE 5: __RADLoader_V21NoteSize = 3
+        CASE 6: __RADLoader_V21NoteSize = 2
+        CASE 7: __RADLoader_V21NoteSize = 4
+        CASE ELSE: __RADLoader_V21NoteSize = 0
+    END SELECT
+END FUNCTION
+
+''' @brief Validates a RAD v2.1 packed pattern or riff block starting at 1-based offset pos (pointing to 16-bit size).
+FUNCTION __RADLoader_CheckV21Pattern%% (buffer AS STRING, curPos AS _UNSIGNED LONG, endPos AS _UNSIGNED LONG, isRiff AS _BYTE, outStart AS _UNSIGNED LONG, outLen AS _UNSIGNED LONG)
+    IF curPos + 1 > endPos THEN EXIT FUNCTION
+    DIM pattSize AS _UNSIGNED LONG
+    pattSize = CLNG(ASC(buffer, curPos)) OR _SHL(CLNG(ASC(buffer, curPos + 1)), 8)
+    curPos = curPos + 2
+    outStart = curPos
+    outLen = pattSize
+
+    DIM pe AS _UNSIGNED LONG: pe = curPos + pattSize
+    IF pe > endPos + 1 THEN EXIT FUNCTION
+
+    DIM lineDef AS _UNSIGNED _BYTE, chanDef AS _UNSIGNED _BYTE
+    DO
+        IF curPos >= pe THEN EXIT FUNCTION
+        lineDef = ASC(buffer, curPos): curPos = curPos + 1
+        IF (lineDef AND &H7F) >= __RADLOADER_ROWS_PER_PATTERN THEN EXIT FUNCTION
+
+        DO
+            IF curPos >= pe THEN EXIT FUNCTION
+            chanDef = ASC(buffer, curPos): curPos = curPos + 1
+            IF NOT isRiff _ANDALSO (chanDef AND &H0F) >= __RADLOADER_CHANNELS THEN EXIT FUNCTION
+
+            IF (chanDef AND &H40) <> 0 THEN
+                IF curPos >= pe THEN EXIT FUNCTION
+                DIM noteByte AS _UNSIGNED _BYTE: noteByte = ASC(buffer, curPos) AND &H0F
+                curPos = curPos + 1
+                IF noteByte = 0 _ORELSE noteByte = 13 _ORELSE noteByte = 14 THEN EXIT FUNCTION
+            END IF
+
+            IF (chanDef AND &H20) <> 0 THEN
+                IF curPos >= pe THEN EXIT FUNCTION
+                DIM instByte AS _UNSIGNED _BYTE: instByte = ASC(buffer, curPos)
+                curPos = curPos + 1
+                IF instByte = 0 _ORELSE instByte >= 128 THEN EXIT FUNCTION
+            END IF
+
+            IF (chanDef AND &H10) <> 0 THEN
+                IF curPos + 1 >= pe THEN EXIT FUNCTION
+                DIM fxByte AS _UNSIGNED _BYTE: fxByte = ASC(buffer, curPos)
+                DIM prmByte AS _UNSIGNED _BYTE: prmByte = ASC(buffer, curPos + 1)
+                curPos = curPos + 2
+                IF fxByte > 31 _ORELSE prmByte > 99 THEN EXIT FUNCTION
+            END IF
+        LOOP WHILE (chanDef AND &H80) = 0
+    LOOP WHILE (lineDef AND &H80) = 0
+
+    IF curPos <> pe THEN EXIT FUNCTION
+    __RADLoader_CheckV21Pattern = _TRUE
+END FUNCTION
+
+''' @brief Parses and loads a Reality Adlib Tracker (RAD) v2.1 (file format 0x21) OPL3 module.
+FUNCTION __RADLoader_LoadV21%% (player AS MODPlayer, buffer AS STRING)
+    DIM fileLen AS _UNSIGNED LONG: fileLen = LEN(buffer)
+    IF fileLen < 20 THEN EXIT FUNCTION
+
+    DIM curPos AS _UNSIGNED LONG: curPos = 18 ' 1-based offset right after 16-byte magic + 0x21 version byte
+    DIM flags AS _UNSIGNED _BYTE: flags = ASC(buffer, curPos): curPos = curPos + 1
+    IF (flags AND &H80) <> 0 THEN EXIT FUNCTION
+
+    DIM spd AS _UNSIGNED _BYTE: spd = flags AND &H1F
+    IF spd = 0 THEN spd = __MODPLAYER_SONG_SPEED_DEFAULT
+
+    DIM songBPM AS _UNSIGNED INTEGER: songBPM = 125
+    DIM hertz AS INTEGER: hertz = 50
+    IF (flags AND &H20) <> 0 THEN
+        IF curPos + 1 > fileLen THEN EXIT FUNCTION
+        songBPM = CLNG(ASC(buffer, curPos)) OR _SHL(CLNG(ASC(buffer, curPos + 1)), 8)
+        curPos = curPos + 2
+        IF songBPM < 46 _ORELSE songBPM > 300 THEN EXIT FUNCTION
+        hertz = (CLNG(songBPM) * 2) \ 5
+    END IF
+    IF (flags AND &H40) <> 0 THEN
+        hertz = 18
+        songBPM = 46
+    END IF
+    IF hertz <= 0 THEN EXIT FUNCTION
+
+    ' Read null-terminated description
+    DIM descStr AS STRING
+    DIM descClosed AS _BYTE: descClosed = _FALSE
+    DO WHILE curPos <= fileLen
+        DIM db AS _UNSIGNED _BYTE: db = ASC(buffer, curPos): curPos = curPos + 1
+        IF db = 0 THEN
+            descClosed = _TRUE
+            EXIT DO
+        END IF
+        IF db = 10 THEN
+            IF LEN(descStr) = 0 _ORELSE RIGHT$(descStr, 1) <> _CHR_CR THEN descStr = descStr + _STR_CRLF ELSE descStr = descStr + _STR_LF
+        ELSEIF db = 1 THEN
+            descStr = descStr + _STR_CRLF
+        ELSE
+            descStr = descStr + CHR$(db)
+        END IF
+    LOOP
+    IF NOT descClosed THEN EXIT FUNCTION
+
+    ' Validate & parse instruments first before mutating player state
+    DIM tmpInst(0 TO __RADLOADER_MAX_INSTRUMENTS_V2 - 1) AS __MODPlayerRADv2Inst
+    DIM tmpInstName(0 TO __RADLOADER_MAX_INSTRUMENTS_V2 - 1) AS STRING
+    DIM instCount AS LONG: instCount = 0
+    DIM lastInst AS _UNSIGNED _BYTE: lastInst = 0
+    DIM i AS LONG, j AS LONG, dummyStart AS _UNSIGNED LONG, dummyLen AS _UNSIGNED LONG
+
+    DO
+        IF curPos > fileLen THEN EXIT FUNCTION
+        DIM instNum AS _UNSIGNED _BYTE: instNum = ASC(buffer, curPos): curPos = curPos + 1
+        IF instNum = 0 THEN EXIT DO
+        IF instNum > __RADLOADER_MAX_INSTRUMENTS_V2 _ORELSE instNum <= lastInst THEN EXIT FUNCTION
+        lastInst = instNum
+
+        IF curPos > fileLen THEN EXIT FUNCTION
+        DIM nameLen AS _UNSIGNED _BYTE: nameLen = ASC(buffer, curPos): curPos = curPos + 1
+        IF curPos + nameLen > fileLen + 1 THEN EXIT FUNCTION
+        DIM instName AS STRING
+        IF nameLen > 0 THEN instName = MID$(buffer, curPos, nameLen)
+        curPos = curPos + nameLen
+
+        IF curPos > fileLen THEN EXIT FUNCTION
+        DIM algByte AS _UNSIGNED _BYTE: algByte = ASC(buffer, curPos): curPos = curPos + 1
+        DIM algVal AS _UNSIGNED _BYTE: algVal = algByte AND 7
+        DIM iIdx AS LONG: iIdx = CLNG(instNum) - 1
+        IF instNum > instCount THEN instCount = instNum
+
+        tmpInstName(iIdx) = String_MakePrintable(instName)
+        tmpInst(iIdx).algorithm = algVal
+        tmpInst(iIdx).panning0 = _SHR(algByte, 3) AND 3
+        tmpInst(iIdx).panning1 = _SHR(algByte, 5) AND 3
+
+        IF algVal = 7 THEN
+            ' MIDI instrument (skip 6 bytes after algorithm byte)
+            IF curPos + 5 > fileLen THEN EXIT FUNCTION
+            IF _SHR(ASC(buffer, curPos + 1), 4) <> 0 THEN EXIT FUNCTION
+            curPos = curPos + 6
+        ELSE
+            IF curPos + 22 > fileLen THEN EXIT FUNCTION
+            DIM fbByte AS _UNSIGNED _BYTE: fbByte = ASC(buffer, curPos): curPos = curPos + 1
+            tmpInst(iIdx).feedback0 = fbByte AND 15
+            tmpInst(iIdx).feedback1 = _SHR(fbByte, 4)
+
+            DIM dtByte AS _UNSIGNED _BYTE: dtByte = ASC(buffer, curPos): curPos = curPos + 1
+            tmpInst(iIdx).detune = _SHR(dtByte, 4)
+            tmpInst(iIdx).riffSpeed = dtByte AND 15
+
+            tmpInst(iIdx).volume = ASC(buffer, curPos): curPos = curPos + 1
+
+            FOR i = 0 TO 3
+                tmpInst(iIdx).ops(i, 0) = ASC(buffer, curPos)
+                tmpInst(iIdx).ops(i, 1) = __RADLoader_FixV21KSL(ASC(buffer, curPos + 1))
+                tmpInst(iIdx).ops(i, 2) = ASC(buffer, curPos + 2)
+                tmpInst(iIdx).ops(i, 3) = ASC(buffer, curPos + 3)
+                tmpInst(iIdx).ops(i, 4) = ASC(buffer, curPos + 4)
+                curPos = curPos + 5
+            NEXT i
+        END IF
+
+        IF (algByte AND &H80) <> 0 THEN
+            IF NOT __RADLoader_CheckV21Pattern(buffer, curPos, fileLen, _FALSE, dummyStart, dummyLen) THEN EXIT FUNCTION
+            tmpInst(iIdx).riffOff = dummyStart
+            tmpInst(iIdx).riffLen = dummyLen
+        END IF
+    LOOP
+
+    ' Parse order list
+    IF curPos > fileLen THEN EXIT FUNCTION
+    DIM orderSize AS _UNSIGNED _BYTE: orderSize = ASC(buffer, curPos): curPos = curPos + 1
+    IF orderSize = 0 _ORELSE orderSize > __RADLOADER_MAX_ORDERS THEN EXIT FUNCTION
+    IF curPos + orderSize > fileLen + 1 THEN EXIT FUNCTION
+    DIM orderOff AS _UNSIGNED LONG: orderOff = curPos
+
+    DIM rawOrder(0 TO 127) AS _UNSIGNED _BYTE
+    DIM maxPat AS LONG: maxPat = 0
+    FOR i = 0 TO CLNG(orderSize) - 1
+        rawOrder(i) = ASC(buffer, curPos): curPos = curPos + 1
+        IF (rawOrder(i) AND &H80) <> 0 THEN
+            IF (rawOrder(i) AND &H7F) >= orderSize THEN EXIT FUNCTION
+        ELSE
+            IF rawOrder(i) >= __RADLOADER_MAX_PATTERNS_V2 THEN EXIT FUNCTION
+            IF rawOrder(i) >= maxPat THEN maxPat = CLNG(rawOrder(i)) + 1
+        END IF
+    NEXT i
+
+    ' Parse sparse tracks (0..99, terminated by 0xFF)
+    DIM tmpTrkOff(0 TO 99) AS _UNSIGNED LONG
+    DIM tmpTrkLen(0 TO 99) AS _UNSIGNED LONG
+    DO
+        IF curPos > fileLen THEN EXIT FUNCTION
+        DIM trkNum AS _UNSIGNED _BYTE: trkNum = ASC(buffer, curPos): curPos = curPos + 1
+        IF trkNum = &HFF THEN EXIT DO
+        IF trkNum >= __RADLOADER_MAX_PATTERNS_V2 THEN EXIT FUNCTION
+        IF NOT __RADLoader_CheckV21Pattern(buffer, curPos, fileLen, _FALSE, dummyStart, dummyLen) THEN EXIT FUNCTION
+        tmpTrkOff(trkNum) = dummyStart
+        tmpTrkLen(trkNum) = dummyLen
+        IF trkNum >= maxPat THEN maxPat = CLNG(trkNum) + 1
+    LOOP
+
+    ' Parse sparse channel riffs ((riffNum << 4) | chanNum, terminated by 0xFF)
+    DIM tmpRiffOff(0 TO 9, 0 TO 9) AS _UNSIGNED LONG
+    DIM tmpRiffLen(0 TO 9, 0 TO 9) AS _UNSIGNED LONG
+    DO
+        IF curPos > fileLen THEN EXIT FUNCTION
+        DIM riffId AS _UNSIGNED _BYTE: riffId = ASC(buffer, curPos): curPos = curPos + 1
+        IF riffId = &HFF THEN EXIT DO
+        DIM riffPatt AS _UNSIGNED _BYTE: riffPatt = _SHR(riffId, 4)
+        DIM riffChan AS _UNSIGNED _BYTE: riffChan = riffId AND 15
+        IF riffPatt > 9 _ORELSE riffChan = 0 _ORELSE riffChan > 9 THEN EXIT FUNCTION
+        IF NOT __RADLoader_CheckV21Pattern(buffer, curPos, fileLen, _TRUE, dummyStart, dummyLen) THEN EXIT FUNCTION
+        tmpRiffOff(riffPatt, riffChan - 1) = dummyStart
+        tmpRiffLen(riffPatt, riffChan - 1) = dummyLen
+    LOOP
+
+    IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
+    __MODPlayer_InitializeSong player
+
+    player.song.comment = descStr
+    DIM firstLine AS STRING: firstLine = descStr
+    DIM crPos AS LONG: crPos = INSTR(firstLine, _CHR_CR)
+    IF crPos > 0 THEN firstLine = LEFT$(firstLine, crPos - 1)
+    crPos = INSTR(firstLine, _STR_LF)
+    IF crPos > 0 THEN firstLine = LEFT$(firstLine, crPos - 1)
+    player.song.caption = _TRIM$(firstLine)
+    IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled RAD2"
+
+    player.song.format = MODPLAYER_FORMAT_RAD
+    player.song.subtype = "RAD2"
+    player.song.isRADv2 = _TRUE
+    player.song.isStereo = _TRUE
+    player.song.hasFMChannels = _TRUE
+    player.song.usesOPL3Waveforms = _TRUE
+    player.song.channels = __RADLOADER_CHANNELS
+    player.song.orders = orderSize
+    player.song.endJumpOrder = 0
+    player.song.defaultSpeed = spd
+    player.song.speed = spd
+    player.song.defaultBPM = songBPM
+    player.song.BPM = songBPM
+    player.song.pcmMasterGain = 1.0!
+    player.song.fmMasterGain = 1.0!
+    player.song.globalVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+    player.song.defaultGlobalVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+
+    ' Populate RADv2 runtime state
+    player.radv2.active = _TRUE
+    player.radv2.rawData = buffer
+    player.radv2.orderOff = orderOff
+    player.radv2.orderSize = orderSize
+    player.radv2.hertz = hertz
+    player.radv2.speed = spd
+    player.radv2.masterVol = 64
+    FOR i = 0 TO 126
+        player.radv2.inst(i) = tmpInst(i)
+    NEXT i
+    FOR i = 0 TO 99
+        player.radv2.trackOff(i) = tmpTrkOff(i)
+        player.radv2.trackLen(i) = tmpTrkLen(i)
+    NEXT i
+    FOR i = 0 TO 9
+        FOR j = 0 TO 9
+            player.radv2.riffOff(i, j) = tmpRiffOff(i, j)
+            player.radv2.riffLen(i, j) = tmpRiffLen(i, j)
+        NEXT j
+    NEXT i
+
+    ' Populate UI channel metadata
+    SoftSynth_SetTotalVoices player.synth, __RADLOADER_CHANNELS
+    REDIM player.channel(0 TO __RADLOADER_CHANNELS - 1) AS __MODPLAYERCHANNEL
+    FOR i = 0 TO __RADLOADER_CHANNELS - 1
+        player.channel(i).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY
+        player.channel(i).oplChannel = i
+        player.channel(i).panning = 128
+        player.channel(i).defaultPanning = 128
+        player.channel(i).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
+        player.channel(i).volume = 0
+    NEXT i
+
+    ' Populate UI instrument metadata
+    IF instCount < 1 THEN instCount = 1
+    player.song.instruments = instCount
+    REDIM player.instrument(0 TO instCount - 1) AS __MODPLAYERINSTRUMENT
+    FOR i = 0 TO instCount - 1
+        IF LEN(tmpInstName(i)) > 0 THEN
+            player.instrument(i).caption = tmpInstName(i)
+        ELSEIF tmpInst(i).algorithm = 7 THEN
+            player.instrument(i).caption = "MIDI Instrument" + STR$(i + 1)
+        ELSE
+            player.instrument(i).caption = "OPL3 Instrument" + STR$(i + 1)
+        END IF
+        player.instrument(i).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY
+        player.instrument(i).c2Spd = 8363
+        player.instrument(i).channels = 1
+        player.instrument(i).bytesPerSample = 1
+        player.instrument(i).volume = _CLAMP(tmpInst(i).volume, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+        ' Mirror carrier/modulator operator 0 & 1 into adlib() for inspector display
+        player.instrument(i).adlib(0) = tmpInst(i).ops(1, 0)
+        player.instrument(i).adlib(1) = tmpInst(i).ops(0, 0)
+        player.instrument(i).adlib(2) = tmpInst(i).ops(1, 1)
+        player.instrument(i).adlib(3) = tmpInst(i).ops(0, 1)
+        player.instrument(i).adlib(4) = tmpInst(i).ops(1, 2)
+        player.instrument(i).adlib(5) = tmpInst(i).ops(0, 2)
+        player.instrument(i).adlib(6) = tmpInst(i).ops(1, 3)
+        player.instrument(i).adlib(7) = tmpInst(i).ops(0, 3)
+        player.instrument(i).adlib(8) = tmpInst(i).ops(1, 4)
+        player.instrument(i).adlib(9) = tmpInst(i).ops(0, 4)
+        player.instrument(i).adlib(10) = _SHL(tmpInst(i).feedback0 AND 7, 1) OR (tmpInst(i).algorithm AND 1)
+    NEXT i
+
+    ' Populate UI order list
+    REDIM player.order(0 TO CLNG(orderSize) - 1) AS _UNSIGNED INTEGER
+    FOR i = 0 TO CLNG(orderSize) - 1
+        IF (rawOrder(i) AND &H80) <> 0 THEN
+            player.song.endJumpOrder = rawOrder(i) AND &H7F
+            player.order(i) = __MODPLAYER_PATTERN_END
+        ELSE
+            player.order(i) = rawOrder(i)
+        END IF
+    NEXT i
+
+    ' Unpack main tracks into player.pattern() for tracker UI display
+    IF maxPat < 1 THEN maxPat = 1
+    player.song.patterns = maxPat
+    REDIM player.pattern(0 TO maxPat - 1) AS __MODPLAYERPATTERN
+    DIM p AS LONG, rInit AS LONG, cInit AS LONG
+    DIM lastChanInst(0 TO 8) AS _UNSIGNED _BYTE
+    FOR p = 0 TO maxPat - 1
+        player.pattern(p).rows = __RADLOADER_ROWS_PER_PATTERN
+        REDIM player.pattern(p).note(0 TO __RADLOADER_ROWS_PER_PATTERN - 1, 0 TO __RADLOADER_CHANNELS - 1) AS __MODPLAYERNOTE
+        FOR rInit = 0 TO __RADLOADER_ROWS_PER_PATTERN - 1
+            FOR cInit = 0 TO __RADLOADER_CHANNELS - 1
+                player.pattern(p).note(rInit, cInit).note = __MODPLAYER_NOTE_NONE
+                player.pattern(p).note(rInit, cInit).volume = __MODPLAYER_NOTE_NO_VOLUME
+            NEXT cInit
+        NEXT rInit
+
+        IF tmpTrkOff(p) > 0 _ANDALSO tmpTrkLen(p) > 0 THEN
+            DIM tp AS _UNSIGNED LONG: tp = tmpTrkOff(p)
+            DIM te AS _UNSIGNED LONG: te = tp + tmpTrkLen(p)
+            DIM lastLine AS _BYTE: lastLine = _FALSE
+            FOR i = 0 TO 8: lastChanInst(i) = 0: NEXT i
+            DO WHILE tp < te
+                DIM lDef AS _UNSIGNED _BYTE: lDef = ASC(buffer, tp): tp = tp + 1
+                DIM rNum AS _UNSIGNED _BYTE: rNum = lDef AND &H7F
+                lastLine = ((lDef AND &H80) <> 0)
+                DIM lastCell AS _BYTE: lastCell = _FALSE
+                DO WHILE tp < te
+                    DIM cDef AS _UNSIGNED _BYTE: cDef = ASC(buffer, tp): tp = tp + 1
+                    DIM chNum AS _UNSIGNED _BYTE: chNum = cDef AND &H0F
+                    lastCell = ((cDef AND &H80) <> 0)
+                    DIM cellNote AS _UNSIGNED _BYTE: cellNote = 0
+                    DIM cellOct AS _UNSIGNED _BYTE: cellOct = 0
+                    DIM cellInst AS _UNSIGNED _BYTE: cellInst = 0
+                    DIM cellFx AS _UNSIGNED _BYTE: cellFx = 0
+                    DIM cellPrm AS _UNSIGNED _BYTE: cellPrm = 0
+                    IF (cDef AND &H40) <> 0 THEN
+                        DIM nb AS _UNSIGNED _BYTE: nb = ASC(buffer, tp): tp = tp + 1
+                        IF (nb AND &H80) <> 0 _ANDALSO chNum < 9 THEN cellInst = lastChanInst(chNum)
+                        nb = nb AND &H7F
+                        cellNote = nb AND 15
+                        cellOct = _SHR(nb, 4)
+                    END IF
+                    IF (cDef AND &H20) <> 0 THEN
+                        cellInst = ASC(buffer, tp): tp = tp + 1
+                        IF chNum < 9 THEN lastChanInst(chNum) = cellInst
+                    END IF
+                    IF (cDef AND &H10) <> 0 THEN
+                        cellFx = ASC(buffer, tp)
+                        cellPrm = ASC(buffer, tp + 1)
+                        tp = tp + 2
+                    END IF
+                    IF chNum < __RADLOADER_CHANNELS _ANDALSO rNum < __RADLOADER_ROWS_PER_PATTERN THEN
+                        IF cellNote = 15 THEN
+                            player.pattern(p).note(rNum, chNum).note = __MODPLAYER_NOTE_KEY_OFF
+                        ELSEIF cellNote >= 1 _ANDALSO cellNote <= 11 THEN
+                            player.pattern(p).note(rNum, chNum).note = cellOct * 12 + cellNote
+                        ELSEIF cellNote = 12 THEN
+                            player.pattern(p).note(rNum, chNum).note = (cellOct + 1) * 12
+                        END IF
+                        IF cellInst > 0 THEN player.pattern(p).note(rNum, chNum).instrument = cellInst
+                        SELECT CASE cellFx
+                            CASE &H1: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_UP: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &H2: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_DOWN: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &H3: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &H5: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PORTAMENTO_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &HA: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_VOLUME_SLIDE: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                            CASE &HC: player.pattern(p).note(rNum, chNum).volume = _CLAMP(cellPrm, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
+                            CASE &HD: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_PATTERN_BREAK: player.pattern(p).note(rNum, chNum).operand = _SHL(cellPrm \ 10, 4) OR (cellPrm MOD 10)
+                            CASE &HF: player.pattern(p).note(rNum, chNum).effect = __MODPLAYER_FX_SPEED: player.pattern(p).note(rNum, chNum).operand = cellPrm
+                        END SELECT
+                    END IF
+                    IF lastCell THEN EXIT DO
+                LOOP
+                IF lastLine THEN EXIT DO
+            LOOP
+        END IF
+    NEXT p
+
+    player.initialized = _TRUE
+    __RADLoader_LoadV21 = _TRUE
+END FUNCTION
+
+''' @brief Parses and loads a Reality Adlib Tracker (RAD) v1.0 or v2.1 module from a memory buffer.
 ''' @param player The MOD player instance.
 ''' @param buffer In-memory binary representation of the RAD file.
 ''' @return _TRUE on success, _FALSE on failure.
@@ -35,6 +456,10 @@ FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     IF magic <> __RADLOADER_MAGIC THEN EXIT FUNCTION
 
     DIM version AS _UNSIGNED _BYTE: version = StringFile_ReadByte(memFile)
+    IF version = __RADLOADER_VERSION_21 THEN
+        RADLoader_LoadFromMemory = __RADLoader_LoadV21(player, buffer)
+        EXIT FUNCTION
+    END IF
     IF version <> __RADLOADER_VERSION_10 THEN EXIT FUNCTION
 
     DIM flags AS _UNSIGNED _BYTE: flags = StringFile_ReadByte(memFile)
@@ -336,7 +761,7 @@ FUNCTION RADLoader_LoadFromMemory%% (player AS MODPlayer, buffer AS STRING)
     RADLoader_LoadFromMemory = _TRUE
 END FUNCTION
 
-''' @brief Loads a Reality Adlib Tracker (RAD) v1.0 module from a disk file.
+''' @brief Loads a Reality Adlib Tracker (RAD) v1.0 or v2.1 module from a disk file.
 ''' @param player The MOD player instance.
 ''' @param fileName Path to the module file.
 ''' @return _TRUE on success, _FALSE on failure.

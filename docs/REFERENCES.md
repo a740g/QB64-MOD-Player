@@ -70,9 +70,10 @@ A curated collection of format specifications, player tutorials, audio mixing gu
 - [STM Effects Reference](references/stm-effects.txt) by *Future Crew*
 - [STMIK 1.1 Specification](references/STMIK%20v1.1%20%28.stx%29.txt) by *Claudio Matsuoka (Extended Module Player)*
 
-### Reality Adlib Tracker v1.0 (.rad)
+### Reality Adlib Tracker v1.0 / v2.1 (.rad)
 
-> Only RAD v1.0 is supported by QB64 MOD Player.
+> Both RAD v1.0 (OPL2) and RAD v2.1 (OPL3 4-op, instrument/channel riffs) are supported by QB64 MOD Player.
+> RAD v2.1 playback is ported from Shayde/Reality's Public Domain `player20.hpp` / `validate20.hpp` (including Lachesis's MegaZeux fixes) as shipped in QB64-PE.
 
 - [Reality AdLib Tracker File Format](references/Reality%20AdLib%20Tracker%20%28.rad%29.txt) by *Reality (from FileFormats List)*
 - [RAD Format Documentation](references/RAD.DOC) by *Shayde, Rogue & Void (Reality)*

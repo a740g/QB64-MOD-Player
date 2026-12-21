@@ -1559,15 +1559,66 @@ SUB Test_RADLoader
     MODPlayer_Finalize pAuto
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "RADLoader: Rejection of invalid data and v2"
+    TEST_CASE_BEGIN "RADLoader: Rejection of invalid data and unknown versions"
     DIM pFail AS MODPlayer
     DIM dummyBuf AS STRING: dummyBuf = STRING$(100, 0)
     TEST_CHECK_FALSE RADLoader_LoadFromMemory(pFail, dummyBuf), "Rejects invalid header magic"
 
-    ' Header with "RAD by REALiTY!!" but version 0x21 (v2)
+    ' Header with "RAD by REALiTY!!" and truncated version 0x21 (v2)
     DIM v2Buf AS STRING: v2Buf = "RAD by REALiTY!!" + CHR$(&H21) + STRING$(100, 0)
-    TEST_CHECK_FALSE RADLoader_LoadFromMemory(pFail, v2Buf), "Rejects version 0x21 (v2)"
+    TEST_CHECK_FALSE RADLoader_LoadFromMemory(pFail, v2Buf), "Rejects truncated version 0x21 (v2)"
+
+    ' Unknown RAD version 0x22
+    DIM v22Buf AS STRING: v22Buf = "RAD by REALiTY!!" + CHR$(&H22) + STRING$(100, 0)
+    TEST_CHECK_FALSE RADLoader_LoadFromMemory(pFail, v22Buf), "Rejects unknown version 0x22"
     MODPlayer_Finalize pFail
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "RADLoader: RAD v2.1 (OPL3 4-op, KSL flip, BPM, riffs, real samples)"
+    ' Synthetic RAD v2.1: spd=6, BPM=150 (hz=60), inst 1 (alg=2 4-op, KSL=0x45->0x85, iriff with fx=2 prm=99), inst 2 (MIDI alg=7)
+    DIM rv2 AS STRING
+    rv2 = "RAD by REALiTY!!" + CHR$(&H21) + CHR$(&H26) + MKI$(150) + "Test V2" + CHR$(0)
+    DIM rv2IRiff AS STRING: rv2IRiff = MKI$(5) + CHR$(&H80) + CHR$(&HD0) + CHR$(&H56) + CHR$(2) + CHR$(99)
+    rv2 = rv2 + CHR$(1) + CHR$(4) + "Lead" + CHR$(&H82) + CHR$(&H04) + CHR$(&H06) + CHR$(64)
+    rv2 = rv2 + CHR$(&HE1) + CHR$(&H45) + CHR$(&HF5) + CHR$(&HF6) + CHR$(0)
+    rv2 = rv2 + STRING$(15, 0) + rv2IRiff
+    rv2 = rv2 + CHR$(2) + CHR$(4) + "Midi" + CHR$(7) + STRING$(6, 0) + CHR$(0) ' end instruments
+    rv2 = rv2 + CHR$(1) + CHR$(0) ' orderSize=1, order(0)=0
+    ' Track 0: row 0 ch 0 note=C-2 (oct=1, note=12), inst=1, fx=0 prm=0
+    rv2 = rv2 + CHR$(0) + MKI$(4) + CHR$(&H80) + CHR$(&HE0) + CHR$(&H1C) + CHR$(1) + CHR$(&HFF)
+    rv2 = rv2 + CHR$(&HFF) ' end riffs
+    DIM pV2 AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromMemory(pV2, rv2), "Load synthetic RAD v2.1"
+    TEST_CHECK pV2.song.format = MODPLAYER_FORMAT_RAD AND pV2.song.subtype = "RAD2", "RAD v2.1 format/subtype"
+    TEST_CHECK pV2.song.isRADv2 AND pV2.song.isStereo AND pV2.song.usesOPL3Waveforms, "RAD v2.1 flags set"
+    TEST_CHECK pV2.song.defaultBPM = 150 AND pV2.radv2.hertz = 60, "RAD v2.1 custom BPM 150 -> 60 Hz"
+    TEST_CHECK pV2.radv2.inst(0).ops(0, 1) = &H85, "RAD v2.1 flips KSL bits (0x45 -> 0x85)"
+    TEST_CHECK pV2.radv2.inst(1).algorithm = 7, "RAD v2.1 MIDI instrument skipped cleanly"
+    MODPlayer_Play pV2
+    __MODPlayer_RADv2Update pV2
+    TEST_CHECK (pV2.radv2.oplRegs(&H104) AND 1) = 1, "4-op alg 2 enables OPL3 reg 0x104 bit 0"
+    TEST_CHECK pV2.radv2.chan(0).iRiff.fx.portSlide = -99, "IRiff sets portSlide = -99"
+    TEST_CHECK pV2.radv2.chan(0).fx.portSlide = 0, "Main channel fx not clobbered by recursive IRiff"
+    MODPlayer_MuteChannel pV2, 0, _TRUE
+    TEST_CHECK MODPlayer_IsChannelMuted(pV2, 0), "RAD v2.1 channel mute works"
+    MODPlayer_Finalize pV2
+
+    DIM radV2Files(0 TO 4) AS STRING
+    radV2Files(0) = "mods/rad/farmer - opl3 groov.rad"
+    radV2Files(1) = "mods/rad/void - dystopia.rad"
+    radV2Files(2) = "mods/rad/void - raster v2.rad"
+    radV2Files(3) = "mods/rad/void - something about us.rad"
+    radV2Files(4) = "mods/rad/void - waterfall.rad"
+    DIM v2i AS LONG
+    FOR v2i = 0 TO 4
+        DIM pRealV2 AS MODPlayer
+        TEST_REQUIRE MODPlayer_LoadFromDisk(pRealV2, radV2Files(v2i)), "Load RAD v2.1: " + radV2Files(v2i)
+        TEST_CHECK pRealV2.song.format = MODPLAYER_FORMAT_RAD AND pRealV2.song.subtype = "RAD2", "RAD2 subtype: " + radV2Files(v2i)
+        MODPlayer_Play pRealV2
+        __MODPlayer_RADv2Update pRealV2
+        TEST_CHECK pRealV2.song.framesPerTick > 0, "RAD2 framesPerTick > 0: " + radV2Files(v2i)
+        MODPlayer_Finalize pRealV2
+    NEXT v2i
     TEST_CASE_END
 END SUB
 

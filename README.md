@@ -10,7 +10,7 @@ Supports classic module formats:
 - **669**: Composer 669
 - **FAR**: Farandole Composer
 - **STM**: Scream Tracker 2
-- **RAD**: Reality Adlib Tracker v1.0 only (OPL2 FM)
+- **RAD**: Reality Adlib Tracker v1.0 / v2.1 (OPL2/OPL3 FM, 4-op, riffs)
 - **ULT**: UltraTracker
 - **MDL**: Digitrakker
 - **AMF**: Advanced Music Format
