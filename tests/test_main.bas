@@ -4082,25 +4082,25 @@ SUB Test_FAR_Effects
     TEST_CHECK pSynth.song.comment = expectedComment, "FAR comment formatted to multi-line with nulls converted to spaces"
 
     ' Verify Note and Effect translations on Row 0
-    ' Ch 0: note 1 -> 36, vol 16 -> 64, effect E12 (fine porta up 2)
-    TEST_CHECK pSynth.pattern(0).note(0, 0).note = 36, "Ch 0 note 1 mapped to 36 (C-3)"
+    ' Ch 0: note 1 -> 24, vol 16 -> 64, effect E12 (fine porta up 2)
+    TEST_CHECK pSynth.pattern(0).note(0, 0).note = 24, "Ch 0 note 1 mapped to 24"
     TEST_CHECK pSynth.pattern(0).note(0, 0).volume = 64, "Ch 0 vol 16 mapped to 64"
     TEST_CHECK pSynth.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_EXT, "Ch 0 effect is FX_EXT"
     TEST_CHECK pSynth.pattern(0).note(0, 0).operand(0) = &H12, "Ch 0 operand is &H12 (E12 fine porta up)"
 
-    ' Ch 1: note 2 -> 37, vol 1 -> 0, effect E23 (fine porta down 3)
-    TEST_CHECK pSynth.pattern(0).note(0, 1).note = 37, "Ch 1 note 2 mapped to 37 (C#3)"
+    ' Ch 1: note 2 -> 25, vol 1 -> 0, effect E23 (fine porta down 3)
+    TEST_CHECK pSynth.pattern(0).note(0, 1).note = 25, "Ch 1 note 2 mapped to 25"
     TEST_CHECK pSynth.pattern(0).note(0, 1).volume = 0, "Ch 1 vol 1 mapped to 0"
     TEST_CHECK pSynth.pattern(0).note(0, 1).effect(0) = __MODPLAYER_FX_EXT, "Ch 1 effect is FX_EXT"
     TEST_CHECK pSynth.pattern(0).note(0, 1).operand(0) = &H23, "Ch 1 operand is &H23 (E23 fine porta down)"
 
-    ' Ch 2: note 13 -> 48, effect 3xx (Tone porta 4 -> operand 15)
-    TEST_CHECK pSynth.pattern(0).note(0, 2).note = 48, "Ch 2 note 13 mapped to 48"
+    ' Ch 2: note 13 -> 36, effect 3xx (Tone porta 4 -> operand 15)
+    TEST_CHECK pSynth.pattern(0).note(0, 2).note = 36, "Ch 2 note 13 mapped to 36"
     TEST_CHECK pSynth.pattern(0).note(0, 2).effect(0) = __MODPLAYER_FX_PORTAMENTO, "Ch 2 effect is tone portamento"
     TEST_CHECK pSynth.pattern(0).note(0, 2).operand(0) = 15, "Ch 2 operand is 15 (60 \ 4)"
 
-    ' Ch 3: note 25 -> 60, vol &H28 -> 29, effect E93 (Retrigger every 3 ticks)
-    TEST_CHECK pSynth.pattern(0).note(0, 3).note = 60, "Ch 3 note 25 mapped to 60"
+    ' Ch 3: note 25 -> 48, vol &H28 -> 29, effect E93 (Retrigger every 3 ticks)
+    TEST_CHECK pSynth.pattern(0).note(0, 3).note = 48, "Ch 3 note 25 mapped to 48"
     TEST_CHECK pSynth.pattern(0).note(0, 3).volume = 29, "Ch 3 vol &H28 major adjust mapped to 29"
     TEST_CHECK pSynth.pattern(0).note(0, 3).effect(0) = __MODPLAYER_FX_EXT, "Ch 3 effect is FX_EXT"
     TEST_CHECK pSynth.pattern(0).note(0, 3).operand(0) = &H93, "Ch 3 operand is &H93 (E93 retrigger 3 ticks)"
@@ -7368,7 +7368,7 @@ SUB Test_QuickWinLoaders
     TEST_CHECK p.song.usePTMVolTable, "PTM non-linear volume curve enabled"
     TEST_CHECK p.instrument(0).bytesPerSample = 2, "16-bit sample flag parsed"
     TEST_CHECK p.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP, "Bidi loop flag parsed"
-    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG, "PTM 0x15 -> NOTE_SLIDE_DOWN_RETRIG"
+    TEST_CHECK p.pattern(0).note(0, 0).effect(0) = __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG, "PTM 0x15 -> NOTE_SLIDE_UP_RETRIG"
     TEST_CHECK __MODPlayer_GetPTMVolume(0) = 0!, "PTM vol curve(0) = 0"
     TEST_CHECK __MODPlayer_GetPTMVolume(1) = 5! / 64!, "PTM vol curve(1) = 5/64"
     TEST_CHECK __MODPlayer_GetPTMVolume(64) = 1!, "PTM vol curve(64) = 1"
@@ -7489,7 +7489,7 @@ SUB Test_QuickWinLoaders
     DIM psmSong AS STRING: psmSong = LEFT$("MAINSONG" + STRING$(9, 0), 9) + CHR$(0) + CHR$(2) + "OPLH" + MKL$(LEN(psmOplh)) + psmOplh
     ' PBOD: bodySize(4) + id(4) + rows(2) + rowLen(2) + flag(&H10) + chan(0) + fx(&H10) + fxp(&H30)
     DIM psmPbod AS STRING: psmPbod = MKL$(0) + "P0  " + MKI$(1) + MKI$(6) + CHR$(&H10) + CHR$(0) + CHR$(&H10) + CHR$(&H30) + STRING$(8, 0)
-    DIM psmDsmp AS STRING: psmDsmp = CHR$(0) + STRING$(8, 0) + "SMP0" + LEFT$("PsmSmp" + STRING$(31, 0), 31) + STRING$(10, 0) + MKL$(4) + MKL$(0) + MKL$(0) + MKI$(0) + CHR$(100) + MKL$(0) + MKI$(8363) + STRING$(16, 0) + CHR$(10) + CHR$(5) + CHR$(251) + CHR$(10)
+    DIM psmDsmp AS STRING: psmDsmp = CHR$(0) + STRING$(8, 0) + "SMP0" + LEFT$("PsmSmp" + STRING$(31, 0), 31) + STRING$(10, 0) + MKL$(4) + MKL$(0) + MKL$(0) + MKI$(0) + CHR$(100) + MKL$(0) + MKI$(8363) + STRING$(21, 0) + CHR$(10) + CHR$(5) + CHR$(251) + CHR$(10)
     DIM psmIff AS STRING: psmIff = "PSM " + MKL$(0) + "FILE" + "TITL" + MKL$(LEN(psmTitl)) + psmTitl + "SONG" + MKL$(LEN(psmSong)) + psmSong + "PBOD" + MKL$(LEN(psmPbod)) + psmPbod + "DSMP" + MKL$(LEN(psmDsmp)) + psmDsmp
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, psmIff), "Auto-detect and load synthetic IFF PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM, "Format is PSM"
@@ -7559,6 +7559,11 @@ SUB Test_QuickWinLoaders
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/ptm/chip love.ptm"), "Load chip love.ptm"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PTM, "PTM format"
+    TEST_CHECK ABS(p.song.pcmMasterGain - (48! / 128!)) < 0.001!, "PTM uses CompatibleFT2 preamp 48/128"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/ptm/atlantic blue.ptm"), "Load atlantic blue.ptm"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 15).note = 55, "PTM note offset maps raw 56 -> 55"
     MODPlayer_Finalize p
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/hsc/crystal 2.hsc"), "Load crystal 2.hsc (note >= 97)"
@@ -7583,15 +7588,19 @@ SUB Test_QuickWinLoaders
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/one must fall 1.psm"), "Load Epic MASI PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "MASI", "PSM MASI subtype"
+    TEST_CHECK ABS(p.song.pcmMasterGain - (48! / 128!)) < 0.001!, "PSM MASI uses preamp 48/128"
     MODPlayer_Finalize p
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/sinaria - song1.psm"), "Load Sinaria PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "PSMs", "PSM Sinaria subtype"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 0).note = 36, "Sinaria note offset maps raw 13 -> 36"
+    TEST_CHECK p.synth.voices(0).surround, "Sinaria PPAN type 2 enables surround"
     MODPlayer_Finalize p
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/psm/epic pinball - song0.psm"), "Load MASI 16 PSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_PSM AND p.song.subtype = "PS16", "PSM PS16 subtype"
     TEST_CHECK p.song.caption = "Untitled PSM16", "PSM16 blank title with 0x1A falls back cleanly"
+    TEST_CHECK ABS(p.song.pcmMasterGain - (48! / 128!)) < 0.001!, "PSM16 masterVol 255 falls back to preamp 48/128"
     TEST_CHECK p.pattern(p.order(0)).note(0, 0).note = 67, "PSM16 note 44 maps to 67 (44 + 23, matching OpenMPT pitch)"
     TEST_CHECK p.pattern(p.order(0)).note(0, 1).volume = 52, "PSM16 volume 52 preserved without +1 bias"
     TEST_CHECK p.channel(0).defaultPanning = 187, "PSM16 pan 4 inverts to right (11 * 17 = 187)"

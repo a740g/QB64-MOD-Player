@@ -83,7 +83,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.defaultBPM = __MODPLAYER_SONG_BPM_DEFAULT
     player.song.BPM = __MODPLAYER_SONG_BPM_DEFAULT
     player.song.usePTMVolTable = _TRUE
-    player.song.pcmMasterGain = CSNG(_CLAMP(256 \ chnNum, 32, 64)) / 128.0!
+    player.song.pcmMasterGain = 48.0! / 128.0! ' Matches OpenMPT CompatibleFT2 preamp (48)
 
     SoftSynth_SetTotalVoices player.synth, chnNum
     REDIM player.channel(0 TO chnNum - 1) AS __MODPLAYERCHANNEL
@@ -127,6 +127,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         smpOfs(i) = sFileOfs
         smpTypeArr(i) = sType
 
+        IF sLpe > sLps THEN sLpe = sLpe - 1
         DIM bps AS _UNSIGNED _BYTE: bps = _IIF((sType AND 16) <> 0, 2, 1)
         IF bps = 2 THEN
             sLen = sLen AND &HFFFFFFFE~&
@@ -222,7 +223,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 ELSEIF rawN = 255 THEN
                     nNote = __MODPLAYER_NOTE_NONE
                 ELSE
-                    nNote = _CLAMP(CLNG(rawN) + 23, 0, __MODPLAYER_NOTE_NONE - 1)
+                    nNote = _CLAMP(CLNG(rawN) - 1, 0, __MODPLAYER_NOTE_NONE - 1)
                 END IF
             END IF
 
@@ -258,17 +259,17 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                     CASE &H12 ' Fine vibrato
                         nFx = __MODPLAYER_FX_VIBRATO_FINE
                         nOp = ptmPar
-                    CASE &H13 ' Note slide down
-                        nFx = __MODPLAYER_FX_NOTE_SLIDE_DOWN
-                        nOp = ptmPar
-                    CASE &H14 ' Note slide up
+                    CASE &H13 ' Note slide up
                         nFx = __MODPLAYER_FX_NOTE_SLIDE_UP
                         nOp = ptmPar
-                    CASE &H15 ' Note slide down + retrig
-                        nFx = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG
+                    CASE &H14 ' Note slide down
+                        nFx = __MODPLAYER_FX_NOTE_SLIDE_DOWN
                         nOp = ptmPar
-                    CASE &H16 ' Note slide up + retrig
+                    CASE &H15 ' Note slide up + retrig
                         nFx = __MODPLAYER_FX_NOTE_SLIDE_UP_RETRIG
+                        nOp = ptmPar
+                    CASE &H16 ' Note slide down + retrig
+                        nFx = __MODPLAYER_FX_NOTE_SLIDE_DOWN_RETRIG
                         nOp = ptmPar
                     CASE &H17 ' Reverse sample
                         nFx = __MODPLAYER_FX_MDL_SAMPLE_STATUS

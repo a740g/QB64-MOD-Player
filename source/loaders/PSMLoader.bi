@@ -35,16 +35,32 @@ SUB __PSMLoader_TranslateEffectIFF (fxt AS _UNSIGNED _BYTE, fxp AS _UNSIGNED _BY
     SELECT CASE fxt
         CASE &H01 ' Fine volslide up
             outFx = __MODPLAYER_FX_EXT
-            outOp = &HA0 OR ((fxp \ 2) AND &H0F)
+            IF isSinaria THEN
+                outOp = &HA0 OR (fxp AND &H0F)
+            ELSE
+                outOp = &HA0 OR ((fxp \ 2) AND &H0F)
+            END IF
         CASE &H02 ' Volslide up
             outFx = __MODPLAYER_FX_VOLUME_SLIDE
-            outOp = _SHL(_CLAMP(fxp \ 2, 0, 15), 4)
+            IF isSinaria THEN
+                outOp = _SHL(_CLAMP(fxp, 0, 15), 4)
+            ELSE
+                outOp = _SHL(_CLAMP(fxp \ 2, 0, 15), 4)
+            END IF
         CASE &H03 ' Fine volslide down
             outFx = __MODPLAYER_FX_EXT
-            outOp = &HB0 OR ((fxp \ 2) AND &H0F)
+            IF isSinaria THEN
+                outOp = &HB0 OR (fxp AND &H0F)
+            ELSE
+                outOp = &HB0 OR ((fxp \ 2) AND &H0F)
+            END IF
         CASE &H04 ' Volslide down
             outFx = __MODPLAYER_FX_VOLUME_SLIDE
-            outOp = _CLAMP(fxp \ 2, 0, 15)
+            IF isSinaria THEN
+                outOp = _CLAMP(fxp, 0, 15)
+            ELSE
+                outOp = _CLAMP(fxp \ 2, 0, 15)
+            END IF
         CASE &H0B ' Fine portamento up
             outFx = __MODPLAYER_FX_PORTAMENTO_UP
             outOp = &HF0 OR (__PSMLoader_ConvertPorta(fxp, isSinaria) AND &H0F)
@@ -260,11 +276,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                 IF chunkSize >= 20 _ANDALSO numPats < __PSMLOADER_MAX_PATTERNS THEN
                     pbodOfs(numPats) = chunkStart
                     pbodLen(numPats) = chunkSize
-                    StringFile_Seek memFile, chunkStart + 9
-                    DIM b9 AS _UNSIGNED _BYTE: b9 = StringFile_ReadByte(memFile)
-                    StringFile_Seek memFile, chunkStart + 13
-                    DIM b13 AS _UNSIGNED _BYTE: b13 = StringFile_ReadByte(memFile)
-                    IF b9 <> 0 _ANDALSO b13 = 0 THEN isSinaria = _TRUE
+                    IF MID$(buffer, chunkStart + 5, 4) = "PATT" THEN isSinaria = _TRUE
                     numPats = numPats + 1
                 END IF
         END SELECT
@@ -284,6 +296,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM initBPM AS _UNSIGNED _BYTE: initBPM = __MODPLAYER_SONG_BPM_DEFAULT
     DIM chPan(0 TO __PSMLOADER_MAX_CHANNELS - 1) AS _UNSIGNED _BYTE
     DIM chVol(0 TO __PSMLOADER_MAX_CHANNELS - 1) AS _UNSIGNED _BYTE
+    DIM chSurround(0 TO __PSMLOADER_MAX_CHANNELS - 1) AS _BYTE
     DIM ch AS LONG
     FOR ch = 0 TO __PSMLOADER_MAX_CHANNELS - 1
         chPan(ch) = 128
@@ -320,11 +333,39 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                                 subRem = subRem - idLen
                                 numOrders = numOrders + 1
                                 IF firstOrdChunk = 32767 THEN firstOrdChunk = sIdx
+                            CASE &H02 ' Play Range (4 bytes consumed)
+                                IF subRem < 4 THEN EXIT FOR
+                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 4
+                                subRem = subRem - 4
+                            CASE &H03 ' Jump Loop (2 bytes + 1 byte)
+                                IF subRem < 3 THEN EXIT FOR
+                                DIM jLoopChunk AS _UNSIGNED INTEGER: jLoopChunk = StringFile_ReadInteger(memFile)
+                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1
+                                subRem = subRem - 3
+                                IF jLoopChunk >= firstOrdChunk THEN restartOrd = jLoopChunk - firstOrdChunk
                             CASE &H04 ' Restart chunk
                                 IF subRem < 2 THEN EXIT FOR
                                 DIM rstChunk AS _UNSIGNED INTEGER: rstChunk = StringFile_ReadInteger(memFile)
                                 subRem = subRem - 2
                                 IF rstChunk >= firstOrdChunk THEN restartOrd = rstChunk - firstOrdChunk
+                            CASE &H05 ' Channel flip
+                                IF subRem < 2 THEN EXIT FOR
+                                DIM fCh AS _UNSIGNED _BYTE: fCh = StringFile_ReadByte(memFile)
+                                DIM fType AS _UNSIGNED _BYTE: fType = StringFile_ReadByte(memFile)
+                                subRem = subRem - 2
+                                IF fCh < __PSMLOADER_MAX_CHANNELS THEN
+                                    IF fType = 2 THEN
+                                        chPan(fCh) = 128
+                                        chSurround(fCh) = _TRUE
+                                    ELSEIF fType = 4 THEN
+                                        chPan(fCh) = 128
+                                        chSurround(fCh) = _FALSE
+                                    END IF
+                                END IF
+                            CASE &H06 ' Transpose (no-op in MASI)
+                                IF subRem < 1 THEN EXIT FOR
+                                StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1
+                                subRem = subRem - 1
                             CASE &H07 ' Default speed
                                 IF subRem < 1 THEN EXIT FOR
                                 initSpeed = StringFile_ReadByte(memFile)
@@ -348,8 +389,13 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                                 IF pCh < __PSMLOADER_MAX_CHANNELS THEN
                                     IF pType = 0 THEN
                                         chPan(pCh) = pVal XOR &H80
+                                        chSurround(pCh) = _FALSE
+                                    ELSEIF pType = 2 THEN
+                                        chPan(pCh) = 128
+                                        chSurround(pCh) = _TRUE
                                     ELSE
                                         chPan(pCh) = 128
+                                        chSurround(pCh) = _FALSE
                                     END IF
                                 END IF
                             CASE &H0E ' Channel volume
@@ -374,8 +420,13 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                         ppRem = ppRem - 2
                         IF ppType = 0 THEN
                             chPan(pIdx) = ppVal XOR &H80
+                            chSurround(pIdx) = _FALSE
+                        ELSEIF ppType = 2 THEN
+                            chPan(pIdx) = 128
+                            chSurround(pIdx) = _TRUE
                         ELSE
                             chPan(pIdx) = 128
+                            chSurround(pIdx) = _FALSE
                         END IF
                         pIdx = pIdx + 1
                     LOOP
@@ -401,7 +452,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.speed = initSpeed
     player.song.defaultBPM = initBPM
     player.song.BPM = initBPM
-    player.song.pcmMasterGain = CSNG(_CLAMP(256 \ numChans, 32, 64)) / 128.0!
+    player.song.pcmMasterGain = 48.0! / 128.0! ' Matches OpenMPT MOD_TYPE_PSM default preamp (48)
 
     SoftSynth_SetTotalVoices player.synth, numChans
     REDIM player.channel(0 TO numChans - 1) AS __MODPLAYERCHANNEL
@@ -411,6 +462,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         player.channel(ch).panning = chPan(ch)
         player.channel(ch).channelVolume = chVol(ch)
         __MODPlayer_SetChannelPanning player, ch, chPan(ch)
+        IF chSurround(ch) THEN SoftSynth_SetVoiceSurround player.synth, ch, _TRUE
     NEXT ch
 
     ' Load DSMP samples (8-bit delta PCM)
@@ -432,7 +484,11 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         DIM dVol AS _UNSIGNED _BYTE: dVol = _CLAMP((CLNG(_MIN(StringFile_ReadByte(memFile), 127)) + 1) \ 2, 0, __MODPLAYER_INSTRUMENT_VOLUME_MAX)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 4 ' skip 4
         DIM dRate AS _UNSIGNED INTEGER: dRate = StringFile_ReadInteger(memFile)
-        StringFile_Seek memFile, StringFile_GetPosition(memFile) + 16 ' reserved
+        IF isSinaria THEN
+            StringFile_Seek memFile, StringFile_GetPosition(memFile) + 16 ' padding
+        ELSE
+            StringFile_Seek memFile, StringFile_GetPosition(memFile) + 21 ' upper 16 bits of c5Freq + 19-byte padding
+        END IF
 
         player.instrument(i).caption = _TRIM$(dName)
         player.instrument(i).subtype = __MODPLAYER_INSTRUMENT_PCM
@@ -442,6 +498,8 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         player.instrument(i).bytesPerSample = 1
         player.instrument(i).channels = 1
         player.instrument(i).length = dLen
+
+        IF NOT isSinaria _ANDALSO dLpe > 0 THEN dLpe = dLpe + 1
 
         IF (dFlags AND &H80) <> 0 _ANDALSO dLpe > dLps _ANDALSO dLps < dLen THEN
             player.instrument(i).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP
@@ -502,9 +560,9 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
                     IF validCh THEN
                         DIM nVal AS LONG
                         IF isSinaria THEN
-                            nVal = CLNG(rawNote) + 24
+                            nVal = CLNG(rawNote) + 23
                         ELSE
-                            nVal = CLNG(_SHR(rawNote, 4)) * 12 + CLNG(rawNote AND &H0F) + 1
+                            nVal = CLNG(_SHR(rawNote, 4)) * 12 + CLNG(rawNote AND &H0F)
                         END IF
                         player.pattern(p).note(r, pChan).note = _CLAMP(nVal, 0, __MODPLAYER_NOTE_NONE - 1)
                     END IF
@@ -608,7 +666,9 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM initBPM AS _UNSIGNED _BYTE: initBPM = StringFile_ReadByte(memFile)
     IF initSpeed = 0 THEN initSpeed = __MODPLAYER_SONG_SPEED_DEFAULT
     IF initBPM = 0 THEN initBPM = __MODPLAYER_SONG_BPM_DEFAULT
-    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 3 ' master volume + song length
+    DIM masterVol AS _UNSIGNED _BYTE: masterVol = StringFile_ReadByte(memFile)
+    IF masterVol = 255 _ORELSE masterVol = 0 THEN masterVol = 48
+    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 2 ' song length
     DIM numOrders AS _UNSIGNED INTEGER: numOrders = StringFile_ReadInteger(memFile)
     DIM numPats AS _UNSIGNED INTEGER: numPats = StringFile_ReadInteger(memFile)
     DIM storedIns AS _UNSIGNED INTEGER: storedIns = StringFile_ReadInteger(memFile)
@@ -654,7 +714,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.speed = initSpeed
     player.song.defaultBPM = initBPM
     player.song.BPM = initBPM
-    player.song.pcmMasterGain = CSNG(_CLAMP(256 \ numChans, 32, 64)) / 128.0!
+    player.song.pcmMasterGain = CSNG(masterVol) / 128.0!
 
     SoftSynth_SetTotalVoices player.synth, numChans
     REDIM player.channel(0 TO numChans - 1) AS __MODPLAYERCHANNEL

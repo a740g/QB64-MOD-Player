@@ -169,7 +169,7 @@ FUNCTION FARLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                         ELSE
                             ' Note & Instrument
                             IF noteVal > 0 _ANDALSO noteVal <= 72 THEN
-                                player.pattern(p).note(r, c).note = noteVal + 35
+                                player.pattern(p).note(r, c).note = noteVal + 23
                                 player.pattern(p).note(r, c).instrument = instrVal + 1
                             ELSE
                                 player.pattern(p).note(r, c).note = __MODPLAYER_NOTE_NONE
