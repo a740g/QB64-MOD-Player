@@ -236,9 +236,10 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
 
         SELECT CASE chunkId
             CASE "TITL"
-                songTitle = _TRIM$(StringFile_ReadString(memFile, chunkSize))
+                songTitle = StringFile_ReadString(memFile, chunkSize)
                 DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
-                IF nulPos > 0 THEN songTitle = _TRIM$(LEFT$(songTitle, nulPos - 1))
+                IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
+                songTitle = _TRIM$(songTitle)
 
             CASE "SONG"
                 IF chunkSize >= 11 THEN

@@ -945,6 +945,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     UI_GetTrackerLayoutEx visCount, layout.patColW, layout.chanStride, matrixX, matrixW
     DIM div0X AS LONG: div0X = matrixX + layout.patColW
     DIM endDivX AS LONG: endDivX = matrixX + matrixW - 1
+    DIM blankRowStr AS STRING: blankRowStr = SPACE$(matrixW)
 
     ' Row 11: Optional riff/OPL3 capability strip (shown only for formats with sub-sequencer riffs)
     IF layout.hasRiffs _ANDALSO player.song.isRADv2 THEN
@@ -965,7 +966,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
 
     ' Pattern Header Row (row 12)
     COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
-    _PRINTSTRING (matrixX, 12), SPACE$(matrixW)
+    _PRINTSTRING (matrixX, 12), blankRowStr
     __UI_PrintCentered matrixX, 12, layout.patColW, "PAT:ROW", TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
 
     DIM instHdr AS STRING: instHdr = _IIF(layout.instDigits = 3, "INS", "S#")
@@ -1063,7 +1064,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             IF isPlayhead THEN
                 rowBg = TUI_COLOR_BLUE
                 COLOR TUI_COLOR_BRIGHT_WHITE, rowBg
-                _PRINTSTRING (matrixX, r), SPACE$(matrixW)
+                _PRINTSTRING (matrixX, r), blankRowStr
             ELSE
                 rowBg = TUI_COLOR_BLACK
             END IF
@@ -1177,7 +1178,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             END IF
         ELSE
             COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
-            _PRINTSTRING (matrixX, r), SPACE$(matrixW)
+            _PRINTSTRING (matrixX, r), blankRowStr
             __UI_PrintCentered matrixX, r, layout.patColW, "--:--", TUI_COLOR_GRAY, TUI_COLOR_BLACK
             FOR vc = 0 TO visCount - 1
                 divX = div0X + vc * layout.chanStride

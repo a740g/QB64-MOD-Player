@@ -271,7 +271,9 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF commentLen > 0 THEN
         DIM rawComment AS STRING: rawComment = StringFile_ReadString(memFile, commentLen)
         DIM lineCount AS LONG: lineCount = commentLen \ 40
-        DIM lastNonEmptyLine AS LONG: lastNonEmptyLine = -1
+        DIM formattedComment AS STRING
+        DIM emittedAny AS _BYTE
+        DIM emptyCount AS LONG
         DIM lIdx AS LONG
         FOR lIdx = 0 TO lineCount - 1
             DIM rawLine AS STRING: rawLine = MID$(rawComment, lIdx * 40 + 1, 40)
@@ -281,20 +283,20 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
             ELSE
                 rawLine = LEFT$(rawLine, 39)
             END IF
-            IF LEN(RTRIM$(rawLine)) > 0 THEN lastNonEmptyLine = lIdx
-        NEXT lIdx
-
-        DIM formattedComment AS STRING
-        FOR lIdx = 0 TO lastNonEmptyLine
-            rawLine = MID$(rawComment, lIdx * 40 + 1, 40)
-            nulPos = INSTR(rawLine, _CHR_NUL)
-            IF nulPos > 0 THEN
-                rawLine = LEFT$(rawLine, nulPos - 1)
+            rawLine = RTRIM$(rawLine)
+            IF LEN(rawLine) > 0 THEN
+                DIM sepCount AS LONG
+                IF emittedAny THEN sepCount = emptyCount + 1 ELSE sepCount = emptyCount
+                DIM sIdx AS LONG
+                FOR sIdx = 1 TO sepCount
+                    formattedComment = formattedComment + _STR_CRLF
+                NEXT sIdx
+                formattedComment = formattedComment + rawLine
+                emittedAny = _TRUE
+                emptyCount = 0
             ELSE
-                rawLine = LEFT$(rawLine, 39)
+                emptyCount = emptyCount + 1
             END IF
-            IF lIdx > 0 THEN formattedComment = formattedComment + _STR_CRLF
-            formattedComment = formattedComment + RTRIM$(rawLine)
         NEXT lIdx
 
         player.song.comment = formattedComment

@@ -725,12 +725,14 @@ FUNCTION TUI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING
 
     ' Display text formatting (fixed 3 cols aligned over NOTE column)
     DIM dispText AS STRING
+    DIM trimmedBadge AS STRING
     IF isSoloed THEN
         dispText = "SLO"
     ELSEIF isMuted THEN
         dispText = "MUT"
     ELSE
-        dispText = LEFT$(RTRIM$(LTRIM$(badgeText)) + SPACE$(3), 3)
+        trimmedBadge = _TRIM$(badgeText)
+        dispText = LEFT$(trimmedBadge + "   ", 3)
     END IF
 
     ' Visual colors (dark pill surface ensures crisp contrast even inside cyan header rows)
@@ -743,7 +745,7 @@ FUNCTION TUI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING
     ELSEIF isFocused _ANDALSO __TUI.hasNavFocus THEN
         COLOR TUI_THEME_FOCUS_FG, TUI_THEME_FOCUS_BG
     ELSE
-        SELECT CASE RTRIM$(LTRIM$(badgeText))
+        SELECT CASE trimmedBadge
             CASE "AM"
                 COLOR TUI_THEME_STATUS_WARN_FG, TUI_THEME_SURFACE_BG
             CASE "FMm"

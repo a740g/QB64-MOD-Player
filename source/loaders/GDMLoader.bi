@@ -121,8 +121,8 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     StringFile_Create memFile, buffer
     StringFile_Seek memFile, 4
 
-    DIM songTitle AS STRING: songTitle = _TRIM$(StringFile_ReadString(memFile, 32))
-    DIM songAuthor AS STRING: songAuthor = _TRIM$(StringFile_ReadString(memFile, 32))
+    DIM songTitle AS STRING: songTitle = StringFile_ReadString(memFile, 32)
+    DIM songAuthor AS STRING: songAuthor = StringFile_ReadString(memFile, 32)
     DIM nulPos AS LONG
     nulPos = INSTR(songTitle, CHR$(0)): IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
     nulPos = INSTR(songAuthor, CHR$(0)): IF nulPos > 0 THEN songAuthor = LEFT$(songAuthor, nulPos - 1)
@@ -226,7 +226,7 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF LEN(songAuthor) > 0 THEN player.song.comment = "Author: " + songAuthor
     player.song.format = MODPLAYER_FORMAT_GDM
     player.song.hasSecondaryEffect = _TRUE
-    player.song.subtype = "GDM" + _TRIM$(STR$(verMaj))
+    player.song.subtype = "GDM" + _TOSTR$(verMaj)
     player.song.channels = numChans
     player.song.isStereo = _TRUE
     player.song.instruments = numInstruments

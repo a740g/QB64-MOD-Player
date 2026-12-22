@@ -234,7 +234,7 @@ FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.caption = __SA2Loader_ExtractTitle(instNames())
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled SA2"
     player.song.format = MODPLAYER_FORMAT_SA2
-    player.song.subtype = "SAT" + _TRIM$(STR$(version))
+    player.song.subtype = "SAT" + _TOSTR$(version)
     player.song.channels = __SA2LOADER_CHANNELS
     player.song.isStereo = _FALSE
     player.song.hasFMChannels = _TRUE

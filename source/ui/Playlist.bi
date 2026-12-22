@@ -292,7 +292,6 @@ FUNCTION Playlist_LoadM3U (pl AS Playlist, m3uFilePath AS STRING) AS _BYTE
         END IF
 
         ' Trim carriage return and whitespace
-        lineStr = _TRIM$(lineStr)
         IF RIGHT$(lineStr, 1) = _CHR_CR THEN lineStr = LEFT$(lineStr, LEN(lineStr) - 1)
         lineStr = _TRIM$(lineStr)
 
