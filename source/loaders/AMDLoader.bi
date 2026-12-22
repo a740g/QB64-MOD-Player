@@ -264,8 +264,8 @@ FUNCTION AMDLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     player.song.orders = songLen
     player.song.defaultSpeed = __MODPLAYER_SONG_SPEED_DEFAULT
     player.song.speed = __MODPLAYER_SONG_SPEED_DEFAULT
-    player.song.defaultBPM = 46 ' ~18.2 Hz standard PC timer
-    player.song.BPM = 46
+    player.song.defaultBPM = 125 ' AdPlug amd.cpp sets bpm=50 (50 Hz * 2.5 = 125 BPM)
+    player.song.BPM = 125
     player.song.pcmMasterGain = 1.0!
     player.song.fmMasterGain = 1.0!
     player.song.globalVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX

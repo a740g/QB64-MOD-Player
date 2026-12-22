@@ -1379,15 +1379,34 @@ SUB __MODPlayer_ShiftFMPitch (player AS MODPlayer, nChannel AS _UNSIGNED LONG, d
     IF delta = 0 _ORELSE player.channel(nChannel).oplFNum = 0 THEN EXIT SUB
     DIM fNum AS LONG: fNum = CLNG(player.channel(nChannel).oplFNum) + delta
     DIM oplBlock AS LONG: oplBlock = player.channel(nChannel).oplBlock
-    DIM span AS LONG: span = __MODPLAYER_RAD_FNUM_MAX - __MODPLAYER_RAD_FNUM_MIN
-    DO WHILE fNum < __MODPLAYER_RAD_FNUM_MIN _ANDALSO oplBlock > 0
-        oplBlock = oplBlock - 1
-        fNum = fNum + span
-    LOOP
-    DO WHILE fNum > __MODPLAYER_RAD_FNUM_MAX _ANDALSO oplBlock < 7
-        oplBlock = oplBlock + 1
-        fNum = fNum - span
-    LOOP
+    IF player.song.format = MODPLAYER_FORMAT_AMD _ORELSE player.song.format = MODPLAYER_FORMAT_SA2 _ORELSE player.song.format = MODPLAYER_FORMAT_HSC THEN
+        ' Matches AdPlug CmodPlayer (protrack.cpp) octave doubling/halving at 342/686
+        IF fNum <= 342 THEN
+            IF oplBlock > 0 THEN
+                oplBlock = oplBlock - 1
+                fNum = _SHL(fNum, 1)
+            ELSE
+                fNum = 342
+            END IF
+        ELSEIF fNum >= 686 THEN
+            IF oplBlock < 7 THEN
+                oplBlock = oplBlock + 1
+                fNum = _SHR(fNum, 1)
+            ELSE
+                fNum = 686
+            END IF
+        END IF
+    ELSE
+        DIM span AS LONG: span = __MODPLAYER_RAD_FNUM_MAX - __MODPLAYER_RAD_FNUM_MIN
+        DO WHILE fNum < __MODPLAYER_RAD_FNUM_MIN _ANDALSO oplBlock > 0
+            oplBlock = oplBlock - 1
+            fNum = fNum + span
+        LOOP
+        DO WHILE fNum > __MODPLAYER_RAD_FNUM_MAX _ANDALSO oplBlock < 7
+            oplBlock = oplBlock + 1
+            fNum = fNum - span
+        LOOP
+    END IF
     fNum = _CLAMP(fNum, 0, 1023)
     __MODPlayer_WriteFMPitch player, nChannel, fNum, oplBlock
 END SUB
@@ -2056,8 +2075,14 @@ SUB __MODPlayer_UpdateFMChannelRow (player AS MODPlayer, nChannel AS _UNSIGNED L
             player.channel(nChannel).instrument = instIdx
             player.channel(nChannel).c2Spd = 0
             player.channel(nChannel).volume = player.instrument(instIdx).volume
-            player.channel(nChannel).fmVolMod = -1
-            player.channel(nChannel).fmVolCar = -1
+            IF player.song.format = MODPLAYER_FORMAT_HSC _ORELSE player.song.format = MODPLAYER_FORMAT_AMD _ORELSE player.song.format = MODPLAYER_FORMAT_SA2 THEN
+                ' Use raw OPL operator levels directly (matches AdPlug protrack.cpp; avoids squared volume attenuation)
+                player.channel(nChannel).fmVolCar = _CLAMP(63 - CLNG(player.instrument(instIdx).adlib(3) AND 63), 0, 63)
+                player.channel(nChannel).fmVolMod = _CLAMP(63 - CLNG(player.instrument(instIdx).adlib(2) AND 63), 0, 63)
+            ELSE
+                player.channel(nChannel).fmVolMod = -1
+                player.channel(nChannel).fmVolCar = -1
+            END IF
             player.channel(nChannel).fmFeedback = -1
             __MODPlayer_TriggerFMPatch player, nChannel, instIdx
         END IF
@@ -2604,6 +2629,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 player.channel(nChannel).noteDelayTick = nOpY
             ELSEIF player.song.format = MODPLAYER_FORMAT_RAD _ORELSE player.song.format = MODPLAYER_FORMAT_AMD _ORELSE player.song.format = MODPLAYER_FORMAT_SA2 THEN
                 IF nEffect = __MODPLAYER_FX_PORTAMENTO THEN
+                    __MODPlayer_UpdateFMChannelRow player, nChannel, __MODPLAYER_NOTE_NONE, nInstrument, nVolume
                     IF nNote < __MODPLAYER_NOTE_NONE THEN
                         DIM radFNum AS _UNSIGNED INTEGER, radBlock AS _UNSIGNED _BYTE
                         IF player.song.format = MODPLAYER_FORMAT_RAD THEN

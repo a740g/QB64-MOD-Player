@@ -7433,8 +7433,31 @@ SUB Test_QuickWinLoaders
     DIM amdPacked AS STRING: amdPacked = MKI$(1) + MKI$(0) + CHR$(&H80 OR 63) + CHR$(12) + CHR$(&H19) + CHR$(&H14) ' skip 63 rows, row 63 ext 12 (cell vibrato 2)
     TEST_REQUIRE MODPlayer_LoadFromMemory(p, amdHdr + amdTrkOrd + amdPacked), "Auto-detect and load packed AMD"
     TEST_CHECK p.song.subtype = "AMDp", "Subtype is AMDp"
+    TEST_CHECK p.song.defaultBPM = 125, "AMD default BPM is 125 (50 Hz per AdPlug amd.cpp)"
     TEST_CHECK p.pattern(0).note(63, 0).effect(0) = __MODPLAYER_FX_FM_CELL_VIBRATO, "AMD packed E12 -> FM_CELL_VIBRATO"
     TEST_CHECK p.pattern(0).note(63, 0).operand(0) = 2, "AMD packed E12 operand = 2"
+    MODPlayer_Finalize p
+
+    ' Real absent-minded.amd playback regression checks (BPM, raw OPL volume, octave shift, porta instrument update)
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/amd/absent-minded.amd"), "Load absent-minded.amd"
+    TEST_CHECK p.song.defaultBPM = 125, "absent-minded.amd plays at 125 BPM (50 Hz)"
+    MODPlayer_Play p
+    p.song.tickPattern = p.order(0)
+    p.song.tickPatternRow = 0
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.channel(0).oplFNum = 458 AND p.channel(0).oplBlock = 2, "absent-minded ch0 kick starts at blk 2 fNum 458"
+    TEST_CHECK p.channel(1).oplCarrierTotalLevel = 5, "absent-minded ch1 I01 uses raw carrier TL 5 (not squared)"
+    p.song.tick = 1: __MODPlayer_UpdateFMChannelTick p, 0, __MODPLAYER_FX_PORTAMENTO_DOWN, 99
+    TEST_CHECK p.channel(0).oplFNum = 359 AND p.channel(0).oplBlock = 2, "absent-minded ch0 tick 1 -> blk 2 fNum 359"
+    p.song.tick = 2: __MODPlayer_UpdateFMChannelTick p, 0, __MODPLAYER_FX_PORTAMENTO_DOWN, 99
+    TEST_CHECK p.channel(0).oplFNum = 520 AND p.channel(0).oplBlock = 1, "absent-minded ch0 tick 2 wraps via << 1 -> blk 1 fNum 520"
+    ' Verify tone portamento row updates instrument/volume without retriggering
+    p.pattern(p.order(0)).note(0, 4).note = 44
+    p.pattern(p.order(0)).note(0, 4).instrument = 9
+    p.pattern(p.order(0)).note(0, 4).effect(0) = __MODPLAYER_FX_PORTAMENTO
+    p.pattern(p.order(0)).note(0, 4).operand(0) = 89
+    __MODPlayer_UpdateRow p
+    TEST_CHECK p.channel(4).instrument = 8 AND p.channel(4).fmVolCar = 63 - &H14, "AMD tone portamento row updates instrument and carrier volume"
     MODPlayer_Finalize p
     TEST_CASE_END
 
