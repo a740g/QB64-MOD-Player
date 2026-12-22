@@ -684,7 +684,7 @@ FUNCTION TUI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING
 
     __TUI.widgetCount = __TUI.widgetCount + 1
     DIM thisId AS LONG: thisId = __TUI.widgetCount
-    DIM w AS LONG: w = 4 ' fixed 4 character cell width: "[AM]" or " PCM"
+    DIM w AS LONG: w = 3 ' fixed 3 character cell width matching tracker NOTE column ("01 ", "AM ", "FMm", "MUT", "SLO")
 
     DIM b AS Bounds2f
     Bounds2f_Set x, y, x + w - 0.001!, y + 0.999!, b
@@ -723,15 +723,14 @@ FUNCTION TUI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING
         END IF
     END IF
 
-    ' Display text formatting
+    ' Display text formatting (fixed 3 cols aligned over NOTE column)
     DIM dispText AS STRING
     IF isSoloed THEN
-        dispText = "[SLO]"
+        dispText = "SLO"
     ELSEIF isMuted THEN
-        dispText = "[MUT]"
+        dispText = "MUT"
     ELSE
-        dispText = " " + RTRIM$(LTRIM$(badgeText)) + " "
-        IF LEN(dispText) < 4 THEN dispText = dispText + SPACE$(4 - LEN(dispText))
+        dispText = LEFT$(RTRIM$(LTRIM$(badgeText)) + SPACE$(3), 3)
     END IF
 
     ' Visual colors (dark pill surface ensures crisp contrast even inside cyan header rows)

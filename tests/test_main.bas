@@ -7057,8 +7057,10 @@ SUB Test_UI_Views
     DIM vTxt AS STRING, vCol AS _UNSIGNED LONG
     UI_FormatVolumeColumn __MODPLAYER_NOTE_NO_VOLUME, vTxt, vCol
     TEST_CHECK vTxt = "---", "Empty volume column renders ---"
+    UI_FormatVolumeColumn 0, vTxt, vCol
+    TEST_CHECK vTxt = "v00" AND vCol = TUI_COLOR_LIGHT_GREEN, "Numeric volume 0 renders zero-padded v00"
     UI_FormatVolumeColumn 64, vTxt, vCol
-    TEST_CHECK vTxt = " 64" AND vCol = TUI_COLOR_LIGHT_GREEN, "Numeric volume 64 renders green"
+    TEST_CHECK vTxt = "v64" AND vCol = TUI_COLOR_LIGHT_GREEN, "Numeric volume 64 renders green v64"
     UI_FormatVolumeColumn 68, vTxt, vCol
     TEST_CHECK vTxt = "a03" AND vCol = TUI_COLOR_LIGHT_GREEN, "S3M fine vol up renders a03"
     UI_FormatVolumeColumn 125, vTxt, vCol
@@ -7117,6 +7119,53 @@ SUB Test_UI_Views
     TEST_CHECK capP.song.hasRiffs AND capP.song.hasVolumeColumn AND NOT capP.song.hasSecondaryEffect, "OPL3 groov capability flags"
     TEST_CHECK capP.pattern(0).note(4, 1).effect(0) = __MODPLAYER_FX_RAD_RIFF AND capP.pattern(0).note(4, 1).operand(0) = 3, "RAD2 R03 unpacked into pattern effect(0)"
     MODPlayer_Finalize capP
+
+    ' 4. Channel badge alignment (3 cols, starts right at x without shifting or eating x + 3)
+    DIM dtScr AS LONG: dtScr = _NEWIMAGE(144, 90, 0)
+    DIM dtOldDest AS LONG: dtOldDest = _DEST
+    DIM dtOldSrc AS LONG: dtOldSrc = _SOURCE
+    _DEST dtScr
+    _SOURCE dtScr
+    _CONTROLCHR OFF
+    _BLINK OFF
+    DIM oldScreenBg AS _UNSIGNED LONG: oldScreenBg = _BACKGROUNDCOLOR
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.hasNavFocus = _FALSE
+    COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
+    _PRINTSTRING (40, 14), "XXXXXX"
+    DIM cbAct AS _BYTE
+    DIM cbRet AS _BYTE: cbRet = TUI_ChannelBadge(40, 14, 0, "01", _FALSE, _FALSE, cbAct)
+    TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "0" AND CHR$(SCREEN(14, 41, 0)) = "1" AND CHR$(SCREEN(14, 42, 0)) = " " AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge 01 starts at col x and stays in 3 cols"
+    cbRet = TUI_ChannelBadge(40, 14, 0, "FMm", _FALSE, _FALSE, cbAct)
+    TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "F" AND CHR$(SCREEN(14, 41, 0)) = "M" AND CHR$(SCREEN(14, 42, 0)) = "m" AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge FMm aligns at col x without eating x + 3"
+    cbRet = TUI_ChannelBadge(40, 14, 0, "01", _TRUE, _FALSE, cbAct)
+    TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "M" AND CHR$(SCREEN(14, 42, 0)) = "T" AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge MUT fits in 3 cols"
+    TUI_End
+
+    ' 5. Tracker blank rows above row 0 draw dividers and dim placeholders instead of empty space
+    DIM bp AS MODPlayer, bOff AS LONG
+    TEST_REQUIRE MODPlayer_LoadFromDisk(bp, "mods/mod/Enigma.mod"), "Load Enigma.mod for blank-row check"
+    MODPlayer_Play bp
+    bp.song.orderPosition = 0: bp.song.patternRow = 0
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.hasNavFocus = _FALSE
+    UI_RenderTracker bp, bOff
+    TUI_End
+    DIM bLay AS UI_TrackerFormatLayout, bX AS LONG, bW AS LONG
+    UI_ComputeTrackerLayout bp, bLay
+    UI_GetTrackerLayoutEx 4, bLay.patColW, bLay.chanStride, bX, bW
+    TEST_CHECK SCREEN(13, bX + bLay.patColW, 0) = 179, "Blank row above row 0 keeps leading channel divider"
+    TEST_CHECK CHR$(SCREEN(13, bX + bLay.patColW + 2, 0)) = "-", "Blank row above row 0 draws dim --- note placeholder"
+    TEST_CHECK SCREEN(13, bX + bW - 1, 0) = 179, "Blank row above row 0 keeps closing channel divider"
+    MODPlayer_Finalize bp
+    COLOR 7, oldScreenBg
+    _BLINK ON
+    _CONTROLCHR ON
+    _SOURCE dtOldSrc
+    _DEST dtOldDest
+    _FREEIMAGE dtScr
     TEST_CASE_END
 END SUB
 

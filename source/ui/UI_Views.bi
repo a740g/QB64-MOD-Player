@@ -725,7 +725,7 @@ SUB UI_FormatVolumeColumn (vol AS _UNSIGNED _BYTE, outText AS STRING, outColor A
         outText = "---"
         outColor = TUI_COLOR_GRAY
     ELSEIF vol <= __MODPLAYER_INSTRUMENT_VOLUME_MAX THEN
-        outText = RIGHT$("  " + _TOSTR$(vol), 3)
+        outText = "v" + RIGHT$("0" + _TOSTR$(vol), 2)
         outColor = TUI_COLOR_LIGHT_GREEN
     ELSEIF vol <= 74 THEN
         outText = "a0" + _TOSTR$(vol - 65)
@@ -981,7 +981,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
         DIM chSub AS STRING: chSub = MODPlayer_GetChannelSubtypeCaption(player, ch)
         DIM badgeText AS STRING
         IF chSub = "PCM" THEN
-            badgeText = RIGHT$("0" + _TOSTR$(ch + 1), 2)
+            badgeText = RIGHT$("00" + _TOSTR$(ch + 1), 3)
         ELSE
             badgeText = chSub
         END IF
@@ -1179,6 +1179,17 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
             COLOR TUI_COLOR_GRAY, TUI_COLOR_BLACK
             _PRINTSTRING (matrixX, r), SPACE$(matrixW)
             __UI_PrintCentered matrixX, r, layout.patColW, "--:--", TUI_COLOR_GRAY, TUI_COLOR_BLACK
+            FOR vc = 0 TO visCount - 1
+                divX = div0X + vc * layout.chanStride
+                cellX = divX + 2
+                _PRINTSTRING (divX, r), __UI_GLYPH_VLINE
+                _PRINTSTRING (cellX, r), "---"
+                _PRINTSTRING (cellX + layout.instColX, r), emptyInstStr
+                IF layout.hasVol THEN _PRINTSTRING (cellX + layout.volColX, r), "---"
+                _PRINTSTRING (cellX + layout.fx1ColX, r), "-- --"
+                IF layout.hasFx2 THEN _PRINTSTRING (cellX + layout.fx2ColX, r), "-- --"
+            NEXT vc
+            _PRINTSTRING (endDivX, r), __UI_GLYPH_VLINE
         END IF
     NEXT r
 
