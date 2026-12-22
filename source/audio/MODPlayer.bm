@@ -2629,7 +2629,10 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                 player.channel(nChannel).noteDelayTick = nOpY
             ELSEIF player.song.format = MODPLAYER_FORMAT_RAD _ORELSE player.song.format = MODPLAYER_FORMAT_AMD _ORELSE player.song.format = MODPLAYER_FORMAT_SA2 THEN
                 IF nEffect = __MODPLAYER_FX_PORTAMENTO THEN
-                    __MODPlayer_UpdateFMChannelRow player, nChannel, __MODPLAYER_NOTE_NONE, nInstrument, nVolume
+                    ' RAD v1 skips instrument/volume updates on tone-portamento rows (matches player20.hpp cmToneSlide)
+                    IF player.song.format <> MODPLAYER_FORMAT_RAD THEN
+                        __MODPlayer_UpdateFMChannelRow player, nChannel, __MODPLAYER_NOTE_NONE, nInstrument, nVolume
+                    END IF
                     IF nNote < __MODPLAYER_NOTE_NONE THEN
                         DIM radFNum AS _UNSIGNED INTEGER, radBlock AS _UNSIGNED _BYTE
                         IF player.song.format = MODPLAYER_FORMAT_RAD THEN

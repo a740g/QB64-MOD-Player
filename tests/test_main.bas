@@ -1715,6 +1715,36 @@ SUB Test_RAD_Playback
         TEST_CHECK_FALSE radPlayer.song.isPlaying, "Stopped: " + radFiles(rIdx)
         MODPlayer_Finalize radPlayer
     NEXT rIdx
+
+    ' Regression test: RAD v1 tone-portamento (3xx) must not reload instrument/volume (matches QB64-PE player20.hpp)
+    DIM gjPlayer AS MODPlayer
+    TEST_REQUIRE MODPlayer_LoadFromDisk(gjPlayer, "mods/rad/GJ-DESTC.RAD"), "Load mods/rad/GJ-DESTC.RAD"
+    MODPlayer_Play gjPlayer
+    gjPlayer.song.orderPosition = 2
+    gjPlayer.song.patternRow = 0
+    gjPlayer.song.tick = 0
+    DIM gjRow AS LONG, gjTick AS LONG
+    FOR gjRow = 0 TO 4
+        gjPlayer.song.tickPattern = gjPlayer.order(gjPlayer.song.orderPosition)
+        gjPlayer.song.tickPatternRow = gjRow
+        gjPlayer.song.patternRow = gjRow
+        gjPlayer.song.tick = 0
+        __MODPlayer_UpdateRow gjPlayer
+        IF gjRow < 4 THEN
+            FOR gjTick = 1 TO gjPlayer.song.speed - 1
+                gjPlayer.song.tick = gjTick
+                __MODPlayer_UpdateTick gjPlayer
+            NEXT gjTick
+        END IF
+    NEXT gjRow
+    TEST_CHECK gjPlayer.channel(7).volume = 45, "GJ-DESTC ch7 retains volume 45 on 3xx row with instrument byte"
+    TEST_CHECK gjPlayer.channel(7).oplCarrierTotalLevel = &H15, "GJ-DESTC ch7 retains carrier TL &H15 on 3xx row"
+    TEST_CHECK gjPlayer.channel(7).oplBlock = 5 AND gjPlayer.channel(7).oplFNum = &H15B, "GJ-DESTC ch7 slides pitch on tick 0 of 3xx row"
+    gjPlayer.song.tick = 1
+    __MODPlayer_UpdateTick gjPlayer
+    TEST_CHECK gjPlayer.channel(7).oplFNum = &H160, "GJ-DESTC ch7 continues tone slide on tick 1"
+    MODPlayer_Stop gjPlayer
+    MODPlayer_Finalize gjPlayer
     TEST_CASE_END
 END SUB
 
