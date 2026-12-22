@@ -259,6 +259,9 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
             IF pLen > &H100000 THEN isTruncatedV10 = _TRUE: EXIT FOR
             DIM pVol AS _UNSIGNED _BYTE: pVol = ASC(buffer, probePos + 56 + 1)
             IF pVol > 64 THEN isTruncatedV10 = _TRUE: EXIT FOR
+            DIM pLps AS _UNSIGNED LONG: pLps = CVL(MID$(buffer, probePos + 57 + 1, 4))
+            DIM pLpe AS _UNSIGNED LONG: pLpe = CVL(MID$(buffer, probePos + 61 + 1, 4))
+            IF pLps > pLen _ORELSE pLpe > pLen THEN isTruncatedV10 = _TRUE: EXIT FOR
             probePos = probePos + 65
         NEXT testSmp
     END IF
@@ -297,7 +300,7 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
             smpC2Spd = StringFile_ReadInteger(memFile)
             smpVol = StringFile_ReadByte(memFile)
             smpLoopStart = StringFile_ReadInteger(memFile)
-            smpLoopEnd = smpLen
+            IF smpLoopStart > 0 THEN smpLoopEnd = smpLen ELSE smpLoopEnd = 0
         ELSE
             smpLen = StringFile_ReadLong(memFile)
             smpC2Spd = StringFile_ReadInteger(memFile)
@@ -441,6 +444,8 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
                             ELSEIF evCmd > &H80 THEN
                                 __AMFLoader_TranslateEffect player.pattern(ord).note(evRow, ch), evCmd, evVal
                             END IF
+                        ELSE
+                            EXIT WHILE
                         END IF
                     WEND
                 END IF
@@ -525,6 +530,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
 
     ' Order table (256 bytes)
     player.song.orders = numOrders
+    IF restartPos < numOrders THEN player.song.endJumpOrder = restartPos
     REDIM player.order(0 TO numOrders - 1) AS _UNSIGNED INTEGER
     DIM ord AS LONG
     FOR ord = 0 TO 255
@@ -549,7 +555,13 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
         IF s < numSamples THEN
             player.instrument(s).caption = smpName
             player.instrument(s).length = smpLen
-            player.instrument(s).c2Spd = __MODPlayer_GetS3MC2Spd(finetune AND 15)
+            DIM asylumC2Spd AS _UNSIGNED LONG: asylumC2Spd = __MODPlayer_GetC2Spd(finetune AND 15)
+            IF transposeByte <> 0 THEN
+                DIM relTone AS INTEGER
+                IF transposeByte >= 128 THEN relTone = CINT(transposeByte) - 256 ELSE relTone = transposeByte
+                asylumC2Spd = _MAX(1, CLNG(CDBL(asylumC2Spd) * (2# ^ (CDBL(relTone) / 12#))))
+            END IF
+            player.instrument(s).c2Spd = asylumC2Spd
             player.instrument(s).volume = _MIN(defaultVolume, 64)
             player.instrument(s).subtype = __MODPLAYER_INSTRUMENT_PCM
             player.instrument(s).bytesPerSample = 1
@@ -587,7 +599,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
                 DIM nParam AS _UNSIGNED _BYTE: nParam = StringFile_ReadByte(memFile)
 
                 IF nNote > 0 _ANDALSO nNote <= 96 THEN
-                    player.pattern(p).note(r, ch).note = nNote + 24
+                    player.pattern(p).note(r, ch).note = nNote
                 ELSE
                     player.pattern(p).note(r, ch).note = __MODPLAYER_NOTE_NONE
                 END IF
@@ -620,7 +632,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
         player.channel(ch).volume = 64
         player.channel(ch).channelVolume = 64
-        IF (ch AND 1) = 0 THEN
+        IF (ch AND 3) = 0 _ORELSE (ch AND 3) = 3 THEN
             player.channel(ch).defaultPanning = 64
             __MODPlayer_SetChannelPanning player, ch, 64
         ELSE

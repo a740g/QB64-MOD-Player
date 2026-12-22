@@ -53,11 +53,11 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM numPatterns AS _UNSIGNED INTEGER: numPatterns = StringFile_ReadInteger(memFile)
     DIM numChannels AS _UNSIGNED INTEGER: numChannels = StringFile_ReadInteger(memFile)
     DIM gVol AS _UNSIGNED _BYTE: gVol = StringFile_ReadByte(memFile)
-    StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' masterVol
+    DIM masterVol AS _UNSIGNED _BYTE: masterVol = StringFile_ReadByte(memFile)
     DIM initSpd AS _UNSIGNED _BYTE: initSpd = StringFile_ReadByte(memFile)
     DIM initBPM AS _UNSIGNED _BYTE: initBPM = StringFile_ReadByte(memFile)
 
-    IF numOrders > 128 _ORELSE numChannels > __DSMLOADER_MAX_CHANNELS _ORELSE numPatterns > __DSMLOADER_MAX_PATTERNS _ORELSE numSamples > __DSMLOADER_MAX_SAMPLES THEN EXIT FUNCTION
+    IF numOrders > 128 _ORELSE numChannels > __DSMLOADER_MAX_CHANNELS _ORELSE numPatterns > __DSMLOADER_MAX_PATTERNS _ORELSE numSamples > __DSMLOADER_MAX_SAMPLES _ORELSE restartPos > 128 THEN EXIT FUNCTION
     IF numChannels = 0 THEN numChannels = 1
     IF initSpd = 0 THEN initSpd = __MODPLAYER_SONG_SPEED_DEFAULT
     IF initBPM < 32 THEN initBPM = __MODPLAYER_SONG_BPM_DEFAULT
@@ -101,7 +101,11 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     player.song.defaultGlobalVolume = gv
     player.song.globalVolume = gv
     SoftSynth_SetGlobalVolume player.synth, CSNG(gv) / CSNG(__MODPLAYER_S3M_GLOBAL_VOLUME_MAX)
-    player.song.pcmMasterGain = CSNG(_CLAMP(256 \ numChannels, 32, 64)) / 128.0!
+    IF masterVol = &H80 _ORELSE masterVol = 0 THEN
+        player.song.pcmMasterGain = CSNG(_CLAMP(256 \ numChannels, 32, 64)) / 128.0!
+    ELSE
+        player.song.pcmMasterGain = CSNG(masterVol AND &H7F) / 128.0!
+    END IF
 
     SoftSynth_SetTotalVoices player.synth, numChannels
     REDIM player.channel(0 TO numChannels - 1) AS __MODPLAYERCHANNEL
@@ -172,7 +176,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
 
                     IF (flg AND &H80) <> 0 _ANDALSO StringFile_GetPosition(memFile) < chkEnd THEN
                         DIM rawN AS _UNSIGNED _BYTE: rawN = StringFile_ReadByte(memFile)
-                        IF rawN > 0 _ANDALSO rawN <= 108 THEN nNote = _CLAMP(rawN + 23, 0, __MODPLAYER_NOTE_NONE - 1)
+                        IF rawN > 0 _ANDALSO rawN <= 108 THEN nNote = _CLAMP(CLNG(rawN) - 1, 0, __MODPLAYER_NOTE_NONE - 1)
                     END IF
                     IF (flg AND &H40) <> 0 _ANDALSO StringFile_GetPosition(memFile) < chkEnd THEN
                         nIns = StringFile_ReadByte(memFile)
@@ -342,7 +346,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
     player.song.defaultGlobalVolume = gv
     player.song.globalVolume = gv
     SoftSynth_SetGlobalVolume player.synth, CSNG(gv) / CSNG(__MODPLAYER_S3M_GLOBAL_VOLUME_MAX)
-    player.song.pcmMasterGain = CSNG(_CLAMP(256 \ numChannels, 32, 64)) / 128.0!
+    player.song.pcmMasterGain = 48.0! / 128.0!
 
     SoftSynth_SetTotalVoices player.synth, numChannels
     REDIM player.channel(0 TO numChannels - 1) AS __MODPLAYERCHANNEL
@@ -384,10 +388,10 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
         player.instrument(s).bytesPerSample = bps
         player.instrument(s).channels = 1
 
-        IF sLpLen > 2 _ANDALSO CLNG(sLpStart + sLpLen) * bps <= lenBytes THEN
+        IF sLpLen > 2 _ANDALSO (CLNG(sLpStart) + CLNG(sLpLen)) * bps <= lenBytes THEN
             player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP
             player.instrument(s).loopStart = CLNG(sLpStart) * bps
-            player.instrument(s).loopEnd = CLNG(sLpStart + sLpLen) * bps
+            player.instrument(s).loopEnd = (CLNG(sLpStart) + CLNG(sLpLen)) * bps
         ELSE
             player.instrument(s).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD
             player.instrument(s).loopStart = 0
@@ -409,7 +413,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
 
                 DIM nNote AS _UNSIGNED _BYTE: nNote = __MODPLAYER_NOTE_NONE
                 IF d1 > 0 _ANDALSO d1 <= 168 THEN
-                    nNote = _CLAMP(_SHR(d1, 1) + 47, 0, __MODPLAYER_NOTE_NONE - 1)
+                    nNote = _CLAMP(_SHR(d1, 1) + 23, 0, __MODPLAYER_NOTE_NONE - 1)
                 END IF
                 DIM nVol AS _UNSIGNED _BYTE: nVol = __MODPLAYER_NOTE_NO_VOLUME
                 DIM nFx AS _UNSIGNED _BYTE: nFx = 0

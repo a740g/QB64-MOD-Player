@@ -2753,6 +2753,31 @@ SUB Test_AMFLoader
     __MODPlayer_UpdateRow pAmf
     TEST_CHECK_FALSE pAmf.channel(0).tremorMuted, "AMF tremorMuted clears on next non-tremor row"
     MODPlayer_Finalize pAmf
+
+    ' Avoid.amf stops reading track 25 on out-of-range row (>= patRows)
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/amf/Avoid.amf"), "Load Avoid.amf for track-end check"
+    TEST_CHECK pAmf.pattern(0).note(0, 0).note = __MODPLAYER_NOTE_NONE AND pAmf.pattern(0).note(34, 0).note = __MODPLAYER_NOTE_NONE, "Avoid.amf ignores garbage triplets past row 63"
+    MODPlayer_Finalize pAmf
+
+    ' Reborning.amf (truncated v10) must not loop samples whose loopStart is 0
+    TEST_REQUIRE AMFLoader_LoadFromDisk(pAmf, "mods/amf/Reborning.amf"), "Load Reborning.amf (truncated v10)"
+    TEST_CHECK pAmf.instrument(0).playMode = SOFTSYNTH_VOICE_PLAY_FORWARD, "Truncated v10 sample with loopStart=0 stays non-looping"
+    MODPlayer_Finalize pAmf
+
+    ' Synthetic Asylum AMF: restartPos, ProTracker finetune, relativeTone transpose, note offset, and LRRL panning
+    DIM asyBuf AS STRING: asyBuf = LEFT$("ASYLUM Music Format V1.0" + CHR$(0) + STRING$(32, 0), 32)
+    asyBuf = asyBuf + CHR$(6) + CHR$(125) + CHR$(1) + CHR$(1) + CHR$(2) + CHR$(1) ' spd=6, bpm=125, smp=1, pat=1, ord=2, restart=1
+    DIM asyOrds AS STRING: asyOrds = LEFT$(CHR$(0) + CHR$(0) + STRING$(256, 0), 256)
+    DIM asySmp AS STRING: asySmp = LEFT$("AsySmp" + STRING$(22, 0), 22) + CHR$(0) + CHR$(60) + CHR$(12) + MKL$(4) + MKL$(0) + MKL$(0) ' ft=0, vol=60, transpose=+12 (2x c2Spd)
+    DIM asySmps AS STRING: asySmps = asySmp + STRING$(63 * 37, 0)
+    DIM asyPat AS STRING: asyPat = CHR$(48) + CHR$(1) + CHR$(0) + CHR$(0) + STRING$(64 * 8 * 4 - 4, 0)
+    asyBuf = asyBuf + asyOrds + asySmps + asyPat + STRING$(4, 0)
+    TEST_REQUIRE AMFLoader_LoadFromMemory(pAmf, asyBuf), "Load synthetic Asylum AMF"
+    TEST_CHECK pAmf.song.endJumpOrder = 1, "Asylum restartPos parsed"
+    TEST_CHECK pAmf.instrument(0).c2Spd = 16726, "Asylum uses PT finetune (8363) + transpose (+12 -> 16726)"
+    TEST_CHECK pAmf.pattern(0).note(0, 0).note = 48, "Asylum note offset maps 48 -> 48"
+    TEST_CHECK pAmf.channel(0).defaultPanning = 64 AND pAmf.channel(1).defaultPanning = 192 AND pAmf.channel(2).defaultPanning = 192 AND pAmf.channel(3).defaultPanning = 64, "Asylum uses Amiga LRRL panning"
+    MODPlayer_Finalize pAmf
     TEST_CASE_END
 END SUB
 
@@ -7516,10 +7541,20 @@ SUB Test_QuickWinLoaders
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/flying tigers - logo music.dsm"), "Load DSIK DSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM AND p.song.subtype = "DSMF", "DSIK DSMF subtype"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 0).note = 48, "DSIK note offset maps raw 49 -> 48"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/peace or annihilation.dsm"), "Load peace or annihilation.dsm"
+    TEST_CHECK ABS(p.song.pcmMasterGain - (96! / 128!)) < 0.001!, "DSIK masterVol 0x60 sets pcmMasterGain to 96/128"
     MODPlayer_Finalize p
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/flatliner.dsm"), "Load Dynamic Studio DSM"
     TEST_CHECK p.song.format = MODPLAYER_FORMAT_DSM AND p.song.subtype = "DSm!", "Dynamic Studio DSm! subtype"
+    MODPlayer_Finalize p
+
+    TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/dsm/amore.dsm"), "Load amore.dsm"
+    TEST_CHECK p.pattern(p.order(0)).note(0, 0).note = 63, "Dynamic Studio note offset maps d1=0x50 -> 63"
+    TEST_CHECK ABS(p.song.pcmMasterGain - (48! / 128!)) < 0.001!, "Dynamic Studio uses MOD preamp 48/128"
     MODPlayer_Finalize p
 
     TEST_REQUIRE MODPlayer_LoadFromDisk(p, "mods/ptm/chip love.ptm"), "Load chip love.ptm"
