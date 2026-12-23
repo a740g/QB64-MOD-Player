@@ -68,6 +68,7 @@ TYPE SoftSynth
     soundMasterVolume AS SINGLE ' QB64 sound pipe volume
     soundHandle AS LONG ' QB64 sound pipe handle
     _DYNAMIC soundBuffer(0 TO 0) AS SINGLE ' mixer buffer (stereo interleaved)
+    soundBufferMem AS _MEM ' cached memory view of soundBuffer for fast per-tick clears
 END TYPE
 
 ''' @brief Converts a byte count to audio sample frame count.

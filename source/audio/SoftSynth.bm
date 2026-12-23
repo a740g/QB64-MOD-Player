@@ -99,6 +99,7 @@ FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
     ctx.soundBufferSamples = ctx.soundBufferFrames * SOFTSYNTH_SOUND_BUFFER_CHANNELS
     ctx.soundBufferBytes = ctx.soundBufferSamples * SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE
     REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
+    ctx.soundBufferMem = _MEM(ctx.soundBuffer())
 
     ctx.initialized = _TRUE
     SoftSynth_Initialize = _TRUE
@@ -128,8 +129,12 @@ SUB SoftSynth_Finalize (ctx AS SoftSynth)
             ERASE ctx.voices
         END IF
 
+        IF ctx.soundBufferMem.SIZE > 0 THEN _MEMFREE ctx.soundBufferMem
         ERASE ctx.soundBuffer
 
+        ctx.soundBufferFrames = 0
+        ctx.soundBufferSamples = 0
+        ctx.soundBufferBytes = 0
         ctx.totalSounds = 0
         ctx.totalVoices = 0
         ctx.initialized = _FALSE
@@ -547,15 +552,15 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
 
     ' Resize buffer if frame count changed
     IF ctx.soundBufferFrames <> frames THEN
+        IF ctx.soundBufferMem.SIZE > 0 THEN _MEMFREE ctx.soundBufferMem
         ctx.soundBufferFrames = frames
         ctx.soundBufferSamples = totalSamples
         ctx.soundBufferBytes = ctx.soundBufferSamples * SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE
         REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
+        ctx.soundBufferMem = _MEM(ctx.soundBuffer())
     ELSE
         ' Clear the buffer before rendering
-        DIM bufMem AS _MEM: bufMem = _MEM(ctx.soundBuffer())
-        _MEMFILL bufMem, bufMem.OFFSET, ctx.soundBufferBytes, 0 AS _BYTE
-        _MEMFREE bufMem
+        _MEMFILL ctx.soundBufferMem, ctx.soundBufferMem.OFFSET, ctx.soundBufferBytes, 0 AS _BYTE
     END IF
 
     ' Reset active voice counter
