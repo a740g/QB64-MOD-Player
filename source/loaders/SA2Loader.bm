@@ -305,7 +305,7 @@ FUNCTION SA2Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     NEXT i
 
     ' Decode tracks into temporary matrix (1-based indexing in trackOrd; 0 = empty)
-    REDIM tracks(0 TO __SA2LOADER_MAX_TRACKS - 1, 0 TO __SA2LOADER_ROWS - 1) AS __MODPLAYERNOTE
+    REDIM tracks(0 TO __SA2LOADER_MAX_TRACKS - 1, 0 TO __SA2LOADER_ROWS - 1) AS __MODPlayerNote
     DIM t AS LONG, r AS LONG
     FOR t = 0 TO __SA2LOADER_MAX_TRACKS - 1
         FOR r = 0 TO __SA2LOADER_ROWS - 1

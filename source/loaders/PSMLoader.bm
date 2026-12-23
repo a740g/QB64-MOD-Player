@@ -790,7 +790,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
             DIM effC2 AS DOUBLE: effC2 = sC2
             IF effC2 <= 0# THEN effC2 = 8363#
             DIM ftSteps AS LONG: ftSteps = CLNG(sFt XOR &H08) - &H78
-            IF ftSteps <> 0 THEN effC2 = effC2 * (2# ^ (CDbl(ftSteps) / 192#))
+            IF ftSteps <> 0 THEN effC2 = effC2 * (2# ^ (CDBL(ftSteps) / 192#))
             player.instrument(dst).c2Spd = _CLAMP(CLNG(effC2 + 0.5#), 1, 65535)
             player.instrument(dst).volume = sVol
             player.instrument(dst).bytesPerSample = 1

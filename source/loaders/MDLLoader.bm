@@ -991,9 +991,9 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
     ' Copy parsed VE/PE/FE envelopes
     IF hasAnyEnv THEN
-        REDIM player.mdlVolEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
-        REDIM player.mdlPanEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
-        REDIM player.mdlFrqEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPlayerEnvelope
+        REDIM player.mdlVolEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPLAYERENVELOPE
+        REDIM player.mdlPanEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPLAYERENVELOPE
+        REDIM player.mdlFrqEnv(0 TO __MODPLAYER_MAX_ENVELOPES - 1) AS __MODPLAYERENVELOPE
         DIM copyE AS LONG
         FOR copyE = 0 TO __MODPLAYER_MAX_ENVELOPES - 1
             player.mdlVolEnv(copyE) = tmpVolEnv(copyE)

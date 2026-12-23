@@ -363,7 +363,7 @@ FUNCTION AMDLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         NEXT p
 
         DIM numTrax AS _UNSIGNED INTEGER: numTrax = StringFile_ReadInteger(memFile)
-        REDIM tracks(0 TO __AMDLOADER_MAX_TRACKS - 1, 0 TO __AMDLOADER_ROWS - 1) AS __MODPLAYERNOTE
+        REDIM tracks(0 TO __AMDLOADER_MAX_TRACKS - 1, 0 TO __AMDLOADER_ROWS - 1) AS __MODPlayerNote
         DIM t AS LONG
         FOR t = 0 TO __AMDLOADER_MAX_TRACKS - 1
             FOR r = 0 TO __AMDLOADER_ROWS - 1

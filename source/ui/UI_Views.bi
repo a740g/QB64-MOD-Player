@@ -29,6 +29,19 @@ CONST UI_TRACKER_CHAN_STRIDE& = 16& ' Default base stride: 1 divider + 1 pad + 1
 CONST UI_MIXER_VISIBLE_CHANNELS& = 16&
 CONST UI_MIXER_STRIP_STRIDE& = 8& ' 1 divider + 1 pad + 5 content + 1 pad
 
+' Application UI action events
+CONST UI_ACTION_NONE%% = 0%%
+CONST UI_ACTION_QUIT%% = 1%%
+CONST UI_ACTION_OPEN_FILE%% = 2%%
+CONST UI_ACTION_OPEN_FOLDER%% = 3%%
+CONST UI_ACTION_ONLINE%% = 4%%
+CONST UI_ACTION_PREV_TRACK%% = 5%%
+CONST UI_ACTION_NEXT_TRACK%% = 6%%
+CONST UI_ACTION_STOP%% = 7%%
+CONST UI_ACTION_PLAY_INDEX%% = 8%%
+CONST UI_ACTION_ADD_FILE%% = 9%%
+CONST UI_ACTION_ADD_FOLDER%% = 10%%
+
 ' Dynamic tracker layout calculated from loaded module capabilities
 TYPE UI_TrackerFormatLayout
     hasVol AS _BYTE
@@ -45,19 +58,6 @@ TYPE UI_TrackerFormatLayout
     chanStride AS LONG
     maxVisibleChans AS LONG
 END TYPE
-
-' Application UI action events
-CONST UI_ACTION_NONE%% = 0%%
-CONST UI_ACTION_QUIT%% = 1%%
-CONST UI_ACTION_OPEN_FILE%% = 2%%
-CONST UI_ACTION_OPEN_FOLDER%% = 3%%
-CONST UI_ACTION_ONLINE%% = 4%%
-CONST UI_ACTION_PREV_TRACK%% = 5%%
-CONST UI_ACTION_NEXT_TRACK%% = 6%%
-CONST UI_ACTION_STOP%% = 7%%
-CONST UI_ACTION_PLAY_INDEX%% = 8%%
-CONST UI_ACTION_ADD_FILE%% = 9%%
-CONST UI_ACTION_ADD_FOLDER%% = 10%%
 
 ''' @brief Populates 0-based active flags for instruments currently sounding on any unmuted channel.
 ''' @param player The active MODPlayer instance.
