@@ -16,8 +16,8 @@ $VERSIONINFO:OriginalFilename='QB64MODPlayer.exe'
 $VERSIONINFO:ProductName='QB64 MOD Player'
 $VERSIONINFO:Web='https://github.com/a740g'
 $VERSIONINFO:Comments='https://github.com/a740g'
-$VERSIONINFO:FILEVERSION#=3,7,6,0
-$VERSIONINFO:PRODUCTVERSION#=3,7,6,0
+$VERSIONINFO:FILEVERSION#=3,7,7,0
+$VERSIONINFO:PRODUCTVERSION#=3,7,7,0
 $EXEICON:'./QB64MODPlayer.ico'
 
 _DEFINE A-Z AS LONG
@@ -29,24 +29,50 @@ $RESIZE:SMOOTH
 
 $COLOR:0
 
-'$INCLUDE:'common/Asc.bi'
-'$INCLUDE:'common/String.bi'
-'$INCLUDE:'common/Math.bi'
-'$INCLUDE:'common/Pathname.bi'
-'$INCLUDE:'common/File.bi'
-'$INCLUDE:'online/Online.bi'
-'$INCLUDE:'online/ModArchive.bi'
-'$INCLUDE:'online/ModLand.bi'
-'$INCLUDE:'common/Vector2f.bi'
-'$INCLUDE:'common/Bounds2f.bi'
-'$INCLUDE:'common/Vector3f.bi'
-'$INCLUDE:'ui/Background.bi'
-'$INCLUDE:'audio/AudioAnalyzer.bi'
+'$INCLUDE:'audio/AudioAnalyzer.bm'
+'$INCLUDE:'audio/AudioConv.bm'
 '$INCLUDE:'audio/MODPlayer.bm'
-'$INCLUDE:'ui/Input.bi'
-'$INCLUDE:'ui/TUI.bi'
-'$INCLUDE:'ui/Playlist.bi'
-'$INCLUDE:'ui/UI_Views.bi'
+'$INCLUDE:'audio/Opal.bm'
+'$INCLUDE:'audio/SoftSynth.bm'
+'$INCLUDE:'common/Asc.bm'
+'$INCLUDE:'common/Bounds2f.bm'
+'$INCLUDE:'common/File.bm'
+'$INCLUDE:'common/Math.bm'
+'$INCLUDE:'common/Pathname.bm'
+'$INCLUDE:'common/String.bm'
+'$INCLUDE:'common/StringFile.bm'
+'$INCLUDE:'common/Time.bm'
+'$INCLUDE:'common/Vector2f.bm'
+'$INCLUDE:'common/Vector3f.bm'
+'$INCLUDE:'loaders/AMDLoader.bm'
+'$INCLUDE:'loaders/AMFLoader.bm'
+'$INCLUDE:'loaders/C669Loader.bm'
+'$INCLUDE:'loaders/DSMLoader.bm'
+'$INCLUDE:'loaders/FARLoader.bm'
+'$INCLUDE:'loaders/GDMLoader.bm'
+'$INCLUDE:'loaders/HSCLoader.bm'
+'$INCLUDE:'loaders/MDLLoader.bm'
+'$INCLUDE:'loaders/MODLoader.bm'
+'$INCLUDE:'loaders/MTMLoader.bm'
+'$INCLUDE:'loaders/OKTLoader.bm'
+'$INCLUDE:'loaders/PSMLoader.bm'
+'$INCLUDE:'loaders/PTMLoader.bm'
+'$INCLUDE:'loaders/RADLoader.bm'
+'$INCLUDE:'loaders/S3MLoader.bm'
+'$INCLUDE:'loaders/SA2Loader.bm'
+'$INCLUDE:'loaders/SFXLoader.bm'
+'$INCLUDE:'loaders/ST26Loader.bm'
+'$INCLUDE:'loaders/STMLoader.bm'
+'$INCLUDE:'loaders/STXLoader.bm'
+'$INCLUDE:'loaders/ULTLoader.bm'
+'$INCLUDE:'online/ModArchive.bm'
+'$INCLUDE:'online/ModLand.bm'
+'$INCLUDE:'online/Online.bm'
+'$INCLUDE:'ui/Background.bm'
+'$INCLUDE:'ui/Input.bm'
+'$INCLUDE:'ui/Playlist.bm'
+'$INCLUDE:'ui/TUI.bm'
+'$INCLUDE:'ui/UI_Views.bm'
 
 CONST APP_NAME = "QB64 MOD Player"
 CONST APP_FRAME_RATE& = 60&
@@ -250,8 +276,6 @@ SUB App_StopPlayback ()
     _TITLE APP_NAME + _CHR_SPACE + _OS$
 END SUB
 
-''' @brief Handles F1-F12 hotkey events and status bar mouse clicks.
-''' @param k Key index: 1-10 (F1-F10), 30 (F11), 31 (F12).
 ''' @brief Cycles playlist repeat mode (None -> All -> Song -> None).
 SUB App_CycleRepeatMode ()
     SHARED GlobalPlaylist AS Playlist
@@ -343,8 +367,9 @@ SUB App_AddFolderToPlaylist (folderPath AS STRING)
 
     IF count > 0 THEN
         DIM i AS _UNSIGNED LONG
+        DIM addedOk AS _BYTE
         FOR i = 0 TO count - 1
-            Playlist_Add GlobalPlaylist, matchedFiles(i)
+            addedOk = Playlist_Add(GlobalPlaylist, matchedFiles(i))
         NEXT i
     END IF
 END SUB
@@ -381,9 +406,10 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
     END IF
 
     DIM firstAdded AS LONG: firstAdded = GlobalPlaylist.count + 1
+    DIM addedOk AS _BYTE
     FOR i = 0 TO j - 1
         IF LEN(fileNames(i)) > 0 THEN
-            Playlist_Add GlobalPlaylist, fileNames(i)
+            addedOk = Playlist_Add(GlobalPlaylist, fileNames(i))
         END IF
     NEXT i
 
@@ -426,8 +452,9 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
 
     DIM firstAdded AS LONG: firstAdded = GlobalPlaylist.count + 1
     DIM fi AS _UNSIGNED LONG
+    DIM addedOk AS _BYTE
     FOR fi = 0 TO count - 1
-        Playlist_Add GlobalPlaylist, matchedFiles(fi)
+        addedOk = Playlist_Add(GlobalPlaylist, matchedFiles(fi))
     NEXT fi
 
     IF clearAndPlay THEN
@@ -600,7 +627,7 @@ FUNCTION App_PlayOnlineRandom () AS _BYTE
         IF Player.song.isPlaying THEN MODPlayer_Stop Player
 
         IF MODPlayer_LoadWithCompanion(Player, buffer, compBuf) THEN
-            Playlist_Add GlobalPlaylist, url
+            DIM onlineAdded AS _BYTE: onlineAdded = Playlist_Add(GlobalPlaylist, url)
             GlobalPlaylist.entries(GlobalPlaylist.count).fileName = dispName
             GlobalPlaylist.currentIndex = GlobalPlaylist.count
 
@@ -643,11 +670,12 @@ SUB App_ProcessDroppedFiles ()
     _FINISHDROP
 
     DIM firstAdded AS LONG: firstAdded = GlobalPlaylist.count + 1
+    DIM dropAdded AS _BYTE
     FOR i = 1 TO count
         IF _DIREXISTS(dropFiles(i)) THEN
             App_AddFolderToPlaylist dropFiles(i)
         ELSE
-            Playlist_Add GlobalPlaylist, dropFiles(i)
+            dropAdded = Playlist_Add(GlobalPlaylist, dropFiles(i))
         END IF
     NEXT i
 
@@ -666,8 +694,9 @@ SUB App_ProcessCommandLine ()
         END IF
 
         DIM i AS LONG
+        DIM cmdAdded AS _BYTE
         FOR i = 1 TO _COMMANDCOUNT
-            Playlist_Add GlobalPlaylist, COMMAND$(i)
+            cmdAdded = Playlist_Add(GlobalPlaylist, COMMAND$(i))
         NEXT i
 
         IF GlobalPlaylist.count > 0 THEN
@@ -887,7 +916,7 @@ DO
     END IF
 
     ' Global Escape / Gamepad B handling (B closes Help modal; Escape closes Help, stops playback, or exits)
-    IF ShowHelpModal _ANDALSO Input_GetGamepadButtonPressed(GAMEPAD_BUTTON_B, 1) THEN
+    IF ShowHelpModal _ANDALSO Input_GetGamepadButtonPressed(INPUT_GAMEPAD_BUTTON_B, 1) THEN
         ShowHelpModal = _FALSE
     ELSEIF Input_PeekKeyboardKey = _KEY_ESC THEN
         Input_ConsumeKeyboardKey

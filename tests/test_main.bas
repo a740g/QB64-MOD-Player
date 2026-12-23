@@ -8,30 +8,50 @@ $LET TEST_CONSOLE_ONLY = TRUE
 
 '$INCLUDE:'Catch.bi'
 
-'$INCLUDE:'../source/common/Time.bi'
-'$INCLUDE:'../source/common/File.bi'
-'$INCLUDE:'../source/online/Online.bi'
-'$INCLUDE:'../source/online/ModArchive.bi'
-'$INCLUDE:'../source/online/ModLand.bi'
-'$INCLUDE:'../source/common/StringFile.bi'
-'$INCLUDE:'../source/audio/AudioConv.bi'
-'$INCLUDE:'../source/audio/SoftSynth.bi'
-'$INCLUDE:'../source/audio/AudioAnalyzer.bi'
-'$INCLUDE:'../source/audio/MODPlayer.bi'
+'$INCLUDE:'../source/audio/AudioAnalyzer.bm'
+'$INCLUDE:'../source/audio/AudioConv.bm'
 '$INCLUDE:'../source/audio/MODPlayer.bm'
-'$INCLUDE:'../source/loaders/MODLoader.bi'
-'$INCLUDE:'../source/loaders/S3MLoader.bi'
-'$INCLUDE:'../source/loaders/MTMLoader.bi'
-'$INCLUDE:'../source/loaders/FARLoader.bi'
-'$INCLUDE:'../source/loaders/STMLoader.bi'
-'$INCLUDE:'../source/common/Vector2f.bi'
-'$INCLUDE:'../source/common/Bounds2f.bi'
-'$INCLUDE:'../source/common/Vector3f.bi'
-'$INCLUDE:'../source/ui/Background.bi'
-'$INCLUDE:'../source/ui/Input.bi'
-'$INCLUDE:'../source/ui/TUI.bi'
-'$INCLUDE:'../source/ui/Playlist.bi'
-'$INCLUDE:'../source/ui/UI_Views.bi'
+'$INCLUDE:'../source/audio/Opal.bm'
+'$INCLUDE:'../source/audio/SoftSynth.bm'
+'$INCLUDE:'../source/common/Asc.bm'
+'$INCLUDE:'../source/common/Bounds2f.bm'
+'$INCLUDE:'../source/common/File.bm'
+'$INCLUDE:'../source/common/Math.bm'
+'$INCLUDE:'../source/common/Pathname.bm'
+'$INCLUDE:'../source/common/String.bm'
+'$INCLUDE:'../source/common/StringFile.bm'
+'$INCLUDE:'../source/common/Time.bm'
+'$INCLUDE:'../source/common/Vector2f.bm'
+'$INCLUDE:'../source/common/Vector3f.bm'
+'$INCLUDE:'../source/loaders/AMDLoader.bm'
+'$INCLUDE:'../source/loaders/AMFLoader.bm'
+'$INCLUDE:'../source/loaders/C669Loader.bm'
+'$INCLUDE:'../source/loaders/DSMLoader.bm'
+'$INCLUDE:'../source/loaders/FARLoader.bm'
+'$INCLUDE:'../source/loaders/GDMLoader.bm'
+'$INCLUDE:'../source/loaders/HSCLoader.bm'
+'$INCLUDE:'../source/loaders/MDLLoader.bm'
+'$INCLUDE:'../source/loaders/MODLoader.bm'
+'$INCLUDE:'../source/loaders/MTMLoader.bm'
+'$INCLUDE:'../source/loaders/OKTLoader.bm'
+'$INCLUDE:'../source/loaders/PSMLoader.bm'
+'$INCLUDE:'../source/loaders/PTMLoader.bm'
+'$INCLUDE:'../source/loaders/RADLoader.bm'
+'$INCLUDE:'../source/loaders/S3MLoader.bm'
+'$INCLUDE:'../source/loaders/SA2Loader.bm'
+'$INCLUDE:'../source/loaders/SFXLoader.bm'
+'$INCLUDE:'../source/loaders/ST26Loader.bm'
+'$INCLUDE:'../source/loaders/STMLoader.bm'
+'$INCLUDE:'../source/loaders/STXLoader.bm'
+'$INCLUDE:'../source/loaders/ULTLoader.bm'
+'$INCLUDE:'../source/online/ModArchive.bm'
+'$INCLUDE:'../source/online/ModLand.bm'
+'$INCLUDE:'../source/online/Online.bm'
+'$INCLUDE:'../source/ui/Background.bm'
+'$INCLUDE:'../source/ui/Input.bm'
+'$INCLUDE:'../source/ui/Playlist.bm'
+'$INCLUDE:'../source/ui/TUI.bm'
+'$INCLUDE:'../source/ui/UI_Views.bm'
 
 ''' @brief Tests for Time.bi and _UPTIME functionality.
 SUB Test_Time
@@ -907,10 +927,10 @@ SUB Test_MODLoader
     ' Triggering an empty trailing sample (past totalSounds) must stop the previous voice on that channel
     pSD.channel(3).instrument = 0
     __MODPlayer_PlayPCMChannelVoice pSD, 3
-    TEST_CHECK pSD.synth.voices(3).sound = 0, "Voice 3 starts playing valid sample 1"
+    TEST_CHECK pSD.synth.voices(3).soundIndex = 0, "Voice 3 starts playing valid sample 1"
     pSD.channel(3).instrument = 11
     __MODPlayer_PlayPCMChannelVoice pSD, 3
-    TEST_CHECK pSD.synth.voices(3).sound = SOFTSYNTH_VOICE_NO_SOUND, "Triggering empty trailing sample 12 stops voice 3"
+    TEST_CHECK pSD.synth.voices(3).soundIndex = SOFTSYNTH_VOICE_NO_SOUND, "Triggering empty trailing sample 12 stops voice 3"
     MODPlayer_Finalize pSD
     TEST_CASE_END
 END SUB
@@ -2027,7 +2047,7 @@ SUB Test_ULTLoader
 
     ' One more frame must terminate the reverse one-shot voice
     SoftSynth_Render revSynth, 1
-    TEST_CHECK revSynth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND, "Reverse one-shot stops after frame 0"
+    TEST_CHECK revSynth.voices(0).soundIndex = SOFTSYNTH_VOICE_NO_SOUND, "Reverse one-shot stops after frame 0"
 
     ' Reverse fractional interpolation (half-speed): 99.0 -> 98.5 -> 98.0
     SoftSynth_SetVoiceFrequency revSynth, 0, SoftSynth_GetSampleRate(revSynth) \ 2
@@ -2040,7 +2060,7 @@ SUB Test_ULTLoader
 
     ' Offset out of range stops immediately without underflow
     SoftSynth_PlayVoice revSynth, 0, 0, 100, SOFTSYNTH_VOICE_PLAY_REVERSE, 0, 100
-    TEST_CHECK revSynth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND, "Out-of-range reverse offset stops cleanly"
+    TEST_CHECK revSynth.voices(0).soundIndex = SOFTSYNTH_VOICE_NO_SOUND, "Out-of-range reverse offset stops cleanly"
     SoftSynth_Finalize revSynth
 
     ' 2. Shakinna.ult: pattern 10 ch 5 uses 502 on row 1 and reverts to forward on row 3
@@ -3244,15 +3264,15 @@ SUB Test_MODPlayer_S3M_FMDrums
     TEST_CHECK player.channel(0).oplFNum = 690, "FM drums use the S3M middle C pitch"
     TEST_CHECK player.channel(0).oplBlock = 3, "Bass drum note sets the expected OPL block"
     TEST_CHECK player.opl.rhythmMode <> 0, "FM drum channel enables OPL rhythm mode"
-    TEST_CHECK (player.opl.op(12).key AND 2) <> 0, "Bass drum key turns on"
+    TEST_CHECK (player.opl.op(12).keyState AND 2) <> 0, "Bass drum key turns on"
 
     __MODPlayer_UpdateFMChannelRow player, 1, 48, 1, __MODPLAYER_NOTE_NO_VOLUME
-    TEST_CHECK (player.opl.op(12).key AND 2) <> 0, "Snare trigger preserves the active bass drum"
-    TEST_CHECK (player.opl.op(16).key AND 2) <> 0, "Snare key turns on"
+    TEST_CHECK (player.opl.op(12).keyState AND 2) <> 0, "Snare trigger preserves the active bass drum"
+    TEST_CHECK (player.opl.op(16).keyState AND 2) <> 0, "Snare key turns on"
 
     __MODPlayer_UpdateFMChannelRow player, 0, __MODPLAYER_NOTE_KEY_OFF, 0, __MODPLAYER_NOTE_NO_VOLUME
-    TEST_CHECK (player.opl.op(12).key AND 2) = 0, "Bass drum key-off releases only the bass drum"
-    TEST_CHECK (player.opl.op(16).key AND 2) <> 0, "Bass drum key-off preserves the active snare"
+    TEST_CHECK (player.opl.op(12).keyState AND 2) = 0, "Bass drum key-off releases only the bass drum"
+    TEST_CHECK (player.opl.op(16).keyState AND 2) <> 0, "Bass drum key-off preserves the active snare"
 
     ' Test Drum operator isolation (Hi-Hat on mod vs Snare on car)
     player.song.channels = 3
@@ -3410,7 +3430,7 @@ SUB Test_MODPlayer_Startrekker_AM
     __MODPlayer_PlayPCMChannelVoice pSil, 0
     TEST_CHECK pSil.channel(0).subtype = __MODPLAYER_INSTRUMENT_AM_SYNTH, "Channel 0 is AM synth"
     TEST_CHECK pSil.channel(0).amStage = __MODPLAYER_AM_STAGE_ATTACK2, "Inst 1 startLevel=256=A1L advances to ATTACK2"
-    TEST_CHECK pSil.synth.voices(0).sound <> SOFTSYNTH_VOICE_NO_SOUND, "Voice 0 is assigned and playing"
+    TEST_CHECK pSil.synth.voices(0).soundIndex <> SOFTSYNTH_VOICE_NO_SOUND, "Voice 0 is assigned and playing"
 
     ' Simulate instrument number without note on AM channel -> cuts voice
     pSil.channel(0).instrument = 1 ' new instrument
@@ -3420,7 +3440,7 @@ SUB Test_MODPlayer_Startrekker_AM
         SoftSynth_StopVoice pSil.synth, 0
         SoftSynth_SetVoiceVolume pSil.synth, 0, 0!
     END IF
-    TEST_CHECK pSil.synth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND, "Voice 0 is stopped on ins # without note"
+    TEST_CHECK pSil.synth.voices(0).soundIndex = SOFTSYNTH_VOICE_NO_SOUND, "Voice 0 is stopped on ins # without note"
     TEST_CHECK pSil.channel(0).amStage = __MODPLAYER_AM_STAGE_IDLE, "AM stage is IDLE"
     TEST_CHECK pSil.channel(0).amLevel = 0, "AM level is 0"
     MODPlayer_Finalize pSil
@@ -3899,14 +3919,14 @@ SUB Test_MOD_Effects
     pSwap.song.tickPattern = 0
     pSwap.song.tickPatternRow = 2
     __MODPlayer_UpdateRow pSwap
-    TEST_CHECK pSwap.synth.voices(3).sound = 4, "Row 2 starts sample 5 (index 4) on channel 3"
+    TEST_CHECK pSwap.synth.voices(3).soundIndex = 4, "Row 2 starts sample 5 (index 4) on channel 3"
     pSwap.song.tickPatternRow = 3
     __MODPlayer_UpdateRow pSwap
     TEST_CHECK pSwap.channel(3).volume = 32, "Row 3 updates channel 3 volume to sample 7 default (32)"
-    TEST_CHECK pSwap.synth.voices(3).sound = 4, "Row 3 keeps sample 5 playing until end of loop cycle"
+    TEST_CHECK pSwap.synth.voices(3).soundIndex = 4, "Row 3 keeps sample 5 playing until end of loop cycle"
     TEST_CHECK pSwap.synth.voices(3).hasPendingLoop AND pSwap.synth.voices(3).nextSound = 6, "Row 3 queues sample 7 (index 6) for next loop wrap"
     SoftSynth_Render pSwap.synth, 512
-    TEST_CHECK pSwap.synth.voices(3).sound = 6, "Channel 3 swaps seamlessly to sample 7 after loop wrap"
+    TEST_CHECK pSwap.synth.voices(3).soundIndex = 6, "Channel 3 swaps seamlessly to sample 7 after loop wrap"
     TEST_CHECK_FALSE pSwap.synth.voices(3).hasPendingLoop, "Pending loop flag clears after swap"
     MODPlayer_Finalize pSwap
     TEST_CASE_END
@@ -4846,8 +4866,8 @@ SUB Test_Input
     TEST_CHECK Input_GetGamepadDeadzone = 0#, "Negative deadzone clamps to 0.0"
     Input_SetGamepadDeadzone 1.5#
     TEST_CHECK Input_GetGamepadDeadzone = 0.99#, "Excessive deadzone clamps to 0.99"
-    Input_SetGamepadDeadzone GAMEPAD_AXIS_DEADZONE_DEFAULT
-    TEST_CHECK Input_GetGamepadDeadzone = GAMEPAD_AXIS_DEADZONE_DEFAULT, "Reset to default deadzone"
+    Input_SetGamepadDeadzone INPUT_GAMEPAD_AXIS_DEADZONE_DEFAULT
+    TEST_CHECK Input_GetGamepadDeadzone = INPUT_GAMEPAD_AXIS_DEADZONE_DEFAULT, "Reset to default deadzone"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Input: Window close state manipulation"
@@ -4869,23 +4889,23 @@ SUB Test_Input
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Input: Key codes and constants"
-    TEST_CHECK KEY_SPACE = 32, "KEY_SPACE is 32"
-    TEST_CHECK KEY_ESCAPE = 27, "KEY_ESCAPE is 27"
-    TEST_CHECK KEY_ENTER = 13, "KEY_ENTER is 13"
-    TEST_CHECK KEY_LSHIFT = 100304&, "KEY_LSHIFT is 100304"
-    TEST_CHECK KEY_RSHIFT = 100303&, "KEY_RSHIFT is 100303"
-    TEST_CHECK GAMEPAD_BUTTON_A = 1, "GAMEPAD_BUTTON_A is 1"
-    TEST_CHECK GAMEPAD_BUTTON_B = 2, "GAMEPAD_BUTTON_B is 2"
-    TEST_CHECK GAMEPAD_BUTTON_X = 3, "GAMEPAD_BUTTON_X is 3"
-    TEST_CHECK GAMEPAD_BUTTON_Y = 4, "GAMEPAD_BUTTON_Y is 4"
-    TEST_CHECK GAMEPAD_BUTTON_START = 10, "GAMEPAD_BUTTON_START is 10"
+    TEST_CHECK INPUT_KEY_SPACE = 32, "KEY_SPACE is 32"
+    TEST_CHECK INPUT_KEY_ESCAPE = 27, "KEY_ESCAPE is 27"
+    TEST_CHECK INPUT_KEY_ENTER = 13, "KEY_ENTER is 13"
+    TEST_CHECK INPUT_KEY_LSHIFT = 100304&, "KEY_LSHIFT is 100304"
+    TEST_CHECK INPUT_KEY_RSHIFT = 100303&, "KEY_RSHIFT is 100303"
+    TEST_CHECK INPUT_GAMEPAD_BUTTON_A = 1, "GAMEPAD_BUTTON_A is 1"
+    TEST_CHECK INPUT_GAMEPAD_BUTTON_B = 2, "GAMEPAD_BUTTON_B is 2"
+    TEST_CHECK INPUT_GAMEPAD_BUTTON_X = 3, "GAMEPAD_BUTTON_X is 3"
+    TEST_CHECK INPUT_GAMEPAD_BUTTON_Y = 4, "GAMEPAD_BUTTON_Y is 4"
+    TEST_CHECK INPUT_GAMEPAD_BUTTON_START = 10, "GAMEPAD_BUTTON_START is 10"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Input: Peek and Consume keyboard keys"
     SHARED __Input AS __Input
-    __Input.kbdKeyCode = KEY_SPACE
-    TEST_CHECK Input_PeekKeyboardKey = KEY_SPACE, "Input_PeekKeyboardKey returns pending key"
-    TEST_CHECK Input_PeekKeyboardKey = KEY_SPACE, "Input_PeekKeyboardKey does not consume key"
+    __Input.kbdKeyCode = INPUT_KEY_SPACE
+    TEST_CHECK Input_PeekKeyboardKey = INPUT_KEY_SPACE, "Input_PeekKeyboardKey returns pending key"
+    TEST_CHECK Input_PeekKeyboardKey = INPUT_KEY_SPACE, "Input_PeekKeyboardKey does not consume key"
     Input_ConsumeKeyboardKey
     TEST_CHECK Input_PeekKeyboardKey = 0, "Input_ConsumeKeyboardKey clears pending key"
     TEST_CASE_END
@@ -4895,36 +4915,36 @@ SUB Test_Input
     Bounds2f_Set 10!, 20!, 50!, 60!, bClick
 
     ' Scenario A: Both down and up inside rect -> Click is TRUE
-    Vector2f_Set 15!, 25!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 40!, 55!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
-    TEST_CHECK Input_IsMouseClickInRect(MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Click inside rect returns true"
-    TEST_CHECK Input_IsMouseClickInBounds(MOUSE_BUTTON_LEFT, bClick), "Click inside bounds returns true"
+    Vector2f_Set 15!, 25!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 40!, 55!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    TEST_CHECK Input_IsMouseClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Click inside rect returns true"
+    TEST_CHECK Input_IsMouseClickInBounds(INPUT_MOUSE_BUTTON_LEFT, bClick), "Click inside bounds returns true"
 
     ' Scenario B: Down outside, up inside -> Drag-in must return FALSE
-    Vector2f_Set 5!, 5!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 40!, 55!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
-    TEST_CHECK_FALSE Input_IsMouseClickInRect(MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Drag-in from outside returns false"
-    TEST_CHECK_FALSE Input_IsMouseClickInBounds(MOUSE_BUTTON_LEFT, bClick), "Drag-in from outside bounds returns false"
+    Vector2f_Set 5!, 5!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 40!, 55!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    TEST_CHECK_FALSE Input_IsMouseClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Drag-in from outside returns false"
+    TEST_CHECK_FALSE Input_IsMouseClickInBounds(INPUT_MOUSE_BUTTON_LEFT, bClick), "Drag-in from outside bounds returns false"
 
     ' Scenario C: Down inside, up outside -> Drag-out must return FALSE
-    Vector2f_Set 15!, 25!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 70!, 80!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
-    TEST_CHECK_FALSE Input_IsMouseClickInRect(MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Drag-out to outside returns false"
+    Vector2f_Set 15!, 25!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 70!, 80!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    TEST_CHECK_FALSE Input_IsMouseClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "Drag-out to outside returns false"
 
     ' Scenario D: wasClicked is false -> must return FALSE even if positions inside
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _FALSE
-    Vector2f_Set 15!, 25!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 40!, 55!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
-    TEST_CHECK_FALSE Input_IsMouseClickInRect(MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "No click if wasClicked is false"
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _FALSE
+    Vector2f_Set 15!, 25!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 40!, 55!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    TEST_CHECK_FALSE Input_IsMouseClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 20!, 50!, 60!), "No click if wasClicked is false"
 
     ' Scenario E: Input_ConsumeMouseButtonClick clears wasClicked
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
-    TEST_CHECK Input_WasMouseButtonClicked(MOUSE_BUTTON_LEFT), "wasClicked is true before consumption"
-    Input_ConsumeMouseButtonClick MOUSE_BUTTON_LEFT
-    TEST_CHECK_FALSE Input_WasMouseButtonClicked(MOUSE_BUTTON_LEFT), "wasClicked is false after consumption"
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    TEST_CHECK Input_WasMouseButtonClicked(INPUT_MOUSE_BUTTON_LEFT), "wasClicked is true before consumption"
+    Input_ConsumeMouseButtonClick INPUT_MOUSE_BUTTON_LEFT
+    TEST_CHECK_FALSE Input_WasMouseButtonClicked(INPUT_MOUSE_BUTTON_LEFT), "wasClicked is false after consumption"
     TEST_CASE_END
 END SUB
 
@@ -5292,13 +5312,13 @@ SUB Test_TUI
 
     TEST_CASE_BEGIN "TUI: Non-consuming key peeking in TUI_Begin"
     SHARED __Input AS __Input
-    __Input.kbdKeyCode = KEY_SPACE
+    __Input.kbdKeyCode = INPUT_KEY_SPACE
     TUI_Begin
-    TEST_CHECK Input_PeekKeyboardKey = KEY_SPACE, "Space key not consumed by TUI_Begin"
+    TEST_CHECK Input_PeekKeyboardKey = INPUT_KEY_SPACE, "Space key not consumed by TUI_Begin"
     TUI_End
     Input_ConsumeKeyboardKey
 
-    __Input.kbdKeyCode = KEY_TAB
+    __Input.kbdKeyCode = INPUT_KEY_TAB
     TUI_Begin
     TEST_CHECK Input_PeekKeyboardKey = 0, "Tab key consumed by TUI_Begin for focus navigation"
     TUI_End
@@ -5569,7 +5589,7 @@ SUB Test_TUI
     Vector2f_Set 15!, 6!, __TUI.mousePos ' Hover over row 2 (item 2)
     listSel = 1
     listScroll = 1
-    __Input.kbdKeyCode = KEY_ENTER
+    __Input.kbdKeyCode = INPUT_KEY_ENTER
     DIM enterItem AS LONG: enterItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
     TEST_CHECK enterItem = 2, "Enter key activates selected item index 2"
     TUI_End
@@ -5684,20 +5704,20 @@ SUB Test_TUI
 
     ' 6b. Grabbing near the end of a long vertical thumb must not jump on press
     ' y=5, h=22 (trackLen=20), pageSize=15, totalSize=20 -> maxOffset=6, thumbLen=15, travelLen=5, thumbStart=0 at offset=1
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _TRUE
-    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _TRUE
     TUI_Begin
     Vector2f_Set 10!, 19!, __TUI.mousePos ' Near bottom of long thumb (clickRelY=13, thumbStart=0)
     DIM sbvGrab AS LONG: sbvGrab = TUI_ScrollBarV(10, 5, 22, 1, 15, 20)
     TEST_CHECK sbvGrab = 1, "TUI_ScrollBarV pressing near bottom of long thumb does not jump offset"
     TUI_End
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _FALSE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _FALSE
     TUI_Begin
     Vector2f_Set 10!, 20!, __TUI.mousePos ' Move down 1 cell relative to grab point
     sbvGrab = TUI_ScrollBarV(10, 5, 22, sbvGrab, 15, 20)
     TEST_CHECK sbvGrab = 2, "TUI_ScrollBarV dragging down 1 cell advances offset from 1 to 2"
     TUI_End
-    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _FALSE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _FALSE
 
     ' 7. Keyboard navigation when hovered
     TUI_Begin
@@ -5800,20 +5820,20 @@ SUB Test_TUI
 
     ' 6b. Grabbing near the right edge of a long horizontal thumb must not jump on press
     ' x=10, w=22 (trackLen=20), pageSize=15, totalSize=20 -> maxOffset=6, thumbLen=15, travelLen=5, thumbStart=0 at offset=1
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _TRUE
-    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _TRUE
     TUI_Begin
     Vector2f_Set 24!, 5!, __TUI.mousePos ' Near right end of long thumb (clickRelX=13, thumbStart=0)
     DIM sbhGrab AS LONG: sbhGrab = TUI_ScrollBarH(10, 5, 22, 1, 15, 20)
     TEST_CHECK sbhGrab = 1, "TUI_ScrollBarH pressing near right end of long thumb does not jump offset"
     TUI_End
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasPressed = _FALSE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _FALSE
     TUI_Begin
     Vector2f_Set 25!, 5!, __TUI.mousePos ' Move right 1 cell relative to grab point
     sbhGrab = TUI_ScrollBarH(10, 5, 22, sbhGrab, 15, 20)
     TEST_CHECK sbhGrab = 2, "TUI_ScrollBarH dragging right 1 cell advances offset from 1 to 2"
     TUI_End
-    __Input.mse.button(MOUSE_BUTTON_LEFT).isDown = _FALSE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _FALSE
 
     ' 7. Keyboard navigation when hovered
     TUI_Begin
@@ -6343,7 +6363,7 @@ SUB Test_Playlist
     TEST_CHECK NOT pl.isShuffle, "Initial shuffle is disabled"
     TEST_CHECK pl.repeatMode = PLAYLIST_REPEAT_NONE, "Initial repeat mode is NONE"
 
-    Playlist_Add pl, "mods/mod/test1.mod"
+    DIM addOk AS _BYTE: addOk = Playlist_Add(pl, "mods/mod/test1.mod")
     TEST_CHECK pl.count = 1, "Count is 1 after add"
     TEST_CHECK pl.currentIndex = 1, "CurrentIndex is 1 after initial add"
 
@@ -6354,9 +6374,9 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: Add and Remove"
     Playlist_Initialize pl
-    Playlist_Add pl, "mods/mod/track1.mod"
-    Playlist_Add pl, "mods/s3m/track2.s3m"
-    Playlist_Add pl, "mods/track3.xm"
+    addOk = Playlist_Add(pl, "mods/mod/track1.mod")
+    addOk = Playlist_Add(pl, "mods/s3m/track2.s3m")
+    addOk = Playlist_Add(pl, "mods/track3.xm")
 
     TEST_CHECK pl.count = 3, "Added 3 tracks"
     TEST_CHECK pl.entries(1).fileName = "track1.mod", "Track 1 filename matches"
@@ -6376,9 +6396,9 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: Sequential and Repeat Modes"
     Playlist_Initialize pl
-    Playlist_Add pl, "song1.mod"
-    Playlist_Add pl, "song2.mod"
-    Playlist_Add pl, "song3.mod"
+    addOk = Playlist_Add(pl, "song1.mod")
+    addOk = Playlist_Add(pl, "song2.mod")
+    addOk = Playlist_Add(pl, "song3.mod")
 
     ' Sequential advance without repeat
     Playlist_SetRepeatMode pl, PLAYLIST_REPEAT_NONE
@@ -6410,8 +6430,9 @@ SUB Test_Playlist
     TEST_CASE_BEGIN "Playlist: Shuffle Mode"
     Playlist_Initialize pl
     DIM sI AS LONG
+    DIM shufAddOk AS _BYTE
     FOR sI = 1 TO 10
-        Playlist_Add pl, "song" + STR$(sI) + ".mod"
+        shufAddOk = Playlist_Add(pl, "song" + STR$(sI) + ".mod")
     NEXT sI
 
     Playlist_SetShuffle pl, _TRUE
@@ -6437,8 +6458,9 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: M3U Load and Save"
     Playlist_Initialize pl
-    Playlist_Add pl, "mods/mod/tune1.mod"
-    Playlist_Add pl, "mods/s3m/tune2.s3m"
+    DIM m3uAddOk AS _BYTE
+    m3uAddOk = Playlist_Add(pl, "mods/mod/tune1.mod")
+    m3uAddOk = Playlist_Add(pl, "mods/s3m/tune2.s3m")
 
     DIM tempM3U AS STRING: tempM3U = "test_playlist_temp.m3u"
     DIM saveOk AS _BYTE: saveOk = Playlist_SaveM3U(pl, tempM3U)
@@ -6461,8 +6483,9 @@ SUB Test_Playlist
     TEST_CASE_BEGIN "Playlist: Dynamic limit-removing growth"
     Playlist_Initialize pl
     DIM bigI AS LONG
+    DIM bigAddOk AS _BYTE
     FOR bigI = 1 TO 1100
-        Playlist_Add pl, "tune" + _TOSTR$(bigI) + ".mod"
+        bigAddOk = Playlist_Add(pl, "tune" + _TOSTR$(bigI) + ".mod")
     NEXT bigI
     TEST_CHECK pl.count = 1100, "1100 entries added exceeding legacy 1024 limit"
     TEST_CHECK UBOUND(pl.entries) >= 1100, "Dynamic entries capacity expanded"
@@ -6487,8 +6510,9 @@ SUB Test_Playlist
 
     TEST_CASE_BEGIN "Playlist: Clear vs Append Queue Workflows"
     Playlist_Initialize pl
-    Playlist_Add pl, "old1.mod"
-    Playlist_Add pl, "old2.mod"
+    DIM wfAddOk AS _BYTE
+    wfAddOk = Playlist_Add(pl, "old1.mod")
+    wfAddOk = Playlist_Add(pl, "old2.mod")
     TEST_CHECK pl.count = 2, "Initial playlist has 2 items"
 
     ' Simulate Append: adding multi-selected files
@@ -6496,7 +6520,7 @@ SUB Test_Playlist
     appendFiles(0) = "new1.mod": appendFiles(1) = "new2.mod"
     DIM afI AS LONG
     FOR afI = 0 TO 1
-        Playlist_Add pl, appendFiles(afI)
+        wfAddOk = Playlist_Add(pl, appendFiles(afI))
     NEXT afI
     TEST_CHECK pl.count = 4, "Appended 2 items, total is 4"
     TEST_CHECK pl.entries(1).fileName = "old1.mod", "Old 1 still at index 1"
@@ -6508,7 +6532,7 @@ SUB Test_Playlist
     DIM clearPlayFiles(0 TO 1) AS STRING
     clearPlayFiles(0) = "fresh1.mod": clearPlayFiles(1) = "fresh2.mod"
     FOR afI = 0 TO 1
-        Playlist_Add pl, clearPlayFiles(afI)
+        wfAddOk = Playlist_Add(pl, clearPlayFiles(afI))
     NEXT afI
     TEST_CHECK pl.count = 2, "Cleared and reloaded playlist has 2 items"
     TEST_CHECK pl.entries(1).fileName = "fresh1.mod", "First item is fresh1.mod"
@@ -6741,9 +6765,9 @@ SUB Test_UI_Views
 
     ' Scenario 1: Normal click on Key 1 (mouse down at col 6, y 90; mouse release at col 6, y 90)
     Vector2f_Set 6!, 90!, __TUI.mousePos
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _FALSE
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _FALSE
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
@@ -6752,7 +6776,7 @@ SUB Test_UI_Views
     TEST_CHECK footRes = 0, "No trigger on mouse down"
 
     Vector2f_Set 6!, 90!, __TUI.mousePos
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
@@ -6761,10 +6785,10 @@ SUB Test_UI_Views
     TEST_CHECK __TUI.activeId = 0, "Active ID reset after click"
 
     ' Scenario 2: Press on Key 1, drag to Key 2 (col 18), release on Key 2
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 18!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 18!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
     Vector2f_Set 18!, 90!, __TUI.mousePos
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
@@ -6774,10 +6798,10 @@ SUB Test_UI_Views
     TEST_CHECK __TUI.activeId = 0, "Active ID cleared after release"
 
     ' Scenario 3: Press on Key 1, drag off Row 90 (row 80), release
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 6!, 80!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 6!, 80!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
     Vector2f_Set 6!, 80!, __TUI.mousePos
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
@@ -6786,10 +6810,10 @@ SUB Test_UI_Views
     TEST_CHECK footRes = 0, "Does not trigger when released outside row 90"
 
     ' Scenario 4: Press on Key 1, drag to Key 2, drag BACK to Key 1, release
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
     Vector2f_Set 6!, 90!, __TUI.mousePos
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
@@ -6799,10 +6823,10 @@ SUB Test_UI_Views
 
     ' Scenario 5: Another widget is active (__TUI.activeId = 99), release on Key 1
     __TUI.activeId = 99
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).downPosition
-    Vector2f_Set 6!, 90!, __Input.mse.button(MOUSE_BUTTON_LEFT).upPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 6!, 90!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
     Vector2f_Set 6!, 90!, __TUI.mousePos
-    __Input.mse.button(MOUSE_BUTTON_LEFT).wasClicked = _TRUE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasClicked = _TRUE
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
@@ -7006,12 +7030,12 @@ SUB Test_UI_Views
     REDIM mp.synth.voices(0 TO 2) AS __SOFTSYNTHVOICE
     ' Channel 0: unmuted PCM playing instrument 1 (0-based)
     mp.channel(0).subtype = __MODPLAYER_INSTRUMENT_PCM
-    mp.synth.voices(0).sound = 1
+    mp.synth.voices(0).soundIndex = 1
     mp.synth.voices(0).volume = 0.8!
     ' Channel 1: muted PCM playing instrument 2 -> must NOT highlight
     mp.channel(1).subtype = __MODPLAYER_INSTRUMENT_PCM
     mp.channel(1).isMuted = _TRUE
-    mp.synth.voices(1).sound = 2
+    mp.synth.voices(1).soundIndex = 2
     mp.synth.voices(1).volume = 1.0!
     ' Channel 2: unmuted FM playing instrument 3 with oplKeyOn
     mp.channel(2).subtype = __MODPLAYER_INSTRUMENT_FM_MELODY
@@ -7027,7 +7051,7 @@ SUB Test_UI_Views
     TEST_CHECK activeMask(3), "Keyed-on unmuted FM instrument 3 is active"
 
     mp.channel(2).oplKeyOn = _FALSE
-    mp.synth.voices(0).sound = SOFTSYNTH_VOICE_NO_SOUND
+    mp.synth.voices(0).soundIndex = SOFTSYNTH_VOICE_NO_SOUND
     UI_BuildActiveInstrumentMask mp, activeMask()
     TEST_CHECK NOT activeMask(1), "Cleared SoftSynth voice deactivates instrument 1"
     TEST_CHECK NOT activeMask(3), "Released FM key deactivates instrument 3"

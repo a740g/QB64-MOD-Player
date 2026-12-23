@@ -507,4 +507,4 @@ DIM __MODPlayer_TablesInitialized AS _BYTE
 DECLARE FUNCTION __MODPlayer_FindCompanionFile (fileName AS STRING) AS STRING
 DECLARE SUB __MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
 DECLARE SUB __MODPlayer_InitializeSong (player AS MODPlayer)
-DECLARE SUB __MODPlayer_LoadTables
+DECLARE SUB __MODPlayer_LoadTables ()

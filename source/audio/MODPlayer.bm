@@ -5,33 +5,33 @@
 
 $INCLUDEONCE
 
-'$INCLUDE:'../common/Pathname.bi'
-'$INCLUDE:'../common/File.bi'
 '$INCLUDE:'MODPlayer.bi'
+'$INCLUDE:'../common/File.bi'
+'$INCLUDE:'../common/Pathname.bi'
+'$INCLUDE:'../loaders/AMDLoader.bi'
+'$INCLUDE:'../loaders/AMFLoader.bi'
+'$INCLUDE:'../loaders/C669Loader.bi'
+'$INCLUDE:'../loaders/DSMLoader.bi'
 '$INCLUDE:'../loaders/FARLoader.bi'
+'$INCLUDE:'../loaders/GDMLoader.bi'
+'$INCLUDE:'../loaders/HSCLoader.bi'
+'$INCLUDE:'../loaders/MDLLoader.bi'
 '$INCLUDE:'../loaders/MODLoader.bi'
 '$INCLUDE:'../loaders/MTMLoader.bi'
-'$INCLUDE:'../loaders/S3MLoader.bi'
-'$INCLUDE:'../loaders/STXLoader.bi'
-'$INCLUDE:'../loaders/STMLoader.bi'
-'$INCLUDE:'../loaders/C669Loader.bi'
-'$INCLUDE:'../loaders/RADLoader.bi'
-'$INCLUDE:'../loaders/ULTLoader.bi'
-'$INCLUDE:'../loaders/MDLLoader.bi'
-'$INCLUDE:'../loaders/AMFLoader.bi'
 '$INCLUDE:'../loaders/OKTLoader.bi'
-'$INCLUDE:'../loaders/DSMLoader.bi'
-'$INCLUDE:'../loaders/PTMLoader.bi'
-'$INCLUDE:'../loaders/GDMLoader.bi'
 '$INCLUDE:'../loaders/PSMLoader.bi'
-'$INCLUDE:'../loaders/AMDLoader.bi'
-'$INCLUDE:'../loaders/ST26Loader.bi'
-'$INCLUDE:'../loaders/SFXLoader.bi'
+'$INCLUDE:'../loaders/PTMLoader.bi'
+'$INCLUDE:'../loaders/RADLoader.bi'
+'$INCLUDE:'../loaders/S3MLoader.bi'
 '$INCLUDE:'../loaders/SA2Loader.bi'
-'$INCLUDE:'../loaders/HSCLoader.bi'
+'$INCLUDE:'../loaders/SFXLoader.bi'
+'$INCLUDE:'../loaders/ST26Loader.bi'
+'$INCLUDE:'../loaders/STMLoader.bi'
+'$INCLUDE:'../loaders/STXLoader.bi'
+'$INCLUDE:'../loaders/ULTLoader.bi'
 
 ''' @brief Loads the period, sine, and invert loop speed tables into memory for use by the MOD player.
-SUB __MODPlayer_LoadTables
+SUB __MODPlayer_LoadTables ()
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
     SHARED __MODPlayer_InvertLoopSpeedTable() AS _UNSIGNED _BYTE
@@ -99,6 +99,7 @@ SUB __MODPlayer_LoadTables
 END SUB
 
 ''' @brief Resets all song properties to default values for a clean load state.
+''' @param player MOD player instance.
 SUB __MODPlayer_InitializeSong (player AS MODPlayer)
     player.song.caption = _STR_EMPTY
     player.song.subtype = _STR_EMPTY
@@ -316,11 +317,11 @@ FUNCTION __MODPlayer_CalculateST2BPM (speed AS _UNSIGNED _BYTE, tempoMod AS _UNS
     DIM divisor AS LONG: divisor = 50 - ((CLNG(speedFactor(spd)) * tf) \ 16)
     IF divisor <= 0 THEN divisor = 1
 
-    CONST STM_MIX_RATE = 23863&
-    DIM tickFrames AS LONG: tickFrames = STM_MIX_RATE \ divisor
+    CONST __MODPLAYER_STM_MIX_RATE& = 23863&
+    DIM tickFrames AS LONG: tickFrames = __MODPLAYER_STM_MIX_RATE \ divisor
     IF tickFrames <= 0 THEN tickFrames = 1
 
-    DIM bpm AS LONG: bpm = (STM_MIX_RATE * 5 + tickFrames) \ (tickFrames * 2)
+    DIM bpm AS LONG: bpm = (__MODPLAYER_STM_MIX_RATE * 5 + tickFrames) \ (tickFrames * 2)
     IF bpm < 32 THEN bpm = 32
     IF bpm > 255 THEN bpm = 255
     __MODPlayer_CalculateST2BPM = bpm
@@ -537,6 +538,7 @@ FUNCTION __MODPlayer_UsesS3MSemantics (player AS MODPlayer) AS _BYTE
 END FUNCTION
 
 ''' @brief Prepares channels, initializes the audio mixer, and begins song playback.
+''' @param player MOD player instance.
 SUB MODPlayer_Play (player AS MODPlayer)
     IF NOT player.initialized THEN EXIT SUB
 
@@ -751,6 +753,7 @@ SUB MODPlayer_Play (player AS MODPlayer)
 END SUB
 
 ''' @brief Stops playback, mutes voices, and frees player and synthesizer resources.
+''' @param player MOD player instance.
 SUB MODPlayer_Stop (player AS MODPlayer)
     IF NOT player.initialized THEN EXIT SUB
 
@@ -770,6 +773,7 @@ SUB MODPlayer_Stop (player AS MODPlayer)
 END SUB
 
 ''' @brief Ticks the tracker sequencer and renders audio frames to keep the buffer filled.
+''' @param player MOD player instance.
 ''' @param bufferTimeSecs Target duration of audio buffer in seconds (e.g. 0.05).
 SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
     IF NOT player.initialized THEN EXIT SUB
@@ -954,8 +958,8 @@ SUB __MODPlayer_UpdateOPLDrumKeys (player AS MODPlayer)
     Opal_Write player.opl, &HBD, &H20 OR drumKeys
 END SUB
 
-CONST __MODPLAYER_RAD_FNUM_MIN = &H156
-CONST __MODPLAYER_RAD_FNUM_MAX = &H2AE
+CONST __MODPLAYER_RAD_FNUM_MIN& = &H156&
+CONST __MODPLAYER_RAD_FNUM_MAX& = &H2AE&
 
 ''' @brief Converts a RAD v1.0 note index into native OPL F-number and octave block values.
 ''' @param nNote Player note index (1-based C#..C mapping).
@@ -1038,6 +1042,10 @@ SUB __MODPlayer_SetVoiceVolume (player AS MODPlayer, nChannel AS _UNSIGNED LONG,
 END SUB
 
 ''' @brief Evaluates a Digitrakker envelope at the given tick using linear interpolation.
+''' @param env Envelope point definition.
+''' @param tickPos Current envelope tick cursor.
+''' @param defaultValue Fallback value when the envelope is inactive or empty.
+''' @return Interpolated envelope value.
 FUNCTION __MODPlayer_EvalEnvelope (env AS __MODPlayerEnvelope, tickPos AS LONG, defaultValue AS SINGLE) AS SINGLE
     IF NOT env.valid _ORELSE env.pointCount = 0 THEN
         __MODPlayer_EvalEnvelope = defaultValue
@@ -1075,6 +1083,10 @@ FUNCTION __MODPlayer_EvalEnvelope (env AS __MODPlayerEnvelope, tickPos AS LONG, 
 END FUNCTION
 
 ''' @brief Advances a Digitrakker envelope tick cursor honoring sustain and loop points.
+''' @param env Envelope point definition.
+''' @param tickPos Current envelope tick cursor.
+''' @param isReleased _TRUE when the note has been released (key-off).
+''' @return Next envelope tick cursor position.
 FUNCTION __MODPlayer_AdvanceEnvelope (env AS __MODPlayerEnvelope, tickPos AS LONG, isReleased AS _BYTE) AS LONG
     IF NOT env.valid _ORELSE env.pointCount = 0 THEN
         __MODPlayer_AdvanceEnvelope = tickPos
@@ -1115,6 +1127,9 @@ FUNCTION __MODPlayer_AdvanceEnvelope (env AS __MODPlayerEnvelope, tickPos AS LON
 END FUNCTION
 
 ''' @brief Resets Digitrakker envelope, fadeout, and auto-vibrato state on a new note trigger.
+''' @param player MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @param inst 0-based instrument index.
 SUB __MODPlayer_ResetMDLEnvelopes (player AS MODPlayer, nChannel AS _UNSIGNED LONG, inst AS LONG)
     player.channel(nChannel).mdlVolEnvPos = 0
     player.channel(nChannel).mdlPanEnvPos = 0
@@ -1139,6 +1154,9 @@ SUB __MODPlayer_ResetMDLEnvelopes (player AS MODPlayer, nChannel AS _UNSIGNED LO
 END SUB
 
 ''' @brief Applies Digitrakker volume, panning, and frequency envelopes, fadeout, and auto-vibrato.
+''' @param player MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @param advanceState _TRUE to advance envelope cursors by one tick.
 SUB __MODPlayer_ApplyMDLEnvelopes (player AS MODPlayer, nChannel AS _UNSIGNED LONG, advanceState AS _BYTE)
     SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
     IF player.song.format <> MODPLAYER_FORMAT_MDL THEN EXIT SUB
@@ -2570,6 +2588,7 @@ SUB __MODPlayer_UpdateFMChannelTick (player AS MODPlayer, nChannel AS _UNSIGNED 
 END SUB
 
 ''' @brief Processes the current pattern row at tick 0 and sets up note triggers and effects.
+''' @param player MOD player instance.
 SUB __MODPlayer_UpdateRow (player AS MODPlayer)
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     DIM AS _UNSIGNED _BYTE nNote, nVolume, nEffect, nOperand, nEffect2, nOperand2, nOpX, nOpY
@@ -3487,9 +3506,9 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
                     END SELECT
                     IF newPlayMode >= 0 THEN
                         player.channel(nChannel).playModeOverride = newPlayMode
-                        IF nChannel < player.synth.totalVoices _ANDALSO player.synth.voices(nChannel).sound >= 0 THEN
+                        IF nChannel < player.synth.totalVoices _ANDALSO player.synth.voices(nChannel).soundIndex >= 0 THEN
                             IF newPlayMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
-                                DIM revSndIdx AS LONG: revSndIdx = player.synth.voices(nChannel).sound
+                                DIM revSndIdx AS LONG: revSndIdx = player.synth.voices(nChannel).soundIndex
                                 player.synth.voices(nChannel).playMode = SOFTSYNTH_VOICE_PLAY_REVERSE
                                 player.synth.voices(nChannel).isReverse = _TRUE
                                 player.synth.voices(nChannel).startPosition = 0
@@ -3672,6 +3691,7 @@ SUB __MODPlayer_UpdateRow (player AS MODPlayer)
 END SUB
 
 ''' @brief Processes tick-based modulation effects (vibrato, tremolo, slides, retrigger) on ticks > 0.
+''' @param player MOD player instance.
 SUB __MODPlayer_UpdateTick (player AS MODPlayer)
     SHARED __MODPlayer_PeriodTable() AS _UNSIGNED INTEGER
     DIM AS _UNSIGNED _BYTE nVolume, nEffect, nOperand, nEffect2, nOperand2, effSlot, nOpX, nOpY
@@ -4155,6 +4175,7 @@ FUNCTION __MODPlayer_GetClosestPeriod (target AS LONG) AS LONG
 END FUNCTION
 
 ''' @brief Performs tone portamento calculation towards destination note period for a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 SUB __MODPlayer_DoPortamento (player AS MODPlayer, chan AS _UNSIGNED LONG)
     ' Slide up/down and clamp to destination
@@ -4178,6 +4199,8 @@ SUB __MODPlayer_DoPortamento (player AS MODPlayer, chan AS _UNSIGNED LONG)
 END SUB
 
 ''' @brief Performs volume slide up or down calculation on a channel.
+''' @brief Performs volume slide on a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 ''' @param x Upward slide amount nibble.
 ''' @param y Downward slide amount nibble.
@@ -4201,6 +4224,7 @@ SUB __MODPlayer_DoVolumeSlide (player AS MODPlayer, chan AS _UNSIGNED LONG, x AS
 END SUB
 
 ''' @brief Processes Scream Tracker 3 tremor effect on a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 SUB __MODPlayer_DoS3MTremor (player AS MODPlayer, chan AS _UNSIGNED LONG)
     DIM cycleLength AS _UNSIGNED _BYTE
@@ -4214,6 +4238,7 @@ SUB __MODPlayer_DoS3MTremor (player AS MODPlayer, chan AS _UNSIGNED LONG)
 END SUB
 
 ''' @brief Calculates and applies pitch vibrato oscillation on a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 ''' @param isNotFine _TRUE for standard vibrato, _FALSE for fine vibrato.
 SUB __MODPlayer_DoVibrato (player AS MODPlayer, chan AS _UNSIGNED LONG, isNotFine AS _BYTE)
@@ -4255,6 +4280,7 @@ SUB __MODPlayer_DoVibrato (player AS MODPlayer, chan AS _UNSIGNED LONG, isNotFin
 END SUB
 
 ''' @brief Calculates and applies volume tremolo oscillation on a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 SUB __MODPlayer_DoTremolo (player AS MODPlayer, chan AS _UNSIGNED LONG)
     SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
@@ -4294,6 +4320,7 @@ SUB __MODPlayer_DoTremolo (player AS MODPlayer, chan AS _UNSIGNED LONG)
 END SUB
 
 ''' @brief Processes ProTracker EFx funk / invert loop effect on a channel.
+''' @param player MOD player instance.
 ''' @param chan Channel index (0-based).
 SUB __MODPlayer_DoInvertLoop (player AS MODPlayer, chan AS _UNSIGNED LONG)
     SHARED __MODPlayer_InvertLoopSpeedTable() AS _UNSIGNED _BYTE
@@ -4326,6 +4353,7 @@ FUNCTION __MODPlayer_GetFrequencyFromPeriod (period AS LONG) AS _UNSIGNED LONG
 END FUNCTION
 
 ''' @brief Gets the title name of the currently loaded tune.
+''' @param player MOD player instance.
 ''' @return Tune name string.
 FUNCTION MODPlayer_GetName (player AS MODPlayer) AS STRING
     MODPlayer_GetName = player.song.caption
