@@ -7,7 +7,6 @@ $INCLUDEONCE
 
 '$INCLUDE:'SoftSynth.bi'
 '$INCLUDE:'../common/Math.bi'
-'$INCLUDE:'../common/Memory.bi'
 
 CONST __SOFTSYNTH_MULTIPLIER_32_TO_16! = 32768!
 CONST __SOFTSYNTH_MULTIPLIER_32_TO_8! = 128!
@@ -554,7 +553,9 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
         REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
     ELSE
         ' Clear the buffer before rendering
-        Memory_Set _OFFSET(ctx.soundBuffer(0)), 0, ctx.soundBufferBytes
+        DIM bufMem AS _MEM: bufMem = _MEM(ctx.soundBuffer())
+        _MEMFILL bufMem, bufMem.OFFSET, ctx.soundBufferBytes, 0 AS _BYTE
+        _MEMFREE bufMem
     END IF
 
     ' Reset active voice counter
