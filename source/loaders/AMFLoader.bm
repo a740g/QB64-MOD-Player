@@ -183,7 +183,7 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
 
     ' Initialize SoftSynth
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     ' Skip channel remap table in v9/v10
     IF version = 9 _ORELSE version = 10 THEN
@@ -470,14 +470,14 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
             SoftSynth_SetVoiceSurround player.synth, ch, _TRUE
         ELSEIF chnPanning(ch) >= 0 THEN
             player.channel(ch).defaultPanning = chnPanning(ch)
-            __MODPlayer_SetChannelPanning player, ch, chnPanning(ch)
+            MODPlayer_SetChannelPanning player, ch, chnPanning(ch)
         ELSE
             IF (ch AND 1) = 0 THEN
                 player.channel(ch).defaultPanning = 64
-                __MODPlayer_SetChannelPanning player, ch, 64
+                MODPlayer_SetChannelPanning player, ch, 64
             ELSE
                 player.channel(ch).defaultPanning = 192
-                __MODPlayer_SetChannelPanning player, ch, 192
+                MODPlayer_SetChannelPanning player, ch, 192
             END IF
         END IF
     NEXT ch
@@ -498,7 +498,7 @@ FUNCTION __AMFLoader_LoadDSMI (player AS MODPlayer, memFile AS StringFile, buffe
     player.song.globalVolume = player.song.defaultGlobalVolume
     SoftSynth_SetGlobalVolume player.synth, 1.0!
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __AMFLoader_LoadDSMI = _TRUE
 END FUNCTION
@@ -526,7 +526,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
     IF bufSize < minRequiredSize THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     ' Order table (256 bytes)
     player.song.orders = numOrders
@@ -555,7 +555,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
         IF s < numSamples THEN
             player.instrument(s).caption = smpName
             player.instrument(s).length = smpLen
-            DIM asylumC2Spd AS _UNSIGNED LONG: asylumC2Spd = __MODPlayer_GetC2Spd(finetune AND 15)
+            DIM asylumC2Spd AS _UNSIGNED LONG: asylumC2Spd = MODPlayer_GetC2Spd(finetune AND 15)
             IF transposeByte <> 0 THEN
                 DIM relTone AS INTEGER
                 IF transposeByte >= 128 THEN relTone = CINT(transposeByte) - 256 ELSE relTone = transposeByte
@@ -634,10 +634,10 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
         player.channel(ch).channelVolume = 64
         IF (ch AND 3) = 0 _ORELSE (ch AND 3) = 3 THEN
             player.channel(ch).defaultPanning = 64
-            __MODPlayer_SetChannelPanning player, ch, 64
+            MODPlayer_SetChannelPanning player, ch, 64
         ELSE
             player.channel(ch).defaultPanning = 192
-            __MODPlayer_SetChannelPanning player, ch, 192
+            MODPlayer_SetChannelPanning player, ch, 192
         END IF
     NEXT ch
 
@@ -658,7 +658,7 @@ FUNCTION __AMFLoader_LoadAsylum (player AS MODPlayer, memFile AS StringFile) AS 
     player.song.globalVolume = player.song.defaultGlobalVolume
     SoftSynth_SetGlobalVolume player.synth, 1.0!
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __AMFLoader_LoadAsylum = _TRUE
 END FUNCTION

@@ -69,7 +69,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF 608 + CLNG(insNum) * 80 > fileSize THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songName
     player.song.format = MODPLAYER_FORMAT_PTM
@@ -95,7 +95,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(c).panning = player.channel(c).defaultPanning
         player.channel(c).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(c).subtype = __MODPLAYER_INSTRUMENT_PCM
-        __MODPlayer_SetChannelPanning player, c, player.channel(c).panning
+        MODPlayer_SetChannelPanning player, c, player.channel(c).panning
     NEXT c
 
     REDIM player.order(0 TO ordNum - 1) AS _UNSIGNED INTEGER
@@ -294,7 +294,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         LOOP
     NEXT i
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     PTMLoader_LoadFromMemory = _TRUE
 END FUNCTION

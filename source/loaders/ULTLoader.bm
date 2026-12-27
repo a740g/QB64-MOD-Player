@@ -170,7 +170,7 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
     ' Initialize player synthesizer and reset song state
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     ' Set song globals
     player.song.caption = String_MakePrintable(String_ConvertToBStr(songName))
@@ -373,7 +373,7 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(ch).mdlFrqEnv = -1
         player.channel(ch).mdlFadeout = 65536
         player.channel(ch).mdlVolGain = 1.0!
-        __MODPlayer_SetChannelPanning player, ch, panVal
+        MODPlayer_SetChannelPanning player, ch, panVal
     NEXT ch
 
     ' Allocate patterns (64 rows each)
@@ -559,7 +559,7 @@ FUNCTION ULTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         SoftSynth_SetVoiceBalance player.synth, ch, (CSNG(player.channel(ch).defaultPanning) / 255!) * 2! - 1!
     NEXT ch
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
 
     ULTLoader_LoadFromMemory = _TRUE

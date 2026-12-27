@@ -93,7 +93,7 @@ FUNCTION HSCLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF NOT hasEvent THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = "Untitled HSC"
     player.song.format = MODPLAYER_FORMAT_HSC
@@ -259,7 +259,7 @@ FUNCTION HSCLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         NEXT r
     NEXT p
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     HSCLoader_LoadFromMemory = _TRUE
 END FUNCTION

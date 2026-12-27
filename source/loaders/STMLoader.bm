@@ -83,10 +83,10 @@ FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
     DIM defSpeed AS _UNSIGNED _BYTE: defSpeed = _SHR(initTempo, 4)
     IF defSpeed = 0 THEN defSpeed = 6
-    DIM defBPM AS _UNSIGNED INTEGER: defBPM = __MODPlayer_CalculateST2BPM(defSpeed, initTempo AND &H0F)
+    DIM defBPM AS _UNSIGNED INTEGER: defBPM = MODPlayer_CalculateST2BPM(defSpeed, initTempo AND &H0F)
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     player.song.channels = __STMLOADER_CHANNELS
@@ -364,7 +364,7 @@ FUNCTION STMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     SoftSynth_SetVoiceBalance player.synth, 2, __MODPLAYER_STEREO_SEPARATION
     SoftSynth_SetVoiceBalance player.synth, 3, -__MODPLAYER_STEREO_SEPARATION
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
 
     player.initialized = _TRUE
 

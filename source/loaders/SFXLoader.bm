@@ -95,8 +95,8 @@ FUNCTION __SFXLoader_LoadVariant (player AS MODPlayer, buffer AS STRING, nIns AS
     IF StringFile_GetPosition(memFile) + CLNG(numPats) * 1024& > fileSize THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
-    __MODPlayer_LoadTables
+    MODPlayer_InitializeSong player
+    MODPlayer_LoadTables
 
     player.song.format = MODPLAYER_FORMAT_SFX
     IF nIns = 15 THEN player.song.subtype = "SFX1" ELSE player.song.subtype = "SFX2"
@@ -125,7 +125,7 @@ FUNCTION __SFXLoader_LoadVariant (player AS MODPlayer, buffer AS STRING, nIns AS
             player.channel(ch).defaultPanning = 192
         END IF
         player.channel(ch).panning = player.channel(ch).defaultPanning
-        __MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
+        MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
     NEXT ch
 
     REDIM player.order(0 TO CLNG(songLen) - 1) AS _UNSIGNED INTEGER
@@ -209,7 +209,7 @@ FUNCTION __SFXLoader_LoadVariant (player AS MODPlayer, buffer AS STRING, nIns AS
     FOR i = 0 TO nIns - 1
         player.instrument(i).caption = smpName(i)
         player.instrument(i).subtype = __MODPLAYER_INSTRUMENT_PCM
-        player.instrument(i).c2Spd = __MODPlayer_GetC2Spd(smpFt(i) AND &H0F)
+        player.instrument(i).c2Spd = MODPlayer_GetC2Spd(smpFt(i) AND &H0F)
         player.instrument(i).volume = smpVol(i)
         player.instrument(i).bytesPerSample = 1
         player.instrument(i).channels = 1

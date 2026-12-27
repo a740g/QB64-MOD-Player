@@ -3309,7 +3309,7 @@ SUB Test_MODPlayer_S3M_FMDrums
     player.instrument(0).adlib(10) = &H00
     player.instrument(0).adlib(11) = &H00
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     Opal_Initialize player.opl, 49716
     __MODPlayer_UpdateFMChannelRow player, 0, 48, 1, __MODPLAYER_NOTE_NO_VOLUME
     TEST_CHECK player.channel(0).oplFNum = 690, "FM drums use the S3M middle C pitch"
@@ -3371,15 +3371,15 @@ SUB Test_MODPlayer_S3M_FMDrums
     TEST_CHECK player.channel(0).oplFNum = 1009, "Portamento down recalculated FNum"
 
     ' Test FM Panning
-    __MODPlayer_SetChannelPanning player, 0, 0
+    MODPlayer_SetChannelPanning player, 0, 0
     TEST_CHECK player.opl.chan(0).leftPan = 256, "Left pan full left"
     TEST_CHECK player.opl.chan(0).rightPan = 0, "Right pan zero on left"
 
-    __MODPlayer_SetChannelPanning player, 0, 255
+    MODPlayer_SetChannelPanning player, 0, 255
     TEST_CHECK player.opl.chan(0).leftPan = 0, "Left pan zero on right"
     TEST_CHECK player.opl.chan(0).rightPan = 256, "Right pan full right"
 
-    __MODPlayer_SetChannelPanning player, 0, 128
+    MODPlayer_SetChannelPanning player, 0, 128
     TEST_CHECK player.opl.chan(0).leftPan = 256, "Center pan left"
     TEST_CHECK player.opl.chan(0).rightPan = 256, "Center pan right"
 
@@ -3497,13 +3497,13 @@ SUB Test_MODPlayer_Startrekker_AM
     MODPlayer_Finalize pSil
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "MODPlayer: __MODPlayer_IsFMChannel predicate"
-    TEST_CHECK_FALSE __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_PCM), "PCM is not FM"
-    TEST_CHECK_FALSE __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_AM_SYNTH), "AM synth is not FM"
-    TEST_CHECK_FALSE __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_NONE), "None is not FM"
-    TEST_CHECK __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_MELODY), "FM Melody is FM"
-    TEST_CHECK __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_BASSDRUM), "FM Bass Drum is FM"
-    TEST_CHECK __MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_HIHAT), "FM HiHat is FM"
+    TEST_CASE_BEGIN "MODPlayer: MODPlayer_IsFMChannel predicate"
+    TEST_CHECK_FALSE MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_PCM), "PCM is not FM"
+    TEST_CHECK_FALSE MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_AM_SYNTH), "AM synth is not FM"
+    TEST_CHECK_FALSE MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_NONE), "None is not FM"
+    TEST_CHECK MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_MELODY), "FM Melody is FM"
+    TEST_CHECK MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_BASSDRUM), "FM Bass Drum is FM"
+    TEST_CHECK MODPlayer_IsFMChannel(__MODPLAYER_INSTRUMENT_FM_HIHAT), "FM HiHat is FM"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "MODPlayer: AM tick progression and decay during playback"

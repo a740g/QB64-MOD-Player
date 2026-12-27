@@ -454,7 +454,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     END IF
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled PSM"
@@ -478,7 +478,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         player.channel(ch).defaultPanning = chPan(ch)
         player.channel(ch).panning = chPan(ch)
         player.channel(ch).channelVolume = chVol(ch)
-        __MODPlayer_SetChannelPanning player, ch, chPan(ch)
+        MODPlayer_SetChannelPanning player, ch, chPan(ch)
         IF chSurround(ch) THEN SoftSynth_SetVoiceSurround player.synth, ch, _TRUE
     NEXT ch
 
@@ -652,7 +652,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
     END IF
     IF restartOrd < player.song.orders THEN player.song.endJumpOrder = restartOrd
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __PSMLoader_LoadIFF = _TRUE
 END FUNCTION
@@ -717,7 +717,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     NEXT i
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled PSM16"
@@ -754,7 +754,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
         player.channel(ch).defaultPanning = chPan
         player.channel(ch).panning = chPan
         player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
-        __MODPlayer_SetChannelPanning player, ch, chPan
+        MODPlayer_SetChannelPanning player, ch, chPan
     NEXT ch
 
     REDIM player.order(0 TO numOrders - 1) AS _UNSIGNED INTEGER
@@ -874,7 +874,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
         StringFile_Seek memFile, patEnd
     NEXT p
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __PSMLoader_LoadMASI16 = _TRUE
 END FUNCTION

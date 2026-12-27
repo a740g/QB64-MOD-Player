@@ -129,6 +129,14 @@ END TYPE
 ''' @param volume Master gain multiplier (0.0 to 1.0).
 DECLARE SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
 
+''' @brief Resamples the chip output, replacing the buffer for FM-only playback or mixing with PCM.
+''' @param opl Opal emulator instance.
+''' @param buffer Single-precision interleaved stereo output buffer.
+''' @param frames Number of stereo frames to render.
+''' @param volume Master gain multiplier (0.0 to 1.0).
+''' @param overwrite _TRUE to overwrite buffer entries directly, _FALSE to accumulate into buffer.
+DECLARE SUB Opal_RenderSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE, overwrite AS _BYTE)
+
 ''' @brief Writes directly to an OPL register.
 ''' @param opl Opal emulator instance.
 ''' @param regNum 9-bit register address (&H000-&H1FF).

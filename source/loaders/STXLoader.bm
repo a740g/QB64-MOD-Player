@@ -66,7 +66,7 @@ FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF _SHL(CLNG(ppChn), 4) + 32 + CLNG(ordNum) * 5 > fileSize THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     DIM isBMod AS _BYTE: isBMod = (magic1 = __STXLOADER_MAGIC_BMOD)
 
@@ -126,7 +126,7 @@ FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(ch).panning = player.channel(ch).defaultPanning
         player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
-        __MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
+        MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
     NEXT ch
 
     ' Read pattern and instrument parapointers
@@ -318,7 +318,7 @@ FUNCTION STXLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         LOOP
     NEXT i
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     STXLoader_LoadFromMemory = _TRUE
 END FUNCTION

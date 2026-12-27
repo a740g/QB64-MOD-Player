@@ -662,20 +662,36 @@ DECLARE SUB MODPlayer_SoloChannel (player AS MODPlayer, soloChannel AS LONG)
 ''' @param player The MOD player instance.
 DECLARE SUB MODPlayer_UnmuteAllChannels (player AS MODPlayer)
 
+''' @brief Calculates BPM for a Scream Tracker 2 tempo byte (speed and tempo factor).
+''' @param speed Ticks per row (high nibble of tempo byte, 1-15).
+''' @param tempoMod Tempo modifier (low nibble of tempo byte, 0-15).
+''' @return BPM value (clamped between 32 and 255).
+DECLARE FUNCTION MODPlayer_CalculateST2BPM (speed AS _UNSIGNED _BYTE, tempoMod AS _UNSIGNED _BYTE) AS _UNSIGNED INTEGER
+
 ''' @brief Resolves a companion instrument file path (.nt / .as) for a module path if one exists.
 ''' @param fileName Path to the module file.
 ''' @return Path to the companion file, or empty string if none exists.
-DECLARE FUNCTION __MODPlayer_FindCompanionFile (fileName AS STRING) AS STRING
+DECLARE FUNCTION MODPlayer_FindCompanionFile (fileName AS STRING) AS STRING
+
+''' @brief Calculates middle-C playback speed in Hertz for a ProTracker finetune nibble.
+''' @param ft Signed finetune nibble (0-15).
+''' @return C2 playback speed in Hertz.
+DECLARE FUNCTION MODPlayer_GetC2Spd (ft AS _UNSIGNED _BYTE) AS _UNSIGNED LONG
+
+''' @brief Determines if a channel or instrument subtype is an OPL FM synthesizer type.
+''' @param subtype Subtype value to test.
+''' @return _TRUE if FM type (melody or drum), _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsFMChannel (subtype AS _UNSIGNED _BYTE) AS _BYTE
 
 ''' @brief Sets an 8-bit channel panning position and updates SoftSynth and OPL stereo balances.
 ''' @param player MOD player instance.
 ''' @param nChannel Channel index (0-based).
 ''' @param panning Panning value (0 = left, 128 = center, 255 = right).
-DECLARE SUB __MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
+DECLARE SUB MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
 
 ''' @brief Resets all song properties to default values for a clean load state.
 ''' @param player MOD player instance.
-DECLARE SUB __MODPlayer_InitializeSong (player AS MODPlayer)
+DECLARE SUB MODPlayer_InitializeSong (player AS MODPlayer)
 
 ''' @brief Loads the period, sine, and invert loop speed tables into memory for use by the MOD player.
-DECLARE SUB __MODPlayer_LoadTables ()
+DECLARE SUB MODPlayer_LoadTables ()

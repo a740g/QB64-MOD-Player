@@ -225,7 +225,7 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     IF numChans > __GDMLOADER_MAX_CHANNELS THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     IF LEN(player.song.caption) = 0 THEN player.song.caption = "Untitled GDM"
@@ -256,7 +256,7 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(ch).panning = panMap(ch)
         player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(ch).isMuted = chMuted(ch)
-        __MODPlayer_SetChannelPanning player, ch, panMap(ch)
+        MODPlayer_SetChannelPanning player, ch, panMap(ch)
     NEXT ch
 
     ' Read orders
@@ -387,7 +387,7 @@ FUNCTION GDMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         END IF
     NEXT i
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     GDMLoader_LoadFromMemory = _TRUE
 END FUNCTION

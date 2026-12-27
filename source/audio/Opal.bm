@@ -86,7 +86,7 @@ DIM __Opal_TablesInitialized AS _BYTE
 ''' @param frames Number of stereo frames to mix.
 ''' @param volume Master gain multiplier (0.0 to 1.0).
 SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
-    __Opal_RenderSamples opl, buffer(), frames, volume, _FALSE
+    Opal_RenderSamples opl, buffer(), frames, volume, _FALSE
 END SUB
 
 ''' @brief Resamples the chip output, replacing the buffer for FM-only playback or mixing with PCM.
@@ -95,7 +95,7 @@ END SUB
 ''' @param frames Number of stereo frames to render.
 ''' @param volume Master gain multiplier (0.0 to 1.0).
 ''' @param overwrite _TRUE to overwrite buffer entries directly, _FALSE to accumulate into buffer.
-SUB __Opal_RenderSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE, overwrite AS _BYTE)
+SUB Opal_RenderSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE, overwrite AS _BYTE)
     CONST __OPAL_MULTIPLIER_16_TO_32! = 1! / 32768!
 
     DIM samples AS _UNSIGNED LONG: samples = frames * 2

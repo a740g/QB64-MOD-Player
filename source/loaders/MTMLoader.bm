@@ -28,7 +28,7 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     ' Initialize the softsynth sample mixer
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
 
-    __MODPlayer_InitializeSong player ' just in case something is playing
+    MODPlayer_InitializeSong player ' just in case something is playing
 
     ' Read the file signature
     player.song.subtype = StringFile_ReadString(memFile, 4) ' read 4 bytes. Last byte is the version
@@ -129,7 +129,7 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         END IF
 
         ' Read finetune
-        player.instrument(i).c2Spd = __MODPlayer_GetC2Spd(StringFile_ReadByte(memFile)) ' convert finetune to c2spd
+        player.instrument(i).c2Spd = MODPlayer_GetC2Spd(StringFile_ReadByte(memFile)) ' convert finetune to c2spd
 
         ' Read volume
         player.instrument(i).volume = StringFile_ReadByte(memFile)
@@ -322,7 +322,7 @@ FUNCTION MTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     NEXT i
 
     ' Load all needed LUTs
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
 
     MTMLoader_LoadFromMemory = _TRUE
 END FUNCTION

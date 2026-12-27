@@ -88,7 +88,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     StringFile_Seek memFile, songEnd
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     player.song.format = MODPLAYER_FORMAT_DSM
@@ -123,7 +123,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
         player.channel(ch).panning = player.channel(ch).defaultPanning
         player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
-        __MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
+        MODPlayer_SetChannelPanning player, ch, player.channel(ch).panning
     NEXT ch
 
     IF numOrders = 0 THEN numOrders = 1
@@ -278,7 +278,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
 
     player.song.patterns = _MAX(patNum, 1)
     player.song.instruments = _MAX(insNum, 1)
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __DSMLoader_LoadDSIK = _TRUE
 END FUNCTION
@@ -334,7 +334,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
     StringFile_Seek memFile, StringFile_GetPosition(memFile) + trackNamesLen
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.caption = songTitle
     player.song.format = MODPLAYER_FORMAT_DSM
@@ -363,7 +363,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
         player.channel(ch).panning = pan(ch)
         player.channel(ch).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(ch).subtype = __MODPLAYER_INSTRUMENT_PCM
-        __MODPlayer_SetChannelPanning player, ch, pan(ch)
+        MODPlayer_SetChannelPanning player, ch, pan(ch)
     NEXT ch
 
     REDIM player.order(0 TO numOrders - 1) AS _UNSIGNED INTEGER
@@ -391,7 +391,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
         player.instrument(s).caption = sName
         player.instrument(s).subtype = __MODPLAYER_INSTRUMENT_PCM
         player.instrument(s).volume = sVol
-        player.instrument(s).c2Spd = __MODPlayer_GetC2Spd(sFt AND &H0F)
+        player.instrument(s).c2Spd = MODPlayer_GetC2Spd(sFt AND &H0F)
         player.instrument(s).length = lenBytes
         player.instrument(s).bytesPerSample = bps
         player.instrument(s).channels = 1
@@ -480,7 +480,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
         END IF
     NEXT s
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     __DSMLoader_LoadDynamicStudio = _TRUE
 END FUNCTION

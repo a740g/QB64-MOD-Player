@@ -88,6 +88,14 @@ DECLARE FUNCTION SoftSynth_IsInitialized (ctx AS SoftSynth) AS _BYTE
 ''' @return _TRUE on success, _FALSE on failure.
 DECLARE FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
 
+''' @brief Finishes queued audio and closes the current output pipe.
+''' @param ctx Synthesizer context.
+DECLARE SUB SoftSynth_ClosePipe (ctx AS SoftSynth)
+
+''' @brief Releases the sample data belonging to the previous song.
+''' @param ctx Synthesizer context.
+DECLARE SUB SoftSynth_ReleaseSounds (ctx AS SoftSynth)
+
 ''' @brief Finalizes the SoftSynth and frees all allocated sound and pipe resources.
 ''' @param ctx Synthesizer context.
 DECLARE SUB SoftSynth_Finalize (ctx AS SoftSynth)
@@ -257,6 +265,11 @@ DECLARE FUNCTION SoftSynth_GetMasterVolume (ctx AS SoftSynth) AS SINGLE
 ''' @param ctx Synthesizer context.
 ''' @return Remaining buffered audio duration in seconds.
 DECLARE FUNCTION SoftSynth_GetBufferedSoundTime (ctx AS SoftSynth) AS DOUBLE
+
+''' @brief Ensures the stereo buffer fits this tick and refreshes its memory view on resize.
+''' @param ctx Synthesizer context.
+''' @param frames Number of stereo frames required in the buffer.
+DECLARE SUB SoftSynth_ResizeBuffer (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
 
 ''' @brief Mixes all active voices into the internal buffer without pushing to the sound pipe.
 ''' @param ctx Synthesizer context.

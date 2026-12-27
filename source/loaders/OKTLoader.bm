@@ -260,7 +260,7 @@ FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     END IF
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.format = MODPLAYER_FORMAT_OKT
     player.song.subtype = "OKTA"
@@ -284,7 +284,7 @@ FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(c).panning = chPan(c)
         player.channel(c).channelVolume = __MODPLAYER_S3M_GLOBAL_VOLUME_MAX
         player.channel(c).subtype = __MODPLAYER_INSTRUMENT_PCM
-        __MODPlayer_SetChannelPanning player, c, chPan(c)
+        MODPlayer_SetChannelPanning player, c, chPan(c)
     NEXT c
 
     REDIM player.order(0 TO numOrders - 1) AS _UNSIGNED INTEGER
@@ -384,7 +384,7 @@ FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         NEXT r
     NEXT p
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
     OKTLoader_LoadFromMemory = _TRUE
 END FUNCTION

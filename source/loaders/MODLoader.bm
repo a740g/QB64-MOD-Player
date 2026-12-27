@@ -110,7 +110,7 @@ FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, com
     ' Initialize the softsynth sample mixer
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
 
-    __MODPlayer_InitializeSong player ' just in case something is playing
+    MODPlayer_InitializeSong player ' just in case something is playing
 
     ' Seek to offset 1080 (438h) in the file and read the file signature if large enough
     IF StringFile_GetSize(memFile) >= 1084 THEN
@@ -263,7 +263,7 @@ FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, com
         player.instrument(i).length = (byte1 * &H100 + byte2) * 2
 
         ' Read finetune
-        player.instrument(i).c2Spd = __MODPlayer_GetC2Spd(StringFile_ReadByte(memFile)) ' convert finetune to c2spd
+        player.instrument(i).c2Spd = MODPlayer_GetC2Spd(StringFile_ReadByte(memFile)) ' convert finetune to c2spd
 
         ' Read volume
         player.instrument(i).volume = StringFile_ReadByte(memFile)
@@ -358,7 +358,7 @@ FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, com
     requiredPatternBytes = player.song.patterns * __MODPLAYER_MOD_S3M_ROWS * player.song.channels * 4
     IF StringFile_GetPosition(memFile) + requiredPatternBytes > StringFile_GetSize(memFile) THEN EXIT FUNCTION
 
-    __MODPlayer_LoadTables ' load all needed LUTs
+    MODPlayer_LoadTables ' load all needed LUTs
 
     DIM AS _UNSIGNED _BYTE byte3, byte4
     DIM AS _UNSIGNED INTEGER a, b, c, period
@@ -540,7 +540,7 @@ FUNCTION MODLoader_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BY
     IF LEN(modBuf) = 0 THEN EXIT FUNCTION
 
     DIM compBuf AS STRING
-    DIM compPath AS STRING: compPath = __MODPlayer_FindCompanionFile(fileName)
+    DIM compPath AS STRING: compPath = MODPlayer_FindCompanionFile(fileName)
     IF LEN(compPath) > 0 THEN compBuf = File_Load(compPath)
 
     MODLoader_LoadFromDisk = MODLoader_LoadWithCompanion(player, modBuf, compBuf)

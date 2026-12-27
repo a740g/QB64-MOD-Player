@@ -84,7 +84,7 @@ FUNCTION C669Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
 
     ' Initialize audio synthesis engine
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     ' Set song title from message line 1 (36 chars)
     player.song.caption = String_MakePrintable(String_ConvertToBStr(MID$(songMessage, 1, 36)))
@@ -325,14 +325,14 @@ FUNCTION C669Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
         ' Panning: alternating Left (0x30 = 48) and Right (0xD0 = 208)
         IF (ch AND 1) = 0 THEN
             player.channel(ch).defaultPanning = 48
-            __MODPlayer_SetChannelPanning player, ch, 48
+            MODPlayer_SetChannelPanning player, ch, 48
         ELSE
             player.channel(ch).defaultPanning = 208
-            __MODPlayer_SetChannelPanning player, ch, 208
+            MODPlayer_SetChannelPanning player, ch, 208
         END IF
     NEXT ch
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
 
     ' Initial playback speed and BPM
     DIM initSpeed AS _UNSIGNED _BYTE: initSpeed = __C669LOADER_DEFAULT_SPEED

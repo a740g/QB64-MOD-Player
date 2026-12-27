@@ -89,8 +89,8 @@ FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
     IF __ST26LOADER_HEADER_SIZE + CLNG(numTrk) * 256& > fileSize THEN EXIT FUNCTION
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
-    __MODPlayer_LoadTables
+    MODPlayer_InitializeSong player
+    MODPlayer_LoadTables
 
     player.song.caption = songTitle
     player.song.format = MODPLAYER_FORMAT_ST26
@@ -118,7 +118,7 @@ FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
             player.channel(j).defaultPanning = 192
         END IF
         player.channel(j).panning = player.channel(j).defaultPanning
-        __MODPlayer_SetChannelPanning player, j, player.channel(j).panning
+        MODPlayer_SetChannelPanning player, j, player.channel(j).panning
     NEXT j
 
     ' Decode unique 64-row tracks

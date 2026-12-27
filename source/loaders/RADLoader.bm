@@ -269,7 +269,7 @@ FUNCTION __RADLoader_LoadV21 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     LOOP
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.comment = descStr
     DIM firstLine AS STRING: firstLine = descStr
@@ -514,7 +514,7 @@ FUNCTION RADLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
 
     ' Initialize synth and song state
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
 
     player.song.comment = descStr
     DIM firstLine AS STRING: firstLine = descStr

@@ -935,7 +935,7 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     LOOP
 
     ' Populate player structures
-    __MODPlayer_InitializeSong player
+    MODPlayer_InitializeSong player
     player.song.caption = songTitle
     player.song.comment = comments
     player.song.format = MODPLAYER_FORMAT_MDL
@@ -986,7 +986,7 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         player.channel(cIdx).mdlFrqEnv = -1
         player.channel(cIdx).mdlFadeout = 65536
         player.channel(cIdx).mdlVolGain = 1.0!
-        __MODPlayer_SetChannelPanning player, cIdx, channelPan(cIdx)
+        MODPlayer_SetChannelPanning player, cIdx, channelPan(cIdx)
     NEXT cIdx
 
     ' Copy parsed VE/PE/FE envelopes
@@ -1243,7 +1243,7 @@ FUNCTION MDLLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         NEXT ch
     NEXT patIdx
 
-    __MODPlayer_LoadTables
+    MODPlayer_LoadTables
     player.initialized = _TRUE
 
     MDLLoader_LoadFromMemory = _TRUE
