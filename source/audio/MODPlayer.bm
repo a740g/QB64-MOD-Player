@@ -797,7 +797,7 @@ SUB __MODPlayer_MixTick (player AS MODPlayer)
     ELSE
         SoftSynth_Render player.synth, frames
         IF player.song.hasFMChannels THEN
-            Opal_MixSamples player.opl, player.synth.soundBuffer(), frames, player.synth.globalVolume * player.song.fmMasterGain
+            Opal_RenderSamples player.opl, player.synth.soundBuffer(), frames, player.synth.globalVolume * player.song.fmMasterGain, _FALSE
         END IF
     END IF
     SoftSynth_PushAudio player.synth

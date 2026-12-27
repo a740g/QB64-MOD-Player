@@ -16,8 +16,8 @@ $VERSIONINFO:OriginalFilename='QB64MODPlayer.exe'
 $VERSIONINFO:ProductName='QB64 MOD Player'
 $VERSIONINFO:Web='https://github.com/a740g'
 $VERSIONINFO:Comments='https://github.com/a740g'
-$VERSIONINFO:FILEVERSION#=3,8,3,0
-$VERSIONINFO:PRODUCTVERSION#=3,8,3,0
+$VERSIONINFO:FILEVERSION#=3,8,4,0
+$VERSIONINFO:PRODUCTVERSION#=3,8,4,0
 $EXEICON:'./QB64MODPlayer.ico'
 
 _DEFINE A-Z AS LONG
@@ -400,7 +400,7 @@ SUB App_OpenFileDialog (clearAndPlay AS _BYTE)
 
     IF clearAndPlay THEN
         OnlineMode = _FALSE
-        Playlist_Clear GlobalPlaylist
+        Playlist_Initialize GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
     END IF
@@ -445,7 +445,7 @@ SUB App_OpenFolderDialog (clearAndPlay AS _BYTE)
 
     IF clearAndPlay THEN
         OnlineMode = _FALSE
-        Playlist_Clear GlobalPlaylist
+        Playlist_Initialize GlobalPlaylist
         SelectedPlaylistItem = 1
         PlaylistScrollOffset = 1
     END IF
@@ -478,7 +478,7 @@ FUNCTION App_GetModLandRandomURL (attempt AS LONG) AS STRING
     DIM fmtDir AS STRING: fmtDir = ModLand_GetFormatDir(fmtIdx)
     IF LEN(fmtDir) = 0 THEN EXIT FUNCTION
 
-    DIM fmtLabel AS STRING: fmtLabel = Online_DecodeURL(LEFT$(fmtDir, LEN(fmtDir) - 1))
+    DIM fmtLabel AS STRING: fmtLabel = _DECODEURL$(LEFT$(fmtDir, LEN(fmtDir) - 1))
 
     IF NOT OnlineModLand.loaded(fmtIdx) THEN
         _TITLE "Online [ModLand] (" + _TOSTR$(attempt) + "/" + _TOSTR$(ONLINE_MAX_RETRIES) + "): Indexing " + fmtLabel + "..."
@@ -738,7 +738,7 @@ SUB App_Initialize ()
     Playlist_Initialize GlobalPlaylist
     DIM bgViewport AS Bounds2f
     Bounds2f_Initialize 2, 9, UI_SCREEN_WIDTH - 1, UI_SCREEN_HEIGHT - 3, bgViewport
-    Background_InitializeEx Bg, bgViewport
+    Background_Initialize Bg, bgViewport
     CurrentView = UI_VIEW_MODE_VISUALIZER
     ResumeView = UI_VIEW_MODE_TRACKER
     TrackerChanOffset = 0

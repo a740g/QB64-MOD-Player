@@ -909,7 +909,7 @@ END SUB
 ''' @param chanStride Total character width per channel column including divider and padding.
 ''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
 ''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
-SUB UI_GetTrackerLayoutEx (visCount AS LONG, patColW AS LONG, chanStride AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+SUB UI_GetTrackerLayout (visCount AS LONG, patColW AS LONG, chanStride AS LONG, outStartX AS LONG, outMatrixW AS LONG)
     DIM safeStride AS LONG: safeStride = _MAX(1, chanStride)
     DIM maxVis AS LONG: maxVis = _CLAMP((UI_TRACKER_GRID_W - patColW - 1) \ safeStride, 1, UI_TRACKER_VISIBLE_CHANNELS)
     DIM clampedVis AS LONG: clampedVis = _CLAMP(visCount, 1, maxVis)
@@ -941,14 +941,6 @@ FUNCTION __UI_DrawChannelScrollHeader (totalChans AS LONG, visibleChans AS LONG,
 
     __UI_DrawChannelScrollHeader = _MIN(visibleChans, totalChans - chanOffset)
 END FUNCTION
-
-''' @brief Computes starting column and total width to center the tracker matrix in cols 3..142.
-''' @param visCount Number of visible channels (1 to UI_TRACKER_VISIBLE_CHANNELS).
-''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
-''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
-SUB UI_GetTrackerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
-    UI_GetTrackerLayoutEx visCount, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, outStartX, outMatrixW
-END SUB
 
 ''' @brief Renders a single centered text label inside a fixed-width cell region.
 ''' @param x Start column.
@@ -1134,7 +1126,7 @@ SUB UI_RenderTracker (player AS MODPlayer, chanOffset AS LONG)
     DIM visCount AS LONG
     visCount = __UI_DrawChannelScrollHeader(totalChans, layout.maxVisibleChans, chanOffset, 10, 78)
     DIM matrixX AS LONG, matrixW AS LONG
-    UI_GetTrackerLayoutEx visCount, layout.patColW, layout.chanStride, matrixX, matrixW
+    UI_GetTrackerLayout visCount, layout.patColW, layout.chanStride, matrixX, matrixW
     DIM div0X AS LONG: div0X = matrixX + layout.patColW
     DIM endDivX AS LONG: endDivX = matrixX + matrixW - 1
     DIM blankRowStr AS STRING: blankRowStr = SPACE$(matrixW)
@@ -1792,7 +1784,7 @@ FUNCTION UI_RenderPlaylist (pl AS Playlist, selectedItem AS LONG, scrollOffset A
     bY = bY + 4
 
     IF TUI_Button(QM_BTN_X, bY, QM_BTN_W, "&Clear Playlist", _FALSE) THEN
-        Playlist_Clear pl
+        Playlist_Initialize pl
     END IF
     bY = bY + 6
 

@@ -30,10 +30,6 @@ END TYPE
 ''' @param pl The Playlist instance to initialize.
 DECLARE SUB Playlist_Initialize (pl AS Playlist)
 
-''' @brief Clears all entries from the playlist.
-''' @param pl The Playlist instance to clear.
-DECLARE SUB Playlist_Clear (pl AS Playlist)
-
 ''' @brief Appends a song file to the playlist.
 ''' @param pl The Playlist instance.
 ''' @param filePath Absolute or relative path to the music file.

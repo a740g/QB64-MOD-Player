@@ -6,7 +6,6 @@
 $INCLUDEONCE
 
 '$INCLUDE:'ModArchive.bi'
-'$INCLUDE:'Online.bi'
 
 ''' @brief Extracts the direct module download URL from a ModArchive HTML page.
 ''' @param html Raw HTML content returned by modarchive.org.
@@ -42,18 +41,4 @@ FUNCTION ModArchive_ExtractDownloadURL (html AS STRING) AS STRING
     LOOP WHILE ampPos > 0
 
     ModArchive_ExtractDownloadURL = url
-END FUNCTION
-
-''' @brief Derives a clean display/save filename from a ModArchive download URL.
-''' @param url Download URL string (e.g. https://api.modarchive.org/downloads.php?moduleid=12345#song.mod).
-''' @return Sanitized filename string.
-FUNCTION ModArchive_GetDisplayName (url AS STRING) AS STRING
-    ModArchive_GetDisplayName = Online_GetDisplayName(url)
-END FUNCTION
-
-''' @brief Checks whether a URL's file extension matches a supported tracker format.
-''' @param url Download URL string (typically ending with #filename.ext).
-''' @return _TRUE if the extension is supported by MODPlayer loaders, _FALSE otherwise.
-FUNCTION ModArchive_IsSupportedURL (url AS STRING) AS _BYTE
-    ModArchive_IsSupportedURL = Online_IsSupportedURL(url)
 END FUNCTION

@@ -1338,24 +1338,6 @@ FUNCTION Opal_IsOPL3 (opl AS Opal) AS _BYTE
 
 ### Opal Audio Generation
 
-#### `Opal_MixSamples`
-
-<!-- markdownlint-disable MD013 -->
-```vb
-SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
-```
-<!-- markdownlint-enable MD013 -->
-
-- **Description**: Renders and accumulates resampled stereo OPL2/OPL3 audio
-  frames directly into an interleaved floating-point output buffer, scaled by
-  `OPAL_DEFAULT_GAIN` and `volume`.
-- **Parameters**:
-  - `opl`: Opal emulator instance.
-  - `buffer()`: Single-precision interleaved stereo output buffer (`L, R, L, R...`).
-  - `frames`: Number of stereo frames to mix.
-  - `volume`: Master gain multiplier (`0.0` to `1.0`).
-
-
 ---
 
 ## Audio Conversion API (`AudioConv.bi`)

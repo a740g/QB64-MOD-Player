@@ -122,13 +122,6 @@ TYPE Opal
     queue(0 TO 4095) AS __OpalQueuedWrite
 END TYPE
 
-''' @brief Renders and mixes synthesized OPL audio frames into a float buffer.
-''' @param opl Opal emulator instance.
-''' @param buffer Single-precision interleaved stereo output buffer.
-''' @param frames Number of stereo frames to mix.
-''' @param volume Master gain multiplier (0.0 to 1.0).
-DECLARE SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
-
 ''' @brief Resamples the chip output, replacing the buffer for FM-only playback or mixing with PCM.
 ''' @param opl Opal emulator instance.
 ''' @param buffer Single-precision interleaved stereo output buffer.

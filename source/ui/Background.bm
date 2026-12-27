@@ -1953,7 +1953,7 @@ END SUB
 ''' @brief Initializes all visual background effects within a specified viewport.
 ''' @param ctx Background context to initialize.
 ''' @param viewport Rectangular viewport defining rendering bounds.
-SUB Background_InitializeEx (ctx AS Background, viewport AS Bounds2f)
+SUB Background_Initialize (ctx AS Background, viewport AS Bounds2f)
     ctx.viewport = viewport
     Bounds2f_Sanitize ctx.viewport
 
@@ -1987,13 +1987,6 @@ SUB Background_InitializeEx (ctx AS Background, viewport AS Bounds2f)
     __Background_InitializeFishtank ctx
 
     Background_SetRandomMode ctx
-END SUB
-
-''' @brief Initializes all visual background effects using full-screen bounds (0, 0) - (_WIDTH, _HEIGHT).
-''' @param ctx Background context to initialize.
-SUB Background_Initialize (ctx AS Background)
-    DIM vp AS Bounds2f
-    Background_InitializeEx ctx, vp ' Background_InitializeEx will sanitize the viewport to full screen if invalid.
 END SUB
 
 ''' @brief Updates and renders the active background effect.

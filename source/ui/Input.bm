@@ -378,11 +378,6 @@ SUB Input_Update ()
     __Input.gp(1).lastStickLY = sLY
 END SUB
 
-''' @brief Alias of Input_Update for compatibility with GlyphUI code.
-SUB Input_Poll ()
-    Input_Update
-END SUB
-
 ''' @brief Returns true if any event is pending (keyboard, mouse, window, or gamepad).
 ''' @return _TRUE if any input event is pending, _FALSE otherwise.
 FUNCTION Input_HasEvent () AS _BYTE
@@ -436,20 +431,6 @@ END SUB
 FUNCTION Input_IsGamepadNavActive () AS _BYTE
     SHARED __Input AS __Input
     Input_IsGamepadNavActive = __Input.gpNavActive
-END FUNCTION
-
-''' @brief Checks if a specific key is currently held down.
-''' @param keyCode QB64-PE key code to test.
-''' @return _TRUE if the key is held down, _FALSE otherwise.
-FUNCTION Input_IsKeyDown (keyCode AS LONG) AS _BYTE
-    Input_IsKeyDown = _KEYDOWN(keyCode)
-END FUNCTION
-
-''' @brief Alias of Input_IsKeyDown for compatibility.
-''' @param keyCode QB64-PE key code to test.
-''' @return _TRUE if the key is held down, _FALSE otherwise.
-FUNCTION Input_IsKeyPressed (keyCode AS LONG) AS _BYTE
-    Input_IsKeyPressed = _KEYDOWN(keyCode)
 END FUNCTION
 
 ''' @brief Returns true if Shift (left or right) is held down.
@@ -548,12 +529,6 @@ END SUB
 FUNCTION Input_GetMouseScrollWheelValue () AS DOUBLE
     SHARED __Input AS __Input
     Input_GetMouseScrollWheelValue = __Input.mse.scrollWheelValue
-END FUNCTION
-
-''' @brief Alias of Input_GetMouseScrollWheelValue.
-''' @return Accumulated scroll wheel delta.
-FUNCTION Input_GetMouseWheel () AS DOUBLE
-    Input_GetMouseWheel = Input_GetMouseScrollWheelValue
 END FUNCTION
 
 ''' @brief Explicitly consumes the accumulated mouse scroll wheel delta for the rest of the frame.

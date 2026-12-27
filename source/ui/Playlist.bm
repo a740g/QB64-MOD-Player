@@ -23,12 +23,6 @@ SUB Playlist_Initialize (pl AS Playlist)
     REDIM pl.shuffleOrder(0 TO 0) AS LONG
 END SUB
 
-''' @brief Clears all entries from the playlist.
-''' @param pl The Playlist instance to clear.
-SUB Playlist_Clear (pl AS Playlist)
-    Playlist_Initialize pl
-END SUB
-
 ''' @brief Appends a song file to the playlist.
 ''' @param pl The Playlist instance.
 ''' @param filePath Absolute or relative path to the music file.

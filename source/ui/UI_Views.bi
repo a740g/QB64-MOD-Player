@@ -144,13 +144,7 @@ DECLARE SUB UI_ComputeTrackerLayout (player AS MODPlayer, outLayout AS UI_Tracke
 ''' @param chanStride Total character width per channel column including divider and padding.
 ''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
 ''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
-DECLARE SUB UI_GetTrackerLayoutEx (visCount AS LONG, patColW AS LONG, chanStride AS LONG, outStartX AS LONG, outMatrixW AS LONG)
-
-''' @brief Computes starting column and total width to center the tracker matrix in cols 3..142.
-''' @param visCount Number of visible channels (1 to UI_TRACKER_VISIBLE_CHANNELS).
-''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
-''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
-DECLARE SUB UI_GetTrackerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+DECLARE SUB UI_GetTrackerLayout (visCount AS LONG, patColW AS LONG, chanStride AS LONG, outStartX AS LONG, outMatrixW AS LONG)
 
 ''' @brief Renders an interactive tracker channel badge with live Mute and Solo indicators.
 ''' @param x Character column.

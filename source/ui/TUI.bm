@@ -124,7 +124,7 @@ END FUNCTION
 FUNCTION __TUI_CheckAccelKey (accelKey AS LONG) AS _BYTE
     SHARED __TUI AS __TUI_Context
     IF accelKey = 0 THEN EXIT FUNCTION
-    IF __TUI_IsInputBlockedByModal THEN EXIT FUNCTION
+    IF TUI_IsInputBlocked THEN EXIT FUNCTION
     IF NOT __TUI.altDown _ORELSE __TUI.ctrlDown THEN EXIT FUNCTION
 
     DIM k AS LONG: k = Input_PeekKeyboardKey
@@ -159,15 +159,6 @@ FUNCTION __TUI_MutedFg (bgCol AS _UNSIGNED LONG) AS LONG
     ELSE
         __TUI_MutedFg = TUI_THEME_MUTED_FG
     END IF
-END FUNCTION
-
-''' @brief Checks if mouse/keyboard interaction is blocked by an active modal dialog.
-''' @return _TRUE if interaction is blocked for the current widget, _FALSE otherwise.
-FUNCTION __TUI_IsInputBlockedByModal () AS _BYTE
-    SHARED __TUI AS __TUI_Context
-    IF NOT __TUI.modalActive THEN EXIT FUNCTION
-    IF __TUI.inModal THEN EXIT FUNCTION
-    __TUI_IsInputBlockedByModal = _TRUE
 END FUNCTION
 
 ''' @brief Accumulates fractional mouse wheel deltas for integer-stepped widgets and returns whole steps to apply.
@@ -208,7 +199,10 @@ END FUNCTION
 ''' @brief Checks whether input for the current widget is blocked by an active modal dialog.
 ''' @return _TRUE if blocked, _FALSE otherwise.
 FUNCTION TUI_IsInputBlocked () AS _BYTE
-    TUI_IsInputBlocked = __TUI_IsInputBlockedByModal
+    SHARED __TUI AS __TUI_Context
+    IF NOT __TUI.modalActive THEN EXIT FUNCTION
+    IF __TUI.inModal THEN EXIT FUNCTION
+    TUI_IsInputBlocked = _TRUE
 END FUNCTION
 
 ''' @brief Returns whether keyboard/gamepad navigation focus is currently active.
@@ -491,7 +485,7 @@ END SUB
 FUNCTION TUI_IsMouseClickedInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __TUI AS __TUI_Context
     IF NOT __TUI.mouseClickedL THEN EXIT FUNCTION
-    IF __TUI_IsInputBlockedByModal THEN EXIT FUNCTION
+    IF TUI_IsInputBlocked THEN EXIT FUNCTION
 
     IF Input_WasMouseButtonClicked(INPUT_MOUSE_BUTTON_LEFT) THEN
         TUI_IsMouseClickedInRect = Input_IsMouseClickInRect(INPUT_MOUSE_BUTTON_LEFT, x1, y1, x2, y2)
@@ -522,7 +516,7 @@ END FUNCTION
 FUNCTION TUI_IsMouseDoubleClickInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
     SHARED __TUI AS __TUI_Context
     IF NOT __TUI.mouseDoubleClickedL THEN EXIT FUNCTION
-    IF __TUI_IsInputBlockedByModal THEN EXIT FUNCTION
+    IF TUI_IsInputBlocked THEN EXIT FUNCTION
 
     IF Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT) THEN
         TUI_IsMouseDoubleClickInRect = Input_IsMouseDoubleClickInRect(INPUT_MOUSE_BUTTON_LEFT, x1, y1, x2, y2)
@@ -634,7 +628,7 @@ FUNCTION TUI_TabBar (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 A
             DIM b AS Bounds2f
             Bounds2f_Set curX, y, curX + tabW - 0.001!, y + 1.999!, b
             DIM isHovered AS _BYTE
-            IF NOT __TUI_IsInputBlockedByModal THEN
+            IF NOT TUI_IsInputBlocked THEN
                 isHovered = Bounds2f_ContainsPoint(b, __TUI.mousePos) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
             END IF
 
@@ -666,7 +660,7 @@ FUNCTION TUI_TabBar (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG, boxX2 A
             END IF
 
             DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
-            IF isFocused _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
+            IF isFocused _ANDALSO NOT TUI_IsInputBlocked THEN
                 IF __TUI.navConfirm THEN
                     IF selectedIdx <> i THEN
                         selectedIdx = i
@@ -1106,7 +1100,7 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
     END IF
 
     DIM canInteract AS _BYTE
-    canInteract = (NOT __TUI_IsInputBlockedByModal) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
+    canInteract = (NOT TUI_IsInputBlocked) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
 
     DIM lvKey AS LONG: lvKey = Input_PeekKeyboardKey
 
@@ -1116,7 +1110,7 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
     DIM isVScrollFocused AS _BYTE: isVScrollFocused = (__TUI.focusedId = thisId + 1)
 
     IF isListFocused _ORELSE isVScrollFocused THEN
-        IF NOT __TUI_IsInputBlockedByModal _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId) THEN
+        IF NOT TUI_IsInputBlocked _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId) THEN
             DIM pageStep AS LONG: pageStep = _MAX(1, visRows - 1)
             SELECT CASE lvKey
                 CASE _KEY_UP, 100208&
@@ -1403,7 +1397,7 @@ FUNCTION TUI_Button (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisabled
     DIM b AS Bounds2f
     Bounds2f_Set x, y, x + w - 0.001!, y + 2.999!, b
     DIM isHovered AS _BYTE
-    IF NOT __TUI_IsInputBlockedByModal THEN
+    IF NOT TUI_IsInputBlocked THEN
         isHovered = Bounds2f_ContainsPoint(b, __TUI.mousePos) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     END IF
 
@@ -1429,7 +1423,7 @@ FUNCTION TUI_Button (x AS LONG, y AS LONG, w AS LONG, text AS STRING, isDisabled
     END IF
 
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
-    IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
+    IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT TUI_IsInputBlocked THEN
         isClicked = _TRUE
         __TUI.navConfirm = _FALSE
         Input_ConsumeKeyboardKey
@@ -1483,7 +1477,7 @@ FUNCTION TUI_ToggleButtonColor (x AS LONG, y AS LONG, w AS LONG, text AS STRING,
     DIM b AS Bounds2f
     Bounds2f_Set x, y, x + w - 0.001!, y + 2.999!, b
     DIM isHovered AS _BYTE
-    IF NOT __TUI_IsInputBlockedByModal THEN
+    IF NOT TUI_IsInputBlocked THEN
         isHovered = Bounds2f_ContainsPoint(b, __TUI.mousePos) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     END IF
 
@@ -1509,7 +1503,7 @@ FUNCTION TUI_ToggleButtonColor (x AS LONG, y AS LONG, w AS LONG, text AS STRING,
     END IF
 
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
-    IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
+    IF isFocused _ANDALSO __TUI.navConfirm _ANDALSO NOT TUI_IsInputBlocked THEN
         isClicked = _TRUE
         __TUI.navConfirm = _FALSE
         Input_ConsumeKeyboardKey
@@ -1583,7 +1577,7 @@ FUNCTION TUI_ProgressBar (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, max
     DIM b AS Bounds2f
     Bounds2f_Set x, y, x + w - 0.001!, y + 0.999!, b
     DIM isHovered AS _BYTE
-    IF NOT __TUI_IsInputBlockedByModal THEN
+    IF NOT TUI_IsInputBlocked THEN
         isHovered = Bounds2f_ContainsPoint(b, __TUI.mousePos) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     END IF
 
@@ -1618,7 +1612,7 @@ FUNCTION TUI_ProgressBar (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, max
 
     ' Keyboard & wheel navigation when hovered or focused
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
-    IF ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT __TUI_IsInputBlockedByModal _ANDALSO maxVal > 0! THEN
+    IF ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT TUI_IsInputBlocked _ANDALSO maxVal > 0! THEN
         DIM pbWheel AS DOUBLE: pbWheel = Input_GetMouseScrollWheelValue
         IF pbWheel <> 0# THEN
             DIM pbSteps AS LONG: pbSteps = __TUI_AccumulateWheelSteps(__TUI.wheelAccumProgress, __TUI.wheelAccumProgressId, thisId, pbWheel, 1#)
@@ -1771,7 +1765,7 @@ FUNCTION TUI_Slider (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal A
     DIM b AS Bounds2f
     Bounds2f_Set x, y, x + w - 0.001!, y + 0.999!, b
     DIM isHovered AS _BYTE
-    IF NOT __TUI_IsInputBlockedByModal THEN
+    IF NOT TUI_IsInputBlocked THEN
         isHovered = Bounds2f_ContainsPoint(b, __TUI.mousePos) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     END IF
 
@@ -1836,7 +1830,7 @@ FUNCTION TUI_Slider (x AS LONG, y AS LONG, w AS LONG, curVal AS SINGLE, minVal A
 
     ' Keyboard & mouse wheel navigation
     DIM isFocused AS _BYTE: isFocused = (__TUI.focusedId = thisId)
-    IF hasRange _ANDALSO ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT __TUI_IsInputBlockedByModal THEN
+    IF hasRange _ANDALSO ((isFocused _ANDALSO __TUI.hasNavFocus) _ORELSE isHovered) _ANDALSO NOT TUI_IsInputBlocked THEN
         DIM slWheel AS DOUBLE: slWheel = Input_GetMouseScrollWheelValue
         IF slWheel <> 0# THEN
             updatedVal = _CLAMP(CDBL(curVal) + slWheel * CDBL(stepSize), CDBL(minVal), CDBL(maxVal))
@@ -2179,7 +2173,7 @@ FUNCTION __TUI_ScrollBarVCore (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, 
     Bounds2f_Set cX, y, cX + cW - 0.001!, y + h - 0.001!, clientB
 
     DIM canInteract AS _BYTE
-    canInteract = (NOT __TUI_IsInputBlockedByModal) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
+    canInteract = (NOT TUI_IsInputBlocked) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     DIM isBarFocusedV AS _BYTE: isBarFocusedV = (__TUI.focusedId = thisId _ANDALSO __TUI.hasNavFocus)
     DIM isBarHovered AS _BYTE: isBarHovered = canInteract _ANDALSO Bounds2f_ContainsPoint(barB, __TUI.mousePos)
     DIM isClientHovered AS _BYTE: isClientHovered = canInteract _ANDALSO (Bounds2f_ContainsPoint(clientB, __TUI.mousePos) _ORELSE isBarFocusedV)
@@ -2418,7 +2412,7 @@ FUNCTION TUI_ScrollBarH (x AS LONG, y AS LONG, w AS LONG, offset AS LONG, pageSi
     Bounds2f_Set x, cY, x + w - 0.001!, cY + cH - 0.001!, clientB
 
     DIM canInteract AS _BYTE
-    canInteract = (NOT __TUI_IsInputBlockedByModal) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
+    canInteract = (NOT TUI_IsInputBlocked) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
     DIM isBarFocusedH AS _BYTE: isBarFocusedH = (__TUI.focusedId = thisId _ANDALSO __TUI.hasNavFocus)
     DIM isBarHovered AS _BYTE: isBarHovered = canInteract _ANDALSO Bounds2f_ContainsPoint(barB, __TUI.mousePos)
     DIM isClientHovered AS _BYTE: isClientHovered = canInteract _ANDALSO (Bounds2f_ContainsPoint(clientB, __TUI.mousePos) _ORELSE isBarFocusedH)

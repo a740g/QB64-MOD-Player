@@ -3014,7 +3014,7 @@ SUB Test_Opal_Lifecycle
         expectedNoise = _SHR(expectedNoise, 1) OR _SHL(bitValue, 22)
     NEXT i
     DIM silentSamples(0 TO 129) AS SINGLE
-    Opal_MixSamples chip, silentSamples(), 65, 1!
+    Opal_RenderSamples chip, silentSamples(), 65, 1!, _FALSE
     TEST_CHECK chip.noise = expectedNoise, "All 36 slots clock the noise generator before rhythm mode is enabled"
     TEST_CASE_END
 END SUB
@@ -3042,7 +3042,7 @@ SUB Test_Opal_SoundGeneration
     DIM hasNonZero AS _BYTE
     DIM i AS LONG
     FOR i = 0 TO 399: samples(i) = 0!: NEXT
-    Opal_MixSamples chip, samples(), 200, 1!
+    Opal_RenderSamples chip, samples(), 200, 1!, _FALSE
     FOR i = 0 TO 199
         leftSample = samples(i * 2)
         rightSample = samples(i * 2 + 1)
@@ -3084,7 +3084,7 @@ SUB Test_Opal_RhythmMode
     DIM hasSound AS _BYTE
     DIM i AS LONG
     FOR i = 0 TO 399: samples(i) = 0!: NEXT
-    Opal_MixSamples chip, samples(), 200, 1!
+    Opal_RenderSamples chip, samples(), 200, 1!, _FALSE
     FOR i = 0 TO 199
         leftSample = samples(i * 2)
         rightSample = samples(i * 2 + 1)
@@ -3103,7 +3103,7 @@ SUB Test_Opal_RhythmMode
     Opal_Write chip, &HBD, &H28
 
     DIM snareSamples(0 TO 1999) AS SINGLE
-    Opal_MixSamples chip, snareSamples(), 1000, 1!
+    Opal_RenderSamples chip, snareSamples(), 1000, 1!, _FALSE
     DIM minSample AS SINGLE, maxSample AS SINGLE
     FOR i = 400 TO 1998 STEP 2
         minSample = _MIN(minSample, snareSamples(i))
@@ -3163,7 +3163,7 @@ SUB Test_Opal_OPL2_OPL3_Modes
     TEST_CHECK_FALSE Opal_IsOPL3(chip), "OPL2 mode restored via reg 0x105"
     TEST_CHECK Opal_GetChipType(chip) = OPAL_CHIP_TYPE_OPL2, "Chip type returned to OPL2"
     DIM modeSamples(0 TO 7) AS SINGLE
-    Opal_MixSamples chip, modeSamples(), 4, 1!
+    Opal_RenderSamples chip, modeSamples(), 4, 1!, _FALSE
     TEST_CHECK chip.op(18).phase > 0, "Bank 1 keeps advancing after a switch to OPL2"
 
     TEST_CASE_END
@@ -3183,7 +3183,7 @@ SUB Test_Opal_OPL2_OPL3_Modes
     TEST_CHECK chip.chan(3).chanType = OPAL_CHANNEL_TYPE_4OP2, "Bank 0 tail uses pair bit 0"
     TEST_CHECK chip.chan(12).chanType = OPAL_CHANNEL_TYPE_4OP2, "Bank 1 tail uses pair bit 3"
     DIM pairSamples(0 TO 31) AS SINGLE
-    Opal_MixSamples chip, pairSamples(), 16, 1!
+    Opal_RenderSamples chip, pairSamples(), 16, 1!, _FALSE
     TEST_CHECK chip.op(0).phase > 0 AND chip.op(0).phase = chip.op(6).phase, "Bank 0 tail follows the lead pitch"
     TEST_CHECK chip.op(18).phase > 0 AND chip.op(18).phase = chip.op(24).phase, "Bank 1 tail follows the lead pitch"
     TEST_CASE_END
@@ -4604,7 +4604,8 @@ END SUB
 ''' @brief Tests for Background.bi starfield, snakes, fireworks, fire, plasma, balls, and matrix routines.
 SUB Test_Background
     DIM bg AS Background
-    Background_Initialize bg
+    DIM defaultVp AS Bounds2f
+    Background_Initialize bg, defaultVp
 
     TEST_CASE_BEGIN "Background: Starfield initialization"
     TEST_CHECK bg.starfield.count = __BACKGROUND_STAR_COUNT, "Starfield star count allocated"
@@ -4674,10 +4675,10 @@ SUB Test_Background
     TEST_CHECK bg.fishtank.fish(1).x > 0!, "Fish 1 coordinates initialized"
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "Background: Configurable Viewport via Background_InitializeEx"
+    TEST_CASE_BEGIN "Background: Configurable Viewport via Background_Initialize"
     DIM customVp AS Bounds2f
     Bounds2f_Initialize 10!, 12!, 90!, 50!, customVp
-    Background_InitializeEx bg, customVp
+    Background_Initialize bg, customVp
     TEST_CHECK bg.viewport.lt.x = 10! AND bg.viewport.lt.y = 12!, "Viewport left-top set correctly"
     TEST_CHECK bg.viewport.rb.x = 90! AND bg.viewport.rb.y = 50!, "Viewport right-bottom set correctly"
     TEST_CHECK Bounds2f_GetWidth(bg.viewport) = 80!, "Viewport width is 80"
@@ -4690,7 +4691,7 @@ SUB Test_Background
     ' Test Tab Page Client Area exact viewport (Cols 2..143, Rows 9..87)
     DIM clientVp AS Bounds2f
     Bounds2f_Initialize 2!, 9!, 143!, 87!, clientVp
-    Background_InitializeEx bg, clientVp
+    Background_Initialize bg, clientVp
     TEST_CHECK bg.viewport.lt.x = 2! AND bg.viewport.lt.y = 9!, "Tab client area left-top is (2, 9)"
     TEST_CHECK bg.viewport.rb.x = 143! AND bg.viewport.rb.y = 87!, "Tab client area right-bottom is (143, 87)"
     TEST_CHECK Bounds2f_GetDiscreteWidth(bg.viewport) = 142!, "Tab client area discrete width is exactly 142 cols"
@@ -4700,7 +4701,7 @@ SUB Test_Background
     TEST_CASE_END
 
     TEST_CASE_BEGIN "Background: Unified context and mode cycling"
-    Background_Initialize bg
+    Background_Initialize bg, defaultVp
     TEST_CHECK bg.mode >= BACKGROUND_MODE_FIRST AND bg.mode <= BACKGROUND_MODE_LAST, "Random mode within valid range"
     TEST_CHECK bg.viewport.rb.x > 0! AND bg.viewport.rb.y > 0!, "Default viewport initialized"
 
@@ -6628,7 +6629,7 @@ SUB Test_Playlist
     TEST_CHECK pl.count = 1, "Count is 1 after add"
     TEST_CHECK pl.currentIndex = 1, "CurrentIndex is 1 after initial add"
 
-    Playlist_Clear pl
+    Playlist_Initialize pl
     TEST_CHECK pl.count = 0, "Count is 0 after clear"
     TEST_CHECK pl.currentIndex = 0, "CurrentIndex is 0 after clear"
     TEST_CASE_END
@@ -6763,7 +6764,7 @@ SUB Test_Playlist
     TEST_CHECK pl.count = 1099, "Count reduced to 1099"
     TEST_CHECK pl.entries(500).fileName = "tune501.mod", "Item 501 shifted to 500"
 
-    Playlist_Clear pl
+    Playlist_Initialize pl
     TEST_CHECK pl.count = 0, "Playlist cleared"
     TEST_CHECK UBOUND(pl.entries) = 0, "Entries array reset to 0"
     TEST_CHECK UBOUND(pl.shuffleOrder) = 0, "ShuffleOrder array reset to 0"
@@ -6788,7 +6789,7 @@ SUB Test_Playlist
     TEST_CHECK pl.entries(3).fileName = "new1.mod", "Appended item at index 3"
 
     ' Simulate Clear & Play: clearing then adding multi-selected files
-    Playlist_Clear pl
+    Playlist_Initialize pl
     TEST_CHECK pl.count = 0, "Playlist cleared"
     DIM clearPlayFiles(0 TO 1) AS STRING
     clearPlayFiles(0) = "fresh1.mod": clearPlayFiles(1) = "fresh2.mod"
@@ -6920,8 +6921,8 @@ SUB Test_Online
     TEST_CHECK ModArchive_ExtractDownloadURL(htmlAmp) = "https://api.modarchive.org/downloads.php?moduleid=7&foo=1#a.mod", "Unescapes &amp; entity"
 
     TEST_CHECK ModArchive_ExtractDownloadURL("<html>no link here</html>") = "", "Returns empty string when no download URL exists"
-    TEST_CHECK ModArchive_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=2#test.s3m"), "Delegate accepts .s3m"
-    TEST_CHECK ModArchive_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=3#demo.amf") = "demo.amf", "Delegate display name matches"
+    TEST_CHECK Online_IsSupportedURL("https://api.modarchive.org/downloads.php?moduleid=2#test.s3m"), "Delegate accepts .s3m"
+    TEST_CHECK Online_GetDisplayName("https://api.modarchive.org/downloads.php?moduleid=3#demo.amf") = "demo.amf", "Delegate display name matches"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "ModLand: Directory/file parsing, list indexing, and companion detection"
@@ -7239,23 +7240,23 @@ SUB Test_UI_Views
 
     TEST_CASE_BEGIN "UI_Views: Tracker Layout Geometry"
     DIM tStartX AS LONG, tWidth AS LONG
-    UI_GetTrackerLayout 8, tStartX, tWidth
+    UI_GetTrackerLayout 8, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, tStartX, tWidth
     TEST_CHECK tWidth = 140, "8-channel tracker width matches scrollbar width 140"
     TEST_CHECK tStartX = 3, "8-channel tracker starts at col 3 (cols 3..142)"
 
-    UI_GetTrackerLayout 4, tStartX, tWidth
+    UI_GetTrackerLayout 4, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, tStartX, tWidth
     TEST_CHECK tWidth = 76, "4-channel tracker width is 76"
     TEST_CHECK tStartX = 35, "4-channel tracker centers symmetrically at col 35"
 
-    UI_GetTrackerLayout 6, tStartX, tWidth
+    UI_GetTrackerLayout 6, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, tStartX, tWidth
     TEST_CHECK tWidth = 108, "6-channel tracker width is 108"
     TEST_CHECK tStartX = 19, "6-channel tracker centers symmetrically at col 19"
 
-    UI_GetTrackerLayout 0, tStartX, tWidth
+    UI_GetTrackerLayout 0, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, tStartX, tWidth
     TEST_CHECK tWidth = 28, "Zero channels clamped to 1 channel (width 28)"
     TEST_CHECK tStartX = 59, "Clamped 1-channel tracker centers at col 59"
 
-    UI_GetTrackerLayout 12, tStartX, tWidth
+    UI_GetTrackerLayout 12, UI_TRACKER_PATCOL_W, UI_TRACKER_CHAN_STRIDE, tStartX, tWidth
     TEST_CHECK tWidth = 140, "12 channels clamped to 8 visible channels"
     TEST_CHECK tStartX = 3, "Clamped 8-channel tracker starts at col 3"
     TEST_CASE_END
@@ -7419,7 +7420,7 @@ SUB Test_UI_Views
     lp.song.hasVolumeColumn = _FALSE: lp.song.hasSecondaryEffect = _FALSE: lp.song.hasRiffs = _FALSE
     UI_ComputeTrackerLayout lp, tl
     TEST_CHECK tl.maxVisibleChans = 8 AND tl.volColX = -1 AND tl.fx2ColX = -1 AND tl.instDigits = 2, "Base layout: 8 ch, no VOL, no FX2"
-    UI_GetTrackerLayoutEx tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
+    UI_GetTrackerLayout tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
     TEST_CHECK tw = 140 AND tx = 3, "Base 8-ch fills exact 140 cols"
 
     ' Volume column (S3M/STM/STX/PTM/DSM/AMF/FAR/RAD1)
@@ -7441,7 +7442,7 @@ SUB Test_UI_Views
     lp.song.instruments = 255: lp.song.hasVolumeColumn = _TRUE: lp.song.hasSecondaryEffect = _TRUE
     UI_ComputeTrackerLayout lp, tl
     TEST_CHECK tl.maxVisibleChans = 5 AND tl.instDigits = 3 AND tl.volColX > 0 AND tl.fx2ColX > 0, "MDL layout: 5 ch, 3-digit INS, VOL + FX2"
-    UI_GetTrackerLayoutEx tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
+    UI_GetTrackerLayout tl.maxVisibleChans, tl.patColW, tl.chanStride, tx, tw
     TEST_CHECK tw = 140 AND tx = 3, "MDL 5-ch fills exact 140 cols"
 
     ' Verify real PSM MASI vs PS16 differ in secondary effect capability
@@ -7495,7 +7496,7 @@ SUB Test_UI_Views
     TUI_End
     DIM bLay AS UI_TrackerFormatLayout, bX AS LONG, bW AS LONG
     UI_ComputeTrackerLayout bp, bLay
-    UI_GetTrackerLayoutEx 4, bLay.patColW, bLay.chanStride, bX, bW
+    UI_GetTrackerLayout 4, bLay.patColW, bLay.chanStride, bX, bW
     TEST_CHECK SCREEN(13, bX + bLay.patColW, 0) = 179, "Blank row above row 0 keeps leading channel divider"
     TEST_CHECK CHR$(SCREEN(13, bX + bLay.patColW + 2, 0)) = "-", "Blank row above row 0 draws dim --- note placeholder"
     TEST_CHECK SCREEN(13, bX + bW - 1, 0) = 179, "Blank row above row 0 keeps closing channel divider"

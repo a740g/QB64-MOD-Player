@@ -190,9 +190,6 @@ CONST INPUT_GAMEPAD_AXIS_DEADZONE_DEFAULT# = 0.20#
 ''' Run this once per frame in the main application loop.
 DECLARE SUB Input_Update ()
 
-''' @brief Alias of Input_Update for compatibility with GlyphUI code.
-DECLARE SUB Input_Poll ()
-
 ''' @brief Returns true if any event is pending (keyboard, mouse, window, or gamepad).
 ''' @return _TRUE if any input event is pending, _FALSE otherwise.
 DECLARE FUNCTION Input_HasEvent () AS _BYTE
@@ -214,16 +211,6 @@ DECLARE SUB Input_ConsumeNav ()
 ''' @brief Returns true if gamepad navigation input fired this frame.
 ''' @return _TRUE if gamepad navigation was triggered, _FALSE otherwise.
 DECLARE FUNCTION Input_IsGamepadNavActive () AS _BYTE
-
-''' @brief Checks if a specific key is currently held down.
-''' @param keyCode QB64-PE key code to test.
-''' @return _TRUE if the key is held down, _FALSE otherwise.
-DECLARE FUNCTION Input_IsKeyDown (keyCode AS LONG) AS _BYTE
-
-''' @brief Alias of Input_IsKeyDown for compatibility.
-''' @param keyCode QB64-PE key code to test.
-''' @return _TRUE if the key is held down, _FALSE otherwise.
-DECLARE FUNCTION Input_IsKeyPressed (keyCode AS LONG) AS _BYTE
 
 ''' @brief Returns true if Shift (left or right) is held down.
 ''' @return _TRUE if Shift is held down, _FALSE otherwise.
@@ -282,10 +269,6 @@ DECLARE SUB Input_GetMouseDeltaXY (dx AS SINGLE, dy AS SINGLE)
 ''' @brief Returns the accumulated mouse scroll wheel delta for the frame.
 ''' @return Accumulated scroll wheel delta.
 DECLARE FUNCTION Input_GetMouseScrollWheelValue () AS DOUBLE
-
-''' @brief Alias of Input_GetMouseScrollWheelValue.
-''' @return Accumulated scroll wheel delta.
-DECLARE FUNCTION Input_GetMouseWheel () AS DOUBLE
 
 ''' @brief Explicitly consumes the accumulated mouse scroll wheel delta for the rest of the frame.
 DECLARE SUB Input_ConsumeMouseScrollWheel ()

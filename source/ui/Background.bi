@@ -216,11 +216,7 @@ END TYPE
 ''' @brief Initializes all visual background effects within a specified viewport.
 ''' @param ctx Background context to initialize.
 ''' @param viewport Rectangular viewport defining rendering bounds.
-DECLARE SUB Background_InitializeEx (ctx AS Background, viewport AS Bounds2f)
-
-''' @brief Initializes all visual background effects using full-screen bounds (0, 0) - (_WIDTH, _HEIGHT).
-''' @param ctx Background context to initialize.
-DECLARE SUB Background_Initialize (ctx AS Background)
+DECLARE SUB Background_Initialize (ctx AS Background, viewport AS Bounds2f)
 
 ''' @brief Updates and renders the active background effect.
 ''' @param ctx Background context.
