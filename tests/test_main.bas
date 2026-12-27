@@ -5487,23 +5487,33 @@ SUB Test_TUI
     NEXT itemI
     DIM listMask(1 TO 1) AS _BYTE
     DIM listOpts AS TUI_ListOptions
-    listOpts.hoverSelect = _TRUE
     listOpts.gapWidth = 1
 
     DIM listSel AS LONG: listSel = 1
     DIM listScroll AS LONG: listScroll = 1
     DIM listHScroll AS LONG: listHScroll = 1
 
-    ' Click row 2 inside list: list placed at (10, 5), width 25, height 5
-    ' Row 0 is y=5 (item 1), row 1 is y=6 (item 2)
+    ' Test 1: Single-click on row 2 selects and focuses without activating (Windows standard)
+    ' List placed at (10, 5), width 25, height 5 -> row 0 is y=5 (item 1), row 1 is y=6 (item 2)
     Vector2f_Set 15!, 6!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
 
     DIM activatedItem AS LONG
     activatedItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
-    TEST_CHECK activatedItem = 2, "TUI_ListView activates clicked item index 2"
-    TEST_CHECK listSel = 2, "Selected index updated to 2"
+    TEST_CHECK activatedItem = 0, "TUI_ListView single-click does NOT activate item"
+    TEST_CHECK listSel = 2, "Single-click updates selected index to 2"
+    TEST_CHECK __TUI.focusedId = 1, "Single-click grants focus to list"
     TEST_CHECK __TUI.widgetCount = 2, "TUI_ListView registered with composite widgets"
+    TUI_End
+
+    ' Test 1b: Double-click on row 2 activates item index 2
+    TUI_Begin
+    Vector2f_Set 15!, 6!, __TUI.mousePos
+    __TUI.mouseClickedL = _TRUE
+    __TUI.mouseDoubleClickedL = _TRUE
+    activatedItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
+    TEST_CHECK activatedItem = 2, "TUI_ListView double-click activates item index 2"
+    TEST_CHECK NOT __TUI.mouseDoubleClickedL, "TUI_ListView consumes double-click event"
     TUI_End
 
     ' Test 2: Scrollbar Down Arrow press advances once and release does NOT double-step
@@ -5548,7 +5558,8 @@ SUB Test_TUI
     TEST_CHECK listScroll = 1, "Scrollbar up arrow release does not double-step"
     TUI_End
 
-    ' Test 4: Forgiving scrollbar thumb drag drifting horizontally outside list hitbox
+    ' Test 4: Forgiving scrollbar thumb drag moves viewport only without dragging selectedIdx
+    listSel = 1
     TUI_Begin
     ' Mouse at column 0 (far left, outside list), row 9 (bottom). activeId=2 (scrollbar widget), activePart=4
     Vector2f_Set 0!, 9!, __TUI.mousePos
@@ -5558,33 +5569,42 @@ SUB Test_TUI
     DIM dragItem AS LONG
     dragItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 4, "Forgiving scrollbar drag advances scrollOffset to maxScroll (4) despite drifting outside hitbox"
+    TEST_CHECK listSel = 1, "Scrollbar drag leaves selectedIdx untouched (Windows standard)"
     TEST_CHECK dragItem = 0, "Scrollbar drag does not activate list items"
     TUI_End
 
-    ' Test 5: Mouse hover updates selection without activating
+    ' Test 5: Mouse hover does NOT change selection and does NOT accept arrow keys when unfocused
     TUI_Begin
     Vector2f_Set 15!, 7!, __TUI.mousePos ' Row 2 is item 3 (scrollOffset is 1, row 2 is 5+2=7)
+    __TUI.focusedId = 0
+    __TUI.hasNavFocus = _FALSE
     listScroll = 1
     listSel = 1
+    __Input.kbdKeyCode = _KEY_DOWN
     DIM hovItem AS LONG
     hovItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
-    TEST_CHECK listSel = 3, "Hover over row updates selected index to 3"
+    TEST_CHECK listSel = 1, "Hover and unfocused Down arrow do NOT change selection"
+    TEST_CHECK Input_PeekKeyboardKey = _KEY_DOWN, "Unfocused ListView leaves Down arrow key intact"
     TEST_CHECK hovItem = 0, "Hover alone does not activate item"
+    Input_ConsumeKeyboardKey
     TUI_End
 
-    ' Test 6: Keyboard navigation moves selection within viewport first, then scrolls
+    ' Test 6: Focused ListView keyboard navigation moves selection within viewport first, then scrolls
     TUI_Begin
-    Vector2f_Set 15!, 5!, __TUI.mousePos ' Mouse inside list bounds
+    Vector2f_Set 0!, 0!, __TUI.mousePos ' Mouse away; list retains focus after click
+    __TUI.focusedId = 1
+    __TUI.hasNavFocus = _FALSE
     listSel = 1
     listScroll = 1
     __Input.kbdKeyCode = _KEY_DOWN
     DIM kdItem AS LONG: kdItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
-    TEST_CHECK listSel = 2, "Down arrow moves selection within viewport to 2"
+    TEST_CHECK listSel = 2, "Down arrow moves selection on focused list even without Tab nav focus"
     TEST_CHECK listScroll = 1, "Viewport does not scroll while selection remains visible"
     TEST_CHECK kdItem = 0, "Down arrow does not activate item"
     TUI_End
     TUI_Begin
-    Vector2f_Set 15!, 5!, __TUI.mousePos
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.focusedId = 1
     listSel = 5
     listScroll = 1
     __Input.kbdKeyCode = _KEY_DOWN
@@ -5593,14 +5613,15 @@ SUB Test_TUI
     TEST_CHECK listScroll = 2, "Viewport scrolls down to 2 when selection exits bottom"
     TUI_End
 
-    ' Test 7: Enter key activates selected item
+    ' Test 7: Enter key activates selected item when list is focused (ignores hovered row)
     TUI_Begin
-    Vector2f_Set 15!, 6!, __TUI.mousePos ' Hover over row 2 (item 2)
+    Vector2f_Set 15!, 6!, __TUI.mousePos ' Hover over row 2 (item 2), selected is 1
+    __TUI.focusedId = 1
     listSel = 1
     listScroll = 1
     __Input.kbdKeyCode = INPUT_KEY_ENTER
     DIM enterItem AS LONG: enterItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
-    TEST_CHECK enterItem = 2, "Enter key activates selected item index 2"
+    TEST_CHECK enterItem = 1, "Enter key activates selected item index 1 (not hovered row 2)"
     TUI_End
 
     ' Test 8: Bottom visible row selected must not bleed selection background onto scrollbar
@@ -6016,7 +6037,6 @@ SUB Test_TUI
     DIM dummyItems(1 TO 2) AS STRING: dummyItems(1) = "Item 1": dummyItems(2) = "Item 2"
     DIM dummyMaskM(1 TO 1) AS _BYTE
     DIM dummyOptsM AS TUI_ListOptions
-    dummyOptsM.hoverSelect = _TRUE
     dummyOptsM.gapWidth = 1
     DIM modalTestSel AS LONG: modalTestSel = 1
     DIM modalTestScroll AS LONG: modalTestScroll = 1
@@ -6132,25 +6152,26 @@ SUB Test_TUI
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Wheel delta consumed after V-scrollbar handles it"
     TUI_End
 
-    ' 6. TUI_ListView navigates even when totalItems <= h and respects hoverSelect = FALSE
+    ' 6. Focused TUI_ListView navigates even when totalItems <= h and ignores hover
     DIM shortItems(1 TO 3) AS STRING
     shortItems(1) = "Alpha": shortItems(2) = "Beta": shortItems(3) = "Gamma"
     DIM shortMask(1 TO 3) AS _BYTE
     DIM lvOpts AS TUI_ListOptions
-    lvOpts.hoverSelect = _FALSE
     lvOpts.gapWidth = 0
     DIM lvSel AS LONG: lvSel = 1
     DIM lvScr AS LONG: lvScr = 1
     DIM lvHScr AS LONG: lvHScr = 1
     TUI_Begin
     Vector2f_Set 12!, 7!, __TUI.mousePos ' Hover row 3 (Gamma)
+    __TUI.focusedId = 1
     __Input.kbdKeyCode = _KEY_DOWN
     DIM lvAct AS LONG: lvAct = TUI_ListView(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
-    TEST_CHECK lvSel = 2, "ListView Down moves selection even when totalItems <= h and ignores hover when hoverSelect=FALSE"
+    TEST_CHECK lvSel = 2, "Focused ListView Down moves selection even when totalItems <= h and ignores hover"
     TEST_CHECK lvAct = 0, "Down arrow does not activate list item"
     TUI_End
     TUI_Begin
     Vector2f_Set 12!, 7!, __TUI.mousePos
+    __TUI.focusedId = 1
     __Input.kbdKeyCode = _KEY_END
     lvAct = TUI_ListView(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
     TEST_CHECK lvSel = 3, "ListView End jumps to last item when totalItems <= h"
@@ -6490,6 +6511,55 @@ SUB Test_TUI
     _SOURCE acOldSrc
     _DEST acOldDest
     _FREEIMAGE acScr
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "Input: Mouse Double-Click Detection"
+    Input_SetMouseDoubleClickTime 0
+    TEST_CHECK Input_GetMouseDoubleClickTime = 500, "Default double-click time is 500 ms (Win32 standard)"
+    Input_SetMouseDoubleClickTime 10
+    TEST_CHECK Input_GetMouseDoubleClickTime = 50, "Double-click time clamps minimum to 50 ms"
+    Input_SetMouseDoubleClickTime 0
+    Input_SetMouseDoubleClickTolerance 1#, 0#
+
+    ' Reset button state cleanly
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).hasPrevClick = _FALSE
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasDoubleClicked = _FALSE
+
+    ' Click 1 at t=1000, (15, 6)
+    Vector2f_Set 15!, 6!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 15!, 6!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 1000
+    TEST_CHECK NOT Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "First click is not a double-click"
+
+    ' Click 2 at t=1300, (16, 6) -> within 500 ms and 1-col horizontal tolerance on same row
+    Vector2f_Set 16!, 6!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 16!, 6!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 1300
+    TEST_CHECK Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "Second click within 500 ms and 1 col fires double-click"
+    TEST_CHECK Input_IsMouseDoubleClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 6!, 20!, 6.999!), "Double-click inside row rect matches"
+    TEST_CHECK NOT Input_IsMouseDoubleClickInRect(INPUT_MOUSE_BUTTON_LEFT, 10!, 7!, 20!, 7.999!), "Double-click rejects different row rect"
+
+    ' Click 3 (triple-click) at t=1450 starts a fresh pair (does not fire again)
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 1450
+    TEST_CHECK NOT Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "Triple-click does not fire a second double-click"
+
+    ' Click 4 past 500 ms window (1450 + 600 = 2050) does not fire
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 2050
+    TEST_CHECK NOT Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "Click after 500 ms window does not fire double-click"
+
+    ' Click 5 within 500 ms but different row (y=7 vs y=6) does not fire
+    Vector2f_Set 16!, 7!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).downPosition
+    Vector2f_Set 16!, 7!, __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).upPosition
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 2200
+    TEST_CHECK NOT Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "Click on adjacent row does not fire double-click"
+
+    ' Click 6 matches click 5 -> fires and consume clears it
+    __Input_RecordMouseClick INPUT_MOUSE_BUTTON_LEFT, 2400
+    TEST_CHECK Input_GetMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "GetMouseButtonDoubleClicked returns TRUE once"
+    TEST_CHECK NOT Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT), "GetMouseButtonDoubleClicked consumes flag"
+
+    ' Clean up
+    __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).hasPrevClick = _FALSE
     TEST_CASE_END
 END SUB
 

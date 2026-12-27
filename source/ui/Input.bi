@@ -161,6 +161,9 @@ CONST INPUT_MOUSE_BUTTON_7& = 7&
 CONST INPUT_MOUSE_BUTTON_8& = 8&
 CONST INPUT_MOUSE_BUTTON_FIRST& = INPUT_MOUSE_BUTTON_1
 CONST INPUT_MOUSE_BUTTON_LAST& = INPUT_MOUSE_BUTTON_8
+CONST INPUT_MOUSE_DOUBLE_CLICK_MS& = 500& ' Default Win32 GetDoubleClickTime() interval
+CONST INPUT_MOUSE_DOUBLE_CLICK_TOL_X# = 1# ' Horizontal tolerance in mouse units (text cols)
+CONST INPUT_MOUSE_DOUBLE_CLICK_TOL_Y# = 0# ' Vertical tolerance in mouse units (exact text row)
 
 ' Gamepad Button Constants (Standard 10-Button Layout)
 CONST INPUT_GAMEPAD_BUTTON_A& = 1&
@@ -324,6 +327,48 @@ DECLARE SUB Input_ConsumeMouseButtonClick (button AS LONG)
 ''' @brief Explicitly consumes the mouse button pressed flag.
 ''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
 DECLARE SUB Input_ConsumeMouseButtonPress (button AS LONG)
+
+''' @brief Checks if a mouse button was double-clicked during this frame.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+DECLARE FUNCTION Input_WasMouseButtonDoubleClicked (button AS LONG) AS _BYTE
+
+''' @brief Checks if a mouse button was double-clicked during this frame and consumes the flag.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+DECLARE FUNCTION Input_GetMouseButtonDoubleClicked (button AS LONG) AS _BYTE
+
+''' @brief Explicitly consumes the mouse button double-clicked flag.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+DECLARE SUB Input_ConsumeMouseButtonDoubleClick (button AS LONG)
+
+''' @brief Sets the maximum interval in milliseconds between clicks for a double-click (clamped 50..5000 ms).
+''' @param ms Double-click interval in milliseconds (0 resets to default 500 ms).
+DECLARE SUB Input_SetMouseDoubleClickTime (ms AS LONG)
+
+''' @brief Returns the configured double-click interval in milliseconds.
+''' @return Double-click interval in milliseconds.
+DECLARE FUNCTION Input_GetMouseDoubleClickTime () AS LONG
+
+''' @brief Sets the spatial tolerance around the first click for double-click detection.
+''' @param tolX Maximum horizontal delta between clicks.
+''' @param tolY Maximum vertical delta between clicks.
+DECLARE SUB Input_SetMouseDoubleClickTolerance (tolX AS DOUBLE, tolY AS DOUBLE)
+
+''' @brief Tests if a mouse button was double-clicked inside a rectangular region.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @param x1 First corner X coordinate.
+''' @param y1 First corner Y coordinate.
+''' @param x2 Opposite corner X coordinate.
+''' @param y2 Opposite corner Y coordinate.
+''' @return _TRUE if both clicks occurred inside the rectangle within the double-click window.
+DECLARE FUNCTION Input_IsMouseDoubleClickInRect (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
+
+''' @brief Tests if a mouse button was double-clicked inside a Bounds2f region.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @param bounds Bounding rectangle to test.
+''' @return _TRUE if double-clicked inside bounds, _FALSE otherwise.
+DECLARE FUNCTION Input_IsMouseDoubleClickInBounds (button AS LONG, bounds AS Bounds2f) AS _BYTE
 
 ''' @brief Gets the position where the mouse button was pressed down.
 ''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).

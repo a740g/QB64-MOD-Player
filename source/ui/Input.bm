@@ -15,6 +15,11 @@ TYPE __Input_MouseButtonState
     isDown AS _BYTE
     wasPressed AS _BYTE
     wasClicked AS _BYTE
+    wasDoubleClicked AS _BYTE
+    hasPrevClick AS _BYTE
+    prevClickTime AS _INTEGER64
+    prevClickPosition AS Vector2f
+    doubleClickStartPosition AS Vector2f
     downPosition AS Vector2f
     upPosition AS Vector2f
     clickedBounds AS Bounds2f
@@ -31,6 +36,9 @@ TYPE __Input_MouseEvent
     deltaX AS DOUBLE
     deltaY AS DOUBLE
     scrollWheelValue AS DOUBLE
+    doubleClickTimeMs AS LONG
+    doubleClickTolX AS DOUBLE
+    doubleClickTolY AS DOUBLE
     button(INPUT_MOUSE_BUTTON_FIRST TO INPUT_MOUSE_BUTTON_LAST) AS __Input_MouseButtonState
 END TYPE
 
@@ -124,6 +132,45 @@ FUNCTION __Input_EvalNavRepeat (isHeld AS _BYTE, wasHeld AS _BYTE, nextTick AS _
     END IF
 END FUNCTION
 
+''' @brief Ensures double-click threshold defaults are initialized when callers bypass Input_Update.
+SUB __Input_EnsureMouseDefaults ()
+    SHARED __Input AS __Input
+    IF __Input.mse.doubleClickTimeMs <= 0 THEN
+        __Input.mse.doubleClickTimeMs = INPUT_MOUSE_DOUBLE_CLICK_MS
+        __Input.mse.doubleClickTolX = INPUT_MOUSE_DOUBLE_CLICK_TOL_X
+        __Input.mse.doubleClickTolY = INPUT_MOUSE_DOUBLE_CLICK_TOL_Y
+    END IF
+END SUB
+
+''' @brief Records a mouse button click release and flags a double-click if it matches the previous click.
+''' @param button Mouse button index (INPUT_MOUSE_BUTTON_FIRST..INPUT_MOUSE_BUTTON_LAST).
+''' @param nowTick Millisecond tick timestamp of the release event.
+SUB __Input_RecordMouseClick (button AS LONG, nowTick AS _INTEGER64)
+    SHARED __Input AS __Input
+    IF button < INPUT_MOUSE_BUTTON_FIRST _ORELSE button > INPUT_MOUSE_BUTTON_LAST THEN EXIT SUB
+    __Input_EnsureMouseDefaults
+
+    DIM upX AS DOUBLE: upX = __Input.mse.button(button).upPosition.x
+    DIM upY AS DOUBLE: upY = __Input.mse.button(button).upPosition.y
+
+    IF __Input.mse.button(button).hasPrevClick THEN
+        DIM elapsed AS _INTEGER64: elapsed = nowTick - __Input.mse.button(button).prevClickTime
+        DIM dx AS DOUBLE: dx = ABS(upX - __Input.mse.button(button).prevClickPosition.x)
+        DIM dy AS DOUBLE: dy = ABS(upY - __Input.mse.button(button).prevClickPosition.y)
+        IF elapsed >= 0 _ANDALSO elapsed <= __Input.mse.doubleClickTimeMs _ANDALSO dx <= __Input.mse.doubleClickTolX _ANDALSO dy <= __Input.mse.doubleClickTolY THEN
+            __Input.mse.button(button).wasDoubleClicked = _TRUE
+            __Input.mse.button(button).doubleClickStartPosition = __Input.mse.button(button).prevClickPosition
+            __Input.mse.button(button).hasPrevClick = _FALSE
+            EXIT SUB
+        END IF
+    END IF
+
+    __Input.mse.button(button).wasDoubleClicked = _FALSE
+    __Input.mse.button(button).hasPrevClick = _TRUE
+    __Input.mse.button(button).prevClickTime = nowTick
+    __Input.mse.button(button).prevClickPosition = __Input.mse.button(button).upPosition
+END SUB
+
 ''' @brief Updates input manager internals, polling keyboard, mouse, gamepads, and window events.
 ''' Run this once per frame in the main application loop.
 SUB Input_Update ()
@@ -149,6 +196,7 @@ SUB Input_Update ()
             END IF
         NEXT dIdx
         __Input.deadzone = INPUT_GAMEPAD_AXIS_DEADZONE_DEFAULT
+        __Input_EnsureMouseDefaults
         __Input.initialized = _TRUE
     END IF
 
@@ -170,7 +218,10 @@ SUB Input_Update ()
     FOR i = INPUT_MOUSE_BUTTON_FIRST TO INPUT_MOUSE_BUTTON_LAST
         __Input.mse.button(i).wasPressed = _FALSE
         __Input.mse.button(i).wasClicked = _FALSE
+        __Input.mse.button(i).wasDoubleClicked = _FALSE
     NEXT i
+
+    DIM mouseClickTick AS _INTEGER64: mouseClickTick = Time_GetTicks
 
     ' 3. Process Pending Mouse Events
     DO WHILE _MOUSEINPUT
@@ -193,6 +244,7 @@ SUB Input_Update ()
                 __Input.mse.button(i).clickedBounds.rb = __Input.mse.position
                 Bounds2f_Sanitize __Input.mse.button(i).clickedBounds
                 __Input.mse.button(i).wasClicked = _TRUE
+                __Input_RecordMouseClick i, mouseClickTick
             END IF
 
             __Input.mse.button(i).isDown = currentDown
@@ -589,6 +641,100 @@ SUB Input_ConsumeMouseButtonPress (button AS LONG)
         __Input.mse.button(button).wasPressed = _FALSE
     END IF
 END SUB
+
+''' @brief Checks if a mouse button was double-clicked during this frame.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+FUNCTION Input_WasMouseButtonDoubleClicked (button AS LONG) AS _BYTE
+    SHARED __Input AS __Input
+    IF button >= INPUT_MOUSE_BUTTON_FIRST _ANDALSO button <= INPUT_MOUSE_BUTTON_LAST THEN
+        Input_WasMouseButtonDoubleClicked = __Input.mse.button(button).wasDoubleClicked
+    END IF
+END FUNCTION
+
+''' @brief Checks if a mouse button was double-clicked during this frame and consumes the flag.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+FUNCTION Input_GetMouseButtonDoubleClicked (button AS LONG) AS _BYTE
+    SHARED __Input AS __Input
+    IF button >= INPUT_MOUSE_BUTTON_FIRST _ANDALSO button <= INPUT_MOUSE_BUTTON_LAST THEN
+        Input_GetMouseButtonDoubleClicked = __Input.mse.button(button).wasDoubleClicked
+        __Input.mse.button(button).wasDoubleClicked = _FALSE
+    END IF
+END FUNCTION
+
+''' @brief Explicitly consumes the mouse button double-clicked flag.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+SUB Input_ConsumeMouseButtonDoubleClick (button AS LONG)
+    SHARED __Input AS __Input
+    IF button >= INPUT_MOUSE_BUTTON_FIRST _ANDALSO button <= INPUT_MOUSE_BUTTON_LAST THEN
+        __Input.mse.button(button).wasDoubleClicked = _FALSE
+    END IF
+END SUB
+
+''' @brief Sets the maximum interval in milliseconds between clicks for a double-click (clamped 50..5000 ms).
+''' @param ms Double-click interval in milliseconds (0 resets to default 500 ms).
+SUB Input_SetMouseDoubleClickTime (ms AS LONG)
+    SHARED __Input AS __Input
+    IF ms = 0 THEN
+        __Input.mse.doubleClickTimeMs = INPUT_MOUSE_DOUBLE_CLICK_MS
+    ELSE
+        __Input.mse.doubleClickTimeMs = _CLAMP(ms, 50, 5000)
+    END IF
+END SUB
+
+''' @brief Returns the configured double-click interval in milliseconds.
+''' @return Double-click interval in milliseconds.
+FUNCTION Input_GetMouseDoubleClickTime () AS LONG
+    SHARED __Input AS __Input
+    __Input_EnsureMouseDefaults
+    Input_GetMouseDoubleClickTime = __Input.mse.doubleClickTimeMs
+END FUNCTION
+
+''' @brief Sets the spatial tolerance around the first click for double-click detection.
+''' @param tolX Maximum horizontal delta between clicks.
+''' @param tolY Maximum vertical delta between clicks.
+SUB Input_SetMouseDoubleClickTolerance (tolX AS DOUBLE, tolY AS DOUBLE)
+    SHARED __Input AS __Input
+    __Input.mse.doubleClickTolX = _MAX(0#, tolX)
+    __Input.mse.doubleClickTolY = _MAX(0#, tolY)
+END SUB
+
+''' @brief Tests if a mouse button was double-clicked inside a rectangular region.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @param x1 First corner X coordinate.
+''' @param y1 First corner Y coordinate.
+''' @param x2 Opposite corner X coordinate.
+''' @param y2 Opposite corner Y coordinate.
+''' @return _TRUE if both clicks occurred inside the rectangle within the double-click window.
+FUNCTION Input_IsMouseDoubleClickInRect (button AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
+    SHARED __Input AS __Input
+    IF button < INPUT_MOUSE_BUTTON_FIRST _ORELSE button > INPUT_MOUSE_BUTTON_LAST THEN EXIT FUNCTION
+    IF __Input.mse.button(button).wasDoubleClicked THEN
+        DIM minX AS SINGLE: minX = _MIN(x1, x2)
+        DIM maxX AS SINGLE: maxX = _MAX(x1, x2)
+        DIM minY AS SINGLE: minY = _MIN(y1, y2)
+        DIM maxY AS SINGLE: maxY = _MAX(y1, y2)
+        DIM sx AS SINGLE: sx = __Input.mse.button(button).doubleClickStartPosition.x
+        DIM sy AS SINGLE: sy = __Input.mse.button(button).doubleClickStartPosition.y
+        DIM dx AS SINGLE: dx = __Input.mse.button(button).downPosition.x
+        DIM dy AS SINGLE: dy = __Input.mse.button(button).downPosition.y
+        DIM ux AS SINGLE: ux = __Input.mse.button(button).upPosition.x
+        DIM uy AS SINGLE: uy = __Input.mse.button(button).upPosition.y
+        DIM startInside AS _BYTE: startInside = (sx >= minX _ANDALSO sx <= maxX _ANDALSO sy >= minY _ANDALSO sy <= maxY)
+        DIM downInside AS _BYTE: downInside = (dx >= minX _ANDALSO dx <= maxX _ANDALSO dy >= minY _ANDALSO dy <= maxY)
+        DIM upInside AS _BYTE: upInside = (ux >= minX _ANDALSO ux <= maxX _ANDALSO uy >= minY _ANDALSO uy <= maxY)
+        Input_IsMouseDoubleClickInRect = startInside _ANDALSO downInside _ANDALSO upInside
+    END IF
+END FUNCTION
+
+''' @brief Tests if a mouse button was double-clicked inside a Bounds2f region.
+''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).
+''' @param bounds Bounding rectangle to test.
+''' @return _TRUE if double-clicked inside bounds, _FALSE otherwise.
+FUNCTION Input_IsMouseDoubleClickInBounds (button AS LONG, bounds AS Bounds2f) AS _BYTE
+    Input_IsMouseDoubleClickInBounds = Input_IsMouseDoubleClickInRect(button, bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
+END FUNCTION
 
 ''' @brief Gets the position where the mouse button was pressed down.
 ''' @param button Mouse button index (MOUSE_BUTTON_FIRST..MOUSE_BUTTON_LAST).

@@ -273,6 +273,13 @@ FUNCTION TUI_WasMouseClickedL () AS _BYTE
     TUI_WasMouseClickedL = __TUI.mouseClickedL
 END FUNCTION
 
+''' @brief Returns whether the left mouse button was double-clicked this frame.
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+FUNCTION TUI_WasMouseDoubleClickedL () AS _BYTE
+    SHARED __TUI AS __TUI_Context
+    TUI_WasMouseDoubleClickedL = __TUI.mouseDoubleClickedL
+END FUNCTION
+
 ''' @brief Consumes and returns the pending TUI confirm navigation pulse.
 ''' @return _TRUE if confirm was pending and consumed, _FALSE otherwise.
 FUNCTION TUI_ConsumeNavConfirm () AS _BYTE
@@ -314,6 +321,7 @@ SUB TUI_Begin ()
     __TUI.mousePressedL = Input_WasMouseButtonPressed(INPUT_MOUSE_BUTTON_LEFT)
     __TUI.mouseDownL = Input_IsMouseButtonDown(INPUT_MOUSE_BUTTON_LEFT)
     __TUI.mouseClickedL = Input_WasMouseButtonClicked(INPUT_MOUSE_BUTTON_LEFT)
+    __TUI.mouseDoubleClickedL = Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT)
     __TUI.mousePressedR = Input_WasMouseButtonPressed(INPUT_MOUSE_BUTTON_RIGHT)
     __TUI.mouseClickedR = Input_WasMouseButtonClicked(INPUT_MOUSE_BUTTON_RIGHT)
 
@@ -415,6 +423,13 @@ SUB TUI_ConsumeClick ()
     Input_ConsumeMouseButtonClick INPUT_MOUSE_BUTTON_LEFT
 END SUB
 
+''' @brief Explicitly consumes the left mouse button double-click event for the rest of the frame.
+SUB TUI_ConsumeDoubleClick ()
+    SHARED __TUI AS __TUI_Context
+    __TUI.mouseDoubleClickedL = _FALSE
+    Input_ConsumeMouseButtonDoubleClick INPUT_MOUSE_BUTTON_LEFT
+END SUB
+
 ''' @brief Configures modal dialog state for the current TUI frame.
 ''' @param active _TRUE if a modal dialog is presented, _FALSE otherwise.
 ''' @param x Character column of top-left corner of modal dialog.
@@ -451,6 +466,7 @@ SUB TUI_ModalEnd ()
     __TUI.inModal = _FALSE
     __TUI.focusNextWidget = _FALSE
     IF __TUI.mouseClickedL THEN TUI_ConsumeClick
+    IF __TUI.mouseDoubleClickedL THEN TUI_ConsumeDoubleClick
     IF __TUI.mouseClickedR THEN
         __TUI.mouseClickedR = _FALSE
         Input_ConsumeMouseButtonClick INPUT_MOUSE_BUTTON_RIGHT
@@ -494,6 +510,37 @@ END FUNCTION
 ''' @return _TRUE if left mouse was pressed and released inside bounds and no active widget captured the mouse.
 FUNCTION TUI_IsMouseClickedInBounds (bounds AS Bounds2f) AS _BYTE
     TUI_IsMouseClickedInBounds = TUI_IsMouseClickedInRect(bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
+END FUNCTION
+
+''' @brief Tests if the left mouse button was double-clicked inside a rectangle, respecting modal isolation.
+''' @param x1 Left character column.
+''' @param y1 Top character row.
+''' @param x2 Right character column.
+''' @param y2 Bottom character row.
+''' @return _TRUE if left mouse was double-clicked inside the rectangle and input is not blocked by a modal.
+FUNCTION TUI_IsMouseDoubleClickInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
+    SHARED __TUI AS __TUI_Context
+    IF NOT __TUI.mouseDoubleClickedL THEN EXIT FUNCTION
+    IF __TUI_IsInputBlockedByModal THEN EXIT FUNCTION
+
+    IF Input_WasMouseButtonDoubleClicked(INPUT_MOUSE_BUTTON_LEFT) THEN
+        TUI_IsMouseDoubleClickInRect = Input_IsMouseDoubleClickInRect(INPUT_MOUSE_BUTTON_LEFT, x1, y1, x2, y2)
+    ELSE
+        DIM minX AS SINGLE: minX = _MIN(x1, x2)
+        DIM maxX AS SINGLE: maxX = _MAX(x1, x2)
+        DIM minY AS SINGLE: minY = _MIN(y1, y2)
+        DIM maxY AS SINGLE: maxY = _MAX(y1, y2)
+        DIM px AS SINGLE: px = __TUI.mousePos.x
+        DIM py AS SINGLE: py = __TUI.mousePos.y
+        TUI_IsMouseDoubleClickInRect = px >= minX _ANDALSO px <= maxX _ANDALSO py >= minY _ANDALSO py <= maxY
+    END IF
+END FUNCTION
+
+''' @brief Tests if the left mouse button was double-clicked inside a Bounds2f region, respecting modal isolation.
+''' @param bounds Bounding box.
+''' @return _TRUE if left mouse was double-clicked inside bounds and input is not blocked by a modal.
+FUNCTION TUI_IsMouseDoubleClickInBounds (bounds AS Bounds2f) AS _BYTE
+    TUI_IsMouseDoubleClickInBounds = TUI_IsMouseDoubleClickInRect(bounds.lt.x, bounds.lt.y, bounds.rb.x, bounds.rb.y)
 END FUNCTION
 
 ''' @brief Renders a non-focusable text label with optional '&' accelerator that focuses the next focusable widget.
@@ -1017,7 +1064,7 @@ END SUB
 ''' @param hScrollOffset In/Out: 1-based horizontal text scroll offset.
 ''' @param activeMask() Optional 1-based byte array highlighting active rows when opts.hasActiveMask is true.
 ''' @param opts Visual and behavioral list options.
-''' @return 1-based index of item activated by mouse click or Enter, or 0 if none.
+''' @return 1-based index of item activated by double-click or Enter/confirm when focused, or 0 if none.
 FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG, activeMask() AS _BYTE, opts AS TUI_ListOptions) AS LONG
     SHARED __TUI AS __TUI_Context
 
@@ -1061,27 +1108,13 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
     canInteract = (NOT __TUI_IsInputBlockedByModal) _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId)
 
     DIM lvKey AS LONG: lvKey = Input_PeekKeyboardKey
-    DIM isDirNavKey AS _BYTE
-    isDirNavKey = (lvKey = _KEY_UP _ORELSE lvKey = 100208& _ORELSE lvKey = _KEY_DOWN _ORELSE lvKey = 100202& _ORELSE lvKey = _KEY_PAGEUP _ORELSE lvKey = 100209& _ORELSE lvKey = _KEY_PAGEDOWN _ORELSE lvKey = 100203& _ORELSE lvKey = _KEY_HOME _ORELSE lvKey = 100207& _ORELSE lvKey = _KEY_END _ORELSE lvKey = 100201&)
 
-    IF opts.hoverSelect _ANDALSO NOT isDirNavKey _ANDALSO canInteract _ANDALSO totalItems > 0 THEN
-        DIM hovRowXOk AS _BYTE: hovRowXOk = (__TUI.mousePos.x >= x _ANDALSO __TUI.mousePos.x <= x + textW - 0.001!)
-        DIM hovRowYOk AS _BYTE: hovRowYOk = (__TUI.mousePos.y >= y _ANDALSO __TUI.mousePos.y <= y + visRows - 0.001!)
-        IF hovRowXOk _ANDALSO hovRowYOk THEN
-            DIM hovItemIdx AS LONG: hovItemIdx = scrollOffset + (INT(__TUI.mousePos.y) - y)
-            IF hovItemIdx >= 1 _ANDALSO hovItemIdx <= totalItems THEN
-                selectedIdx = hovItemIdx
-            END IF
-        END IF
-    END IF
+    ' Windows standard list box: keyboard navigation and Enter act only when the list (or its V-scrollbar) has focus.
+    ' Clicking a row grants focus immediately so arrows/Enter work right after clicking without pressing Tab.
+    DIM isListFocused AS _BYTE: isListFocused = (__TUI.focusedId = thisId)
+    DIM isVScrollFocused AS _BYTE: isVScrollFocused = (__TUI.focusedId = thisId + 1)
 
-    DIM listClientBounds AS Bounds2f
-    Bounds2f_Set x, y, x + w - 0.001!, y + visRows - 0.001!, listClientBounds
-    DIM isListFocused AS _BYTE: isListFocused = (__TUI.focusedId = thisId _ANDALSO __TUI.hasNavFocus)
-    DIM isVScrollFocused AS _BYTE: isVScrollFocused = (__TUI.focusedId = thisId + 1 _ANDALSO __TUI.hasNavFocus)
-    DIM isListHovered AS _BYTE: isListHovered = canInteract _ANDALSO Bounds2f_ContainsPoint(listClientBounds, __TUI.mousePos)
-
-    IF isListHovered _ORELSE isListFocused _ORELSE isVScrollFocused THEN
+    IF isListFocused _ORELSE isVScrollFocused THEN
         IF NOT __TUI_IsInputBlockedByModal _ANDALSO (__TUI.activeId = 0 _ORELSE __TUI.activeId = thisId) THEN
             DIM pageStep AS LONG: pageStep = _MAX(1, visRows - 1)
             SELECT CASE lvKey
@@ -1090,36 +1123,42 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
                         selectedIdx = _MAX(1, selectedIdx - 1)
                         IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE _KEY_DOWN, 100202&
                     IF totalItems > 0 THEN
                         selectedIdx = _MIN(totalItems, selectedIdx + 1)
                         IF selectedIdx >= scrollOffset + visRows THEN scrollOffset = selectedIdx - visRows + 1
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE _KEY_PAGEUP, 100209&
                     IF totalItems > 0 THEN
                         selectedIdx = _MAX(1, selectedIdx - pageStep)
                         IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE _KEY_PAGEDOWN, 100203&
                     IF totalItems > 0 THEN
                         selectedIdx = _MIN(totalItems, selectedIdx + pageStep)
                         IF selectedIdx >= scrollOffset + visRows THEN scrollOffset = selectedIdx - visRows + 1
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE _KEY_HOME, 100207&
                     IF totalItems > 0 THEN
                         selectedIdx = 1
                         scrollOffset = 1
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE _KEY_END, 100201&
                     IF totalItems > 0 THEN
                         selectedIdx = totalItems
                         scrollOffset = maxScroll
                     END IF
+                    __TUI.hasNavFocus = _TRUE
                     Input_ConsumeKeyboardKey
                 CASE INPUT_KEY_ENTER
                     IF selectedIdx >= 1 _ANDALSO selectedIdx <= totalItems THEN
@@ -1127,23 +1166,23 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
                     END IF
                     Input_ConsumeKeyboardKey
                 CASE 0
-                    IF isListFocused _ORELSE isVScrollFocused THEN
-                        IF __TUI.navConfirm THEN
-                            IF selectedIdx >= 1 _ANDALSO selectedIdx <= totalItems THEN
-                                itemActivated = selectedIdx
-                            END IF
-                            __TUI.navConfirm = _FALSE
-                            Input_ConsumeKeyboardKey
-                        ELSEIF totalItems > 0 THEN
-                            IF Input_NavUp THEN
-                                selectedIdx = _MAX(1, selectedIdx - 1)
-                                IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
-                                Input_ConsumeNav
-                            ELSEIF Input_NavDown THEN
-                                selectedIdx = _MIN(totalItems, selectedIdx + 1)
-                                IF selectedIdx >= scrollOffset + visRows THEN scrollOffset = selectedIdx - visRows + 1
-                                Input_ConsumeNav
-                            END IF
+                    IF __TUI.navConfirm THEN
+                        IF selectedIdx >= 1 _ANDALSO selectedIdx <= totalItems THEN
+                            itemActivated = selectedIdx
+                        END IF
+                        __TUI.navConfirm = _FALSE
+                        Input_ConsumeKeyboardKey
+                    ELSEIF totalItems > 0 THEN
+                        IF Input_NavUp THEN
+                            selectedIdx = _MAX(1, selectedIdx - 1)
+                            IF selectedIdx < scrollOffset THEN scrollOffset = selectedIdx
+                            __TUI.hasNavFocus = _TRUE
+                            Input_ConsumeNav
+                        ELSEIF Input_NavDown THEN
+                            selectedIdx = _MIN(totalItems, selectedIdx + 1)
+                            IF selectedIdx >= scrollOffset + visRows THEN scrollOffset = selectedIdx - visRows + 1
+                            __TUI.hasNavFocus = _TRUE
+                            Input_ConsumeNav
                         END IF
                     END IF
             END SELECT
@@ -1200,12 +1239,18 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
 
             IF isRowHovered _ANDALSO __TUI.mousePressedL THEN
                 __TUI.focusedId = thisId
+                selectedIdx = itemIdx
+                isSelected = _TRUE
             END IF
 
             IF isRowHovered _ANDALSO (__TUI.activeId = 0 _ORELSE (__TUI.activeId = thisId _ANDALSO __TUI.activePart <> __TUI_PART_THUMB_V)) _ANDALSO TUI_IsMouseClickedInBounds(rowBounds) THEN
                 selectedIdx = itemIdx
                 isSelected = _TRUE
-                itemActivated = itemIdx
+                __TUI.focusedId = thisId
+                IF TUI_IsMouseDoubleClickInBounds(rowBounds) THEN
+                    itemActivated = itemIdx
+                    TUI_ConsumeDoubleClick
+                END IF
                 __TUI.activeId = 0
                 __TUI.activePart = __TUI_PART_NONE
                 TUI_ConsumeClick
@@ -1248,16 +1293,7 @@ FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS ST
     ' Restore caller colors before rendering scrollbars so row highlight backgrounds never bleed onto bars
     COLOR origFg, origBg
 
-    DIM prevScroll AS LONG: prevScroll = scrollOffset
-    scrollOffset = TUI_ScrollBarV(vScrollX, y, visRows, scrollOffset, visRows, totalItems, x, w)
-
-    IF scrollOffset <> prevScroll _ANDALSO totalItems > 0 THEN
-        IF selectedIdx < scrollOffset THEN
-            selectedIdx = scrollOffset
-        ELSEIF selectedIdx >= scrollOffset + visRows THEN
-            selectedIdx = _MIN(totalItems, scrollOffset + visRows - 1)
-        END IF
-    END IF
+    scrollOffset = __TUI_ScrollBarVCore(vScrollX, y, visRows, scrollOffset, visRows, totalItems, x, w, _FALSE)
 
     ' Optional paired horizontal scrollbar contained on row y + h - 1 with corner junction
     IF opts.showHScroll THEN
@@ -2085,7 +2121,7 @@ FUNCTION TUI_WaveformGlyph (mask AS LONG) AS _UNSIGNED _BYTE
     END IF
 END FUNCTION
 
-''' @brief Renders a standalone vertical scrollbar with proportional thumb, forgiving drag, and optional client area hit testing.
+''' @brief Internal vertical scrollbar implementation with optional hover keyboard handling.
 ''' @param x Character column.
 ''' @param y Character row of top stepper.
 ''' @param h Total height in characters (minimum 3: up arrow, track, down arrow).
@@ -2094,8 +2130,9 @@ END FUNCTION
 ''' @param totalSize Total lines in content.
 ''' @param clientX Character column of content/client area (0 or x for scrollbar alone).
 ''' @param clientW Character width of content/client area (0 or 1 for scrollbar alone).
+''' @param allowHoverKeys _TRUE to handle keyboard navigation when merely hovered; _FALSE to require focus (used inside TUI_ListView).
 ''' @return Updated 1-based scroll offset.
-FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientX AS LONG, clientW AS LONG) AS LONG
+FUNCTION __TUI_ScrollBarVCore (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientX AS LONG, clientW AS LONG, allowHoverKeys AS _BYTE) AS LONG
     SHARED __TUI AS __TUI_Context
 
     DIM origFg AS _UNSIGNED LONG: origFg = _DEFAULTCOLOR
@@ -2105,7 +2142,7 @@ FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSi
 
     IF h < 3 THEN
         COLOR origFg, origBg
-        TUI_ScrollBarV = offset
+        __TUI_ScrollBarVCore = offset
         EXIT FUNCTION
     END IF
 
@@ -2162,37 +2199,39 @@ FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSi
                 Input_ConsumeMouseScrollWheel
             END IF
 
-            DIM sbKey AS LONG: sbKey = Input_PeekKeyboardKey
-            SELECT CASE sbKey
-                CASE _KEY_UP, 100208&
-                    curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
-                    Input_ConsumeKeyboardKey
-                CASE _KEY_DOWN, 100202&
-                    curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
-                    Input_ConsumeKeyboardKey
-                CASE _KEY_PAGEUP, 100209&
-                    curOffset = _CLAMP(curOffset - pageStep, 1, maxOffset)
-                    Input_ConsumeKeyboardKey
-                CASE _KEY_PAGEDOWN, 100203&
-                    curOffset = _CLAMP(curOffset + pageStep, 1, maxOffset)
-                    Input_ConsumeKeyboardKey
-                CASE _KEY_HOME, 100207&
-                    curOffset = 1
-                    Input_ConsumeKeyboardKey
-                CASE _KEY_END, 100201&
-                    curOffset = maxOffset
-                    Input_ConsumeKeyboardKey
-                CASE 0
-                    IF isBarFocusedV THEN
-                        IF Input_NavUp THEN
-                            curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
-                            Input_ConsumeNav
-                        ELSEIF Input_NavDown THEN
-                            curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
-                            Input_ConsumeNav
+            IF allowHoverKeys _ORELSE isBarFocusedV THEN
+                DIM sbKey AS LONG: sbKey = Input_PeekKeyboardKey
+                SELECT CASE sbKey
+                    CASE _KEY_UP, 100208&
+                        curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
+                        Input_ConsumeKeyboardKey
+                    CASE _KEY_DOWN, 100202&
+                        curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
+                        Input_ConsumeKeyboardKey
+                    CASE _KEY_PAGEUP, 100209&
+                        curOffset = _CLAMP(curOffset - pageStep, 1, maxOffset)
+                        Input_ConsumeKeyboardKey
+                    CASE _KEY_PAGEDOWN, 100203&
+                        curOffset = _CLAMP(curOffset + pageStep, 1, maxOffset)
+                        Input_ConsumeKeyboardKey
+                    CASE _KEY_HOME, 100207&
+                        curOffset = 1
+                        Input_ConsumeKeyboardKey
+                    CASE _KEY_END, 100201&
+                        curOffset = maxOffset
+                        Input_ConsumeKeyboardKey
+                    CASE 0
+                        IF isBarFocusedV THEN
+                            IF Input_NavUp THEN
+                                curOffset = _CLAMP(curOffset - 1, 1, maxOffset)
+                                Input_ConsumeNav
+                            ELSEIF Input_NavDown THEN
+                                curOffset = _CLAMP(curOffset + 1, 1, maxOffset)
+                                Input_ConsumeNav
+                            END IF
                         END IF
-                    END IF
-            END SELECT
+                END SELECT
+            END IF
         END IF
 
         IF isBarHovered _ANDALSO __TUI.mousePressedL THEN
@@ -2305,7 +2344,21 @@ FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSi
     _PRINTSTRING (x, y + h - 1), __TUI_GLYPH_DOWN_ARROW
 
     COLOR origFg, origBg
-    TUI_ScrollBarV = curOffset
+    __TUI_ScrollBarVCore = curOffset
+END FUNCTION
+
+''' @brief Renders a standalone vertical scrollbar with proportional thumb, forgiving drag, and optional client area hit testing.
+''' @param x Character column.
+''' @param y Character row of top stepper.
+''' @param h Total height in characters (minimum 3: up arrow, track, down arrow).
+''' @param offset Current 1-based scroll offset (1..totalSize - pageSize + 1).
+''' @param pageSize Visible lines in viewport.
+''' @param totalSize Total lines in content.
+''' @param clientX Character column of content/client area (0 or x for scrollbar alone).
+''' @param clientW Character width of content/client area (0 or 1 for scrollbar alone).
+''' @return Updated 1-based scroll offset.
+FUNCTION TUI_ScrollBarV (x AS LONG, y AS LONG, h AS LONG, offset AS LONG, pageSize AS LONG, totalSize AS LONG, clientX AS LONG, clientW AS LONG) AS LONG
+    TUI_ScrollBarV = __TUI_ScrollBarVCore(x, y, h, offset, pageSize, totalSize, clientX, clientW, _TRUE)
 END FUNCTION
 
 ''' @brief Renders a standalone horizontal scrollbar with proportional thumb, forgiving drag, and optional client area hit testing.

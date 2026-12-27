@@ -80,6 +80,7 @@ TYPE __TUI_Context
     mousePos AS Vector2f ' Current mouse position (character column/row)
     mousePressedL AS _BYTE ' Left mouse button pressed down this frame
     mouseClickedL AS _BYTE ' Left mouse button released (clicked) this frame
+    mouseDoubleClickedL AS _BYTE ' Left mouse button double-clicked this frame
     mouseDownL AS _BYTE ' Left mouse button held down this frame
     mousePressedR AS _BYTE ' Right mouse button pressed down this frame
     mouseClickedR AS _BYTE ' Right mouse button released (clicked) this frame
@@ -116,7 +117,6 @@ TYPE TUI_ListOptions
     activeIdx AS LONG ' 1-based active/playing item index (0 = none)
     activeMarker AS STRING * 2 ' Prefix marker rendered for activeIdx (e.g. CHR$(16) + " ")
     showRowNumbers AS _BYTE ' _TRUE = prepend non-scrolling "001. " index before item text
-    hoverSelect AS _BYTE ' _TRUE = hovering a row updates selectedIdx
     showHScroll AS _BYTE ' _TRUE = reserve row y + h - 1 for paired horizontal scrollbar
     hPageLen AS LONG ' Visible horizontal columns of scrollable item text
     hContentLen AS LONG ' Total horizontal columns across items
@@ -132,6 +132,9 @@ DECLARE SUB TUI_End ()
 
 ''' @brief Explicitly consumes the left mouse button click event for the rest of the frame.
 DECLARE SUB TUI_ConsumeClick ()
+
+''' @brief Explicitly consumes the left mouse button double-click event for the rest of the frame.
+DECLARE SUB TUI_ConsumeDoubleClick ()
 
 ''' @brief Configures modal dialog state for the current TUI frame.
 ''' @param active _TRUE if a modal dialog is presented, _FALSE otherwise.
@@ -191,6 +194,10 @@ DECLARE FUNCTION TUI_WasMousePressedL () AS _BYTE
 ''' @return _TRUE if clicked this frame, _FALSE otherwise.
 DECLARE FUNCTION TUI_WasMouseClickedL () AS _BYTE
 
+''' @brief Returns whether the left mouse button was double-clicked this frame.
+''' @return _TRUE if double-clicked this frame, _FALSE otherwise.
+DECLARE FUNCTION TUI_WasMouseDoubleClickedL () AS _BYTE
+
 ''' @brief Consumes and returns the pending TUI confirm navigation pulse.
 ''' @return _TRUE if confirm was pending and consumed, _FALSE otherwise.
 DECLARE FUNCTION TUI_ConsumeNavConfirm () AS _BYTE
@@ -211,6 +218,19 @@ DECLARE FUNCTION TUI_IsMouseClickedInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SIN
 ''' @param bounds Bounding box.
 ''' @return _TRUE if left mouse was pressed and released inside bounds and no active widget captured the mouse.
 DECLARE FUNCTION TUI_IsMouseClickedInBounds (bounds AS Bounds2f) AS _BYTE
+
+''' @brief Tests if the left mouse button was double-clicked inside a rectangle, respecting modal isolation.
+''' @param x1 Left character column.
+''' @param y1 Top character row.
+''' @param x2 Right character column.
+''' @param y2 Bottom character row.
+''' @return _TRUE if left mouse was double-clicked inside the rectangle and input is not blocked by a modal.
+DECLARE FUNCTION TUI_IsMouseDoubleClickInRect (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE) AS _BYTE
+
+''' @brief Tests if the left mouse button was double-clicked inside a Bounds2f region, respecting modal isolation.
+''' @param bounds Bounding box.
+''' @return _TRUE if left mouse was double-clicked inside bounds and input is not blocked by a modal.
+DECLARE FUNCTION TUI_IsMouseDoubleClickInBounds (bounds AS Bounds2f) AS _BYTE
 
 ''' @brief Renders a non-focusable text label with optional '&' accelerator that focuses the next focusable widget.
 ''' @param x Character column of start of label.
@@ -244,7 +264,7 @@ DECLARE FUNCTION TUI_TabBar (x AS LONG, y AS LONG, boxX1 AS LONG, boxY1 AS LONG,
 ''' @param hScrollOffset In/Out: 1-based horizontal text scroll offset.
 ''' @param activeMask() Optional 1-based byte array highlighting active rows when opts.hasActiveMask is true.
 ''' @param opts Visual and behavioral list options.
-''' @return 1-based index of item activated by mouse click or Enter, or 0 if none.
+''' @return 1-based index of item activated by double-click or Enter/confirm when focused, or 0 if none.
 DECLARE FUNCTION TUI_ListView (x AS LONG, y AS LONG, w AS LONG, h AS LONG, items() AS STRING, totalItems AS LONG, selectedIdx AS LONG, scrollOffset AS LONG, hScrollOffset AS LONG, activeMask() AS _BYTE, opts AS TUI_ListOptions) AS LONG
 
 ''' @brief Renders an interactive 3-line tall VB-DOS style push button with '&' accelerator and optional disabled state.

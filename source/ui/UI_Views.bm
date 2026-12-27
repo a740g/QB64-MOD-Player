@@ -1627,7 +1627,6 @@ SUB UI_RenderInstruments (player AS MODPlayer, selectedInst AS LONG, scrollOffse
     NEXT instIdx
 
     DIM instListOpts AS TUI_ListOptions
-    instListOpts.hoverSelect = _FALSE
     instListOpts.hasActiveMask = _TRUE
     instListOpts.gapWidth = 0
     DIM dummyInstHScroll AS LONG: dummyInstHScroll = 1
@@ -1757,7 +1756,6 @@ FUNCTION UI_RenderPlaylist (pl AS Playlist, selectedItem AS LONG, scrollOffset A
     plOpts.activeIdx = pl.currentIndex
     plOpts.activeMarker = __UI_GLYPH_RIGHT_ARROW + " "
     plOpts.showRowNumbers = _TRUE
-    plOpts.hoverSelect = _TRUE
     plOpts.showHScroll = _TRUE
     plOpts.hPageLen = PL_NAME_W
     plOpts.hContentLen = maxNameLen
@@ -2167,7 +2165,7 @@ SUB UI_RenderHelpModal (showHelpModal AS _BYTE)
     _PRINTSTRING (20, 51), "Focus Navigation      Tab / Shift+Tab or Pad LB / RB (double border shows keyboard focus)"
     _PRINTSTRING (20, 52), "Activate / Mute-Solo  Enter / Space / Pad A (buttons, list items, mute); S / Shift+Enter / Pad Y (solo)"
     _PRINTSTRING (20, 53), "Close Help Modal      F1, Esc, Pad B, or 'Close Help' button"
-    _PRINTSTRING (20, 54), "Lists & V-Scrollbars  Up/Down/PgUp/PgDn/Home/End/Wheel; Playlist hover selects, click/Enter plays"
+    _PRINTSTRING (20, 54), "Lists & V-Scrollbars  Click selects; double-click/Enter plays; wheel/bar scrolls viewport only"
     _PRINTSTRING (20, 55), "H-Scrollbars & Tabs   Left/Right (Tabs also Home/End), Wheel on bar, Shift+Wheel on paired pane"
     _PRINTSTRING (20, 56), "POS: / VOL / Accels   Arrows/PgUp/PgDn/Home/End/Wheel (+/- on VOL); Alt+key activates or focuses"
 
