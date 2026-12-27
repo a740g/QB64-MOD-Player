@@ -17,6 +17,7 @@ Synthesizer Emulator, and Audio Sample Conversion Utilities.
   - [Playback Controls](#playback-controls)
   - [Song Information and Navigation](#song-information-and-navigation)
   - [Channel Mute and Solo Controls](#channel-mute-and-solo-controls)
+  - [Loader Support Helpers](#loader-support-helpers)
 - [Dedicated Format Loaders API (`*Loader.bi`)](#dedicated-format-loaders-api-loaderbi)
   - [ProTracker Loader (`MODLoader.bi`)](#protracker-loader-modloaderbi)
   - [Scream Tracker 3 Loader (`S3MLoader.bi`)](#scream-tracker-3-loader-s3mloaderbi)
@@ -518,6 +519,98 @@ SUB MODPlayer_UnmuteAllChannels (player AS MODPlayer)
 
 ---
 
+### Loader Support Helpers
+
+Shared helper routines used by format loaders and audio integration code.
+
+#### `MODPlayer_CalculateST2BPM`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+FUNCTION MODPlayer_CalculateST2BPM (speed AS _UNSIGNED _BYTE, tempoMod AS _UNSIGNED _BYTE) AS _UNSIGNED INTEGER
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Calculates BPM for a Scream Tracker 2 tempo byte (speed and
+  tempo factor).
+- **Parameters**:
+  - `speed`: Ticks per row (high nibble of tempo byte, `1-15`).
+  - `tempoMod`: Tempo modifier (low nibble of tempo byte, `0-15`).
+- **Returns**: BPM value (clamped between `32` and `255`).
+
+#### `MODPlayer_FindCompanionFile`
+
+```vb
+FUNCTION MODPlayer_FindCompanionFile (fileName AS STRING) AS STRING
+```
+
+- **Description**: Resolves a companion instrument file path (`.nt` / `.as`)
+  for a module path if one exists.
+- **Parameters**:
+  - `fileName`: Path to the module file.
+- **Returns**: Path to the companion file, or an empty string if none exists.
+
+#### `MODPlayer_GetC2Spd`
+
+```vb
+FUNCTION MODPlayer_GetC2Spd (ft AS _UNSIGNED _BYTE) AS _UNSIGNED LONG
+```
+
+- **Description**: Calculates middle-C playback speed in Hertz for a ProTracker
+  finetune nibble.
+- **Parameters**:
+  - `ft`: Signed finetune nibble (`0-15`).
+- **Returns**: C2 playback speed in Hertz.
+
+#### `MODPlayer_IsFMChannel`
+
+```vb
+FUNCTION MODPlayer_IsFMChannel (subtype AS _UNSIGNED _BYTE) AS _BYTE
+```
+
+- **Description**: Determines whether a channel or instrument subtype is an OPL
+  FM synthesizer type.
+- **Parameters**:
+  - `subtype`: Subtype value to test.
+- **Returns**: `_TRUE` if FM type (melody or drum); `_FALSE` otherwise.
+
+#### `MODPlayer_SetChannelPanning`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+SUB MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Sets an 8-bit channel panning position and updates SoftSynth
+  and OPL stereo balances.
+- **Parameters**:
+  - `player`: MOD player instance.
+  - `nChannel`: Channel index (0-based).
+  - `panning`: Panning value (`0` = left, `128` = center, `255` = right).
+
+#### `MODPlayer_InitializeSong`
+
+```vb
+SUB MODPlayer_InitializeSong (player AS MODPlayer)
+```
+
+- **Description**: Resets all song properties to default values for a clean
+  load state.
+- **Parameters**:
+  - `player`: MOD player instance.
+
+#### `MODPlayer_LoadTables`
+
+```vb
+SUB MODPlayer_LoadTables ()
+```
+
+- **Description**: Loads the period, sine, and invert loop speed tables into
+  memory for use by the MOD player.
+
+---
+
 ## Dedicated Format Loaders API (`*Loader.bi`)
 
 Each loader can be called directly when the format is known ahead of time or
@@ -867,6 +960,26 @@ FUNCTION SoftSynth_IsInitialized (ctx AS SoftSynth) AS _BYTE
 
 - **Returns**: `_TRUE` if the context has been initialized; `_FALSE` otherwise.
 
+#### `SoftSynth_ClosePipe`
+
+```vb
+SUB SoftSynth_ClosePipe (ctx AS SoftSynth)
+```
+
+- **Description**: Finishes queued audio and closes the current output pipe.
+- **Parameters**:
+  - `ctx`: Synthesizer context.
+
+#### `SoftSynth_ReleaseSounds`
+
+```vb
+SUB SoftSynth_ReleaseSounds (ctx AS SoftSynth)
+```
+
+- **Description**: Releases the sample data belonging to the previous song.
+- **Parameters**:
+  - `ctx`: Synthesizer context.
+
 ---
 
 ### SoftSynth Audio Buffer and Playback Control
@@ -929,6 +1042,37 @@ SUB SoftSynth_StopVoice (ctx AS SoftSynth, voice AS _UNSIGNED LONG)
 ```
 
 - **Description**: Immediately stops and silences the specified voice.
+
+#### `SoftSynth_QueueVoiceLoop`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+SUB SoftSynth_QueueVoiceLoop (ctx AS SoftSynth, voice AS _UNSIGNED LONG, snd AS LONG, mode AS LONG, startPosition AS _UNSIGNED LONG, endPosition AS _UNSIGNED LONG)
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Queues a sound and loop range to take effect on the next
+  loop or sample end (Amiga Paula sample swap).
+- **Parameters**:
+  - `ctx`: Synthesizer context.
+  - `voice`: Voice index (0-based).
+  - `snd`: Next sound slot index, or `SOFTSYNTH_VOICE_NO_SOUND` to stop when
+    the current cycle finishes.
+  - `mode`: Next loop mode.
+  - `startPosition`: Next loop start position in sample frames.
+  - `endPosition`: Next loop end position in sample frames.
+
+#### `SoftSynth_ResizeBuffer`
+
+```vb
+SUB SoftSynth_ResizeBuffer (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
+```
+
+- **Description**: Ensures the stereo mix buffer fits the requested frame count
+  and refreshes its cached `_MEM` view on resize.
+- **Parameters**:
+  - `ctx`: Synthesizer context.
+  - `frames`: Number of stereo frames required in the buffer.
 
 #### `SoftSynth_Render`
 
@@ -1337,6 +1481,25 @@ FUNCTION Opal_IsOPL3 (opl AS Opal) AS _BYTE
 ---
 
 ### Opal Audio Generation
+
+#### `Opal_RenderSamples`
+
+<!-- markdownlint-disable MD013 -->
+```vb
+SUB Opal_RenderSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE, overwrite AS _BYTE)
+```
+<!-- markdownlint-enable MD013 -->
+
+- **Description**: Resamples stereo OPL2/OPL3 chip output into an interleaved
+  floating-point buffer, scaled by `OPAL_DEFAULT_GAIN` and `volume`. Writes
+  directly for FM-only playback or accumulates when mixing with PCM.
+- **Parameters**:
+  - `opl`: Opal emulator instance.
+  - `buffer()`: Single-precision interleaved stereo output buffer (`L, R, L, R...`).
+  - `frames`: Number of stereo frames to render.
+  - `volume`: Master gain multiplier (`0.0` to `1.0`).
+  - `overwrite`: `_TRUE` to overwrite buffer entries directly; `_FALSE` to
+    accumulate into `buffer()`.
 
 ---
 
