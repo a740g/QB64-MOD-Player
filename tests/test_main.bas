@@ -5009,9 +5009,9 @@ SUB Test_TUI
     SHARED __TUI AS __TUI_Context
 
     TEST_CASE_BEGIN "TUI: Constants and Action Codes"
-    TEST_CHECK TUI_CHANNEL_ACTION_NONE = 0, "TUI_CHANNEL_ACTION_NONE is 0"
-    TEST_CHECK TUI_CHANNEL_ACTION_MUTE = 1, "TUI_CHANNEL_ACTION_MUTE is 1"
-    TEST_CHECK TUI_CHANNEL_ACTION_SOLO = 2, "TUI_CHANNEL_ACTION_SOLO is 2"
+    TEST_CHECK UI_CHANNEL_ACTION_NONE = 0, "UI_CHANNEL_ACTION_NONE is 0"
+    TEST_CHECK UI_CHANNEL_ACTION_MUTE = 1, "UI_CHANNEL_ACTION_MUTE is 1"
+    TEST_CHECK UI_CHANNEL_ACTION_SOLO = 2, "UI_CHANNEL_ACTION_SOLO is 2"
     TEST_CHECK TUI_SCRUB_COOLOFF_SECS# > 0.05# _ANDALSO TUI_SCRUB_COOLOFF_SECS# < 0.2#, "Cooloff interval in reasonable range"
     TEST_CASE_END
 
@@ -5023,25 +5023,25 @@ SUB Test_TUI
     ' Mock mouse away from widgets (e.g. at 0, 0)
     Vector2f_Set 0!, 0!, __TUI.mousePos
 
-    DIM b1 AS _BYTE: b1 = TUI_Button(10, 10, 8, "Test")
+    DIM b1 AS _BYTE: b1 = TUI_Button(10, 10, 8, "Test", _FALSE)
     TEST_CHECK NOT b1, "Button not clicked when mouse is away"
     TEST_CHECK __TUI.widgetCount = 1, "Button registered as widget 1"
 
-    DIM b2 AS _BYTE: b2 = TUI_ToggleButton(20, 10, 10, "Toggle", _TRUE)
+    DIM b2 AS _BYTE: b2 = TUI_ToggleButton(20, 10, 10, "Toggle", _TRUE, _FALSE)
     TEST_CHECK NOT b2, "Toggle button not clicked when mouse is away"
     TEST_CHECK __TUI.widgetCount = 2, "Toggle button registered as widget 2"
 
     DIM chAct AS _BYTE
-    DIM b3 AS _BYTE: b3 = TUI_ChannelBadge(35, 10, 0, "PCM", _FALSE, _FALSE, chAct)
+    DIM b3 AS _BYTE: b3 = UI_ChannelBadge(35, 10, 0, "PCM", _FALSE, _FALSE, chAct)
     TEST_CHECK NOT b3, "Channel badge not activated when mouse is away"
-    TEST_CHECK chAct = TUI_CHANNEL_ACTION_NONE, "Channel action is NONE"
+    TEST_CHECK chAct = UI_CHANNEL_ACTION_NONE, "Channel action is NONE"
     TEST_CHECK __TUI.widgetCount = 3, "Channel badge registered as widget 3"
 
-    DIM seekTarget AS LONG: seekTarget = TUI_ProgressBar(50, 10, 20, 5!, 20!, "POS:")
+    DIM seekTarget AS LONG: seekTarget = TUI_ProgressBar(50, 10, 20, 5!, 20!)
     TEST_CHECK seekTarget = -1, "Progress bar returns -1 when untouched"
     TEST_CHECK __TUI.widgetCount = 4, "Progress bar registered as widget 4"
 
-    DIM volTarget AS SINGLE: volTarget = TUI_Slider(80, 10, 15, 0.75!, 0!, 1!, "VOL")
+    DIM volTarget AS SINGLE: volTarget = TUI_Slider(80, 10, 15, 0.75!, 0!, 1!)
     TEST_CHECK ABS(volTarget - 0.75!) < 0.001!, "Slider returns current value when untouched"
     TEST_CHECK __TUI.widgetCount = 5, "Slider registered as widget 5"
 
@@ -5059,7 +5059,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
 
-    DIM pressClicked AS _BYTE: pressClicked = TUI_Button(15, 5, 8, "Click")
+    DIM pressClicked AS _BYTE: pressClicked = TUI_Button(15, 5, 8, "Click", _FALSE)
     TEST_CHECK NOT pressClicked, "Button not triggered while holding down"
     TEST_CHECK __TUI.hotId = 1, "Button marked as hot widget"
     TEST_CHECK __TUI.activeId = 1, "Button marked as active widget on press"
@@ -5073,7 +5073,7 @@ SUB Test_TUI
     __TUI.mouseClickedL = _FALSE
     __TUI.activeId = 1
 
-    DIM holdClicked AS _BYTE: holdClicked = TUI_Button(15, 5, 8, "Click")
+    DIM holdClicked AS _BYTE: holdClicked = TUI_Button(15, 5, 8, "Click", _FALSE)
     TEST_CHECK NOT holdClicked, "Button still not triggered while held down"
     TEST_CHECK __TUI.activeId = 1, "Button remains active widget while held"
     TUI_End
@@ -5086,12 +5086,12 @@ SUB Test_TUI
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
 
-    DIM releaseClicked AS _BYTE: releaseClicked = TUI_Button(15, 5, 8, "Click")
+    DIM releaseClicked AS _BYTE: releaseClicked = TUI_Button(15, 5, 8, "Click", _FALSE)
     TEST_CHECK releaseClicked, "Button triggered on mouse release"
     TEST_CHECK __TUI.activeId = 0, "activeId reset after release click"
 
     ' Button at (30, 5) should NOT be clicked
-    DIM otherClicked AS _BYTE: otherClicked = TUI_Button(30, 5, 8, "Other")
+    DIM otherClicked AS _BYTE: otherClicked = TUI_Button(30, 5, 8, "Other", _FALSE)
     TEST_CHECK NOT otherClicked, "Other button not clicked"
     TUI_End
     TEST_CASE_END
@@ -5104,8 +5104,8 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
 
-    DIM btnA1 AS _BYTE: btnA1 = TUI_Button(10, 5, 10, "Button A")
-    DIM btnB1 AS _BYTE: btnB1 = TUI_Button(30, 5, 10, "Button B")
+    DIM btnA1 AS _BYTE: btnA1 = TUI_Button(10, 5, 10, "Button A", _FALSE)
+    DIM btnB1 AS _BYTE: btnB1 = TUI_Button(30, 5, 10, "Button B", _FALSE)
     TEST_CHECK NOT btnA1, "Button A not clicked on press down"
     TEST_CHECK NOT btnB1, "Button B not clicked on press down"
     TEST_CHECK __TUI.activeId = 1, "Button A captured activeId = 1"
@@ -5119,8 +5119,8 @@ SUB Test_TUI
     __TUI.mouseClickedL = _FALSE
     __TUI.activeId = 1
 
-    DIM btnA2 AS _BYTE: btnA2 = TUI_Button(10, 5, 10, "Button A")
-    DIM btnB2 AS _BYTE: btnB2 = TUI_Button(30, 5, 10, "Button B")
+    DIM btnA2 AS _BYTE: btnA2 = TUI_Button(10, 5, 10, "Button A", _FALSE)
+    DIM btnB2 AS _BYTE: btnB2 = TUI_Button(30, 5, 10, "Button B", _FALSE)
     TEST_CHECK NOT btnA2, "Button A not clicked while dragging"
     TEST_CHECK NOT btnB2, "Button B not clicked while dragging cursor over it"
     TEST_CHECK __TUI.activeId = 1, "Button A still retains activeId during drag"
@@ -5134,8 +5134,8 @@ SUB Test_TUI
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
 
-    DIM btnA3 AS _BYTE: btnA3 = TUI_Button(10, 5, 10, "Button A")
-    DIM btnB3 AS _BYTE: btnB3 = TUI_Button(30, 5, 10, "Button B")
+    DIM btnA3 AS _BYTE: btnA3 = TUI_Button(10, 5, 10, "Button A", _FALSE)
+    DIM btnB3 AS _BYTE: btnB3 = TUI_Button(30, 5, 10, "Button B", _FALSE)
     TEST_CHECK NOT btnA3, "Button A not clicked on release outside"
     TEST_CHECK NOT btnB3, "Button B must NOT click when release was initiated on Button A"
     TUI_End
@@ -5148,8 +5148,8 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
 
-    DIM btnA4 AS _BYTE: btnA4 = TUI_Button(10, 5, 10, "Button A")
-    DIM btnB4 AS _BYTE: btnB4 = TUI_Button(30, 5, 10, "Button B")
+    DIM btnA4 AS _BYTE: btnA4 = TUI_Button(10, 5, 10, "Button A", _FALSE)
+    DIM btnB4 AS _BYTE: btnB4 = TUI_Button(30, 5, 10, "Button B", _FALSE)
     TEST_CHECK NOT btnA4, "Button A not clicked"
     TEST_CHECK NOT btnB4, "Button B not clicked on press down"
     TEST_CHECK __TUI.activeId = 2, "Button B captured activeId = 2"
@@ -5162,8 +5162,8 @@ SUB Test_TUI
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 2
 
-    DIM btnA5 AS _BYTE: btnA5 = TUI_Button(10, 5, 10, "Button A")
-    DIM btnB5 AS _BYTE: btnB5 = TUI_Button(30, 5, 10, "Button B")
+    DIM btnA5 AS _BYTE: btnA5 = TUI_Button(10, 5, 10, "Button A", _FALSE)
+    DIM btnB5 AS _BYTE: btnB5 = TUI_Button(30, 5, 10, "Button B", _FALSE)
     TEST_CHECK NOT btnA5, "Button A not clicked"
     TEST_CHECK btnB5, "Button B clicked on valid press-and-release on itself"
     TUI_End
@@ -5178,7 +5178,7 @@ SUB Test_TUI
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1 ' simulate button was active
 
-    DIM btnClicked AS _BYTE: btnClicked = TUI_Button(10, 10, 12, "Play")
+    DIM btnClicked AS _BYTE: btnClicked = TUI_Button(10, 10, 12, "Play", _FALSE)
     TEST_CHECK btnClicked, "TUI_Button clicked when mouse is inside middle row"
     TEST_CHECK __TUI.widgetCount = 1, "TUI_Button registered as widget 1"
 
@@ -5187,7 +5187,7 @@ SUB Test_TUI
     Vector2f_Set 28!, 12!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 2 ' simulate toggle button was active
-    DIM toggleClicked AS _BYTE: toggleClicked = TUI_ToggleButton(25, 10, 10, "Loop", _TRUE)
+    DIM toggleClicked AS _BYTE: toggleClicked = TUI_ToggleButton(25, 10, 10, "Loop", _TRUE, _FALSE)
     TEST_CHECK toggleClicked, "TUI_ToggleButton clicked when mouse is on bottom line"
     TEST_CHECK __TUI.widgetCount = 2, "TUI_ToggleButton registered as widget 2"
 
@@ -5197,10 +5197,10 @@ SUB Test_TUI
 
     TEST_CASE_BEGIN "TUI: Panel Container"
     TUI_Begin
-    TUI_Panel 5, 5, 30, 10, "Control Center", _TRUE
-    TUI_Panel 40, 5, 20, 10, _STR_EMPTY, _FALSE
-    TUI_PanelEx 65, 5, 20, 10, "Opaque", _TRUE, _TRUE
-    TUI_PanelEx 90, 5, 20, 10, "Trans", _FALSE, _FALSE
+    TUI_Panel 5, 5, 30, 10, "Control Center", _TRUE, _TRUE
+    TUI_Panel 40, 5, 20, 10, _STR_EMPTY, _FALSE, _TRUE
+    TUI_Panel 65, 5, 20, 10, "Opaque", _TRUE, _TRUE
+    TUI_Panel 90, 5, 20, 10, "Trans", _FALSE, _FALSE
     TEST_CHECK __TUI.widgetCount = 0, "Panel does not increment interactive widget count"
     TUI_End
     TEST_CASE_END
@@ -5222,7 +5222,7 @@ SUB Test_TUI
     __TUI.activeId = 2
 
     DIM tabChanged AS _BYTE
-    tabChanged = TUI_TabBar(10, 5, tabs(), 4, selectedTab)
+    tabChanged = TUI_TabBar(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, 0~&)
     TEST_CHECK tabChanged, "TUI_TabBar returns true when tab is clicked"
     TEST_CHECK selectedTab = 2, "Selected tab updated to 2"
     TEST_CHECK __TUI.widgetCount = 4, "TUI_TabBar registers all tabs as widgets"
@@ -5234,12 +5234,12 @@ SUB Test_TUI
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.mousePressedL = _TRUE
-    DIM disBtnClicked AS _BYTE: disBtnClicked = TUI_ButtonEx(10, 10, 12, "Disabled", _TRUE)
-    TEST_CHECK NOT disBtnClicked, "Disabled TUI_ButtonEx does not trigger click even when hovered"
+    DIM disBtnClicked AS _BYTE: disBtnClicked = TUI_Button(10, 10, 12, "Disabled", _TRUE)
+    TEST_CHECK NOT disBtnClicked, "Disabled TUI_Button does not trigger click even when hovered"
     TEST_CHECK __TUI.widgetCount = 0, "Disabled button does not increment widget count"
 
-    DIM disTogClicked AS _BYTE: disTogClicked = TUI_ToggleButtonEx(25, 10, 12, "DisTog", _FALSE, _TRUE)
-    TEST_CHECK NOT disTogClicked, "Disabled TUI_ToggleButtonEx does not trigger click"
+    DIM disTogClicked AS _BYTE: disTogClicked = TUI_ToggleButton(25, 10, 12, "DisTog", _FALSE, _TRUE)
+    TEST_CHECK NOT disTogClicked, "Disabled TUI_ToggleButton does not trigger click"
     TEST_CHECK __TUI.widgetCount = 0, "Disabled toggle button does not increment widget count"
     TUI_End
     TEST_CASE_END
@@ -5250,8 +5250,8 @@ SUB Test_TUI
     Vector2f_Set 25!, 5!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     DIM disTabChanged AS _BYTE
-    disTabChanged = TUI_TabBarEx(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, &HFFFFFFFF~&)
-    TEST_CHECK NOT disTabChanged, "Disabled TUI_TabBarEx does not change selection on click"
+    disTabChanged = TUI_TabBar(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, &HFFFFFFFF~&)
+    TEST_CHECK NOT disTabChanged, "Disabled TUI_TabBar does not change selection on click"
     TEST_CHECK selectedTab = 1, "Selected tab unchanged when disabled"
     TEST_CHECK __TUI.widgetCount = 0, "Disabled tab bar does not register interactive widgets"
     TUI_End
@@ -5263,7 +5263,7 @@ SUB Test_TUI
     Vector2f_Set 0!, 0!, __TUI.mousePos
     DIM maskTabChanged AS _BYTE
     DIM testDisMask AS _UNSIGNED LONG: testDisMask = _SHL(1&, 0) OR _SHL(1&, 1) OR _SHL(1&, 3)
-    maskTabChanged = TUI_TabBarEx(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, testDisMask)
+    maskTabChanged = TUI_TabBar(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, testDisMask)
     TEST_CHECK __TUI.widgetCount = 1, "Only enabled tab (tab 3) registered as interactive widget"
     TUI_End
 
@@ -5273,8 +5273,8 @@ SUB Test_TUI
     __TUI.mouseClickedL = _FALSE
     __TUI.focusedId = 3 ' Focus on 3rd tab ("Instruments")
     __TUI.navConfirm = _TRUE
-    tabChanged = TUI_TabBarEx(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, 0~&)
-    TEST_CHECK tabChanged, "TUI_TabBarEx confirms selection via keyboard focus"
+    tabChanged = TUI_TabBar(10, 5, 0, 0, 0, 0, tabs(), 4, selectedTab, 0~&)
+    TEST_CHECK tabChanged, "TUI_TabBar confirms selection via keyboard focus"
     TEST_CHECK selectedTab = 3, "Selected tab updated to 3 via keyboard"
     TUI_End
     TEST_CASE_END
@@ -5292,20 +5292,20 @@ SUB Test_TUI
     Vector2f_Set 0!, 0!, __TUI.mousePos
     __TUI.mouseClickedL = _FALSE
     DIM diaryChanged AS _BYTE
-    diaryChanged = TUI_TabControl(4, 6, 1, 8, 144, 88, tabs(), 4, selectedTab)
-    TEST_CHECK NOT diaryChanged, "TUI_TabControl does not change selection when no input"
+    diaryChanged = TUI_TabBar(4, 6, 1, 8, 144, 88, tabs(), 4, selectedTab, 0~&)
+    TEST_CHECK NOT diaryChanged, "TUI_TabBar box mode does not change selection when no input"
     TEST_CHECK selectedTab = 1, "Selected tab remains 1"
-    TEST_CHECK __TUI.widgetCount = 4, "TUI_TabControl registers tabs as interactive widgets"
+    TEST_CHECK __TUI.widgetCount = 4, "TUI_TabBar box mode registers tabs as interactive widgets"
     TUI_End
 
-    ' Test clicking tab 2 in TUI_TabControl
+    ' Test clicking tab 2 in TUI_TabBar box mode
     TUI_Begin
     ' Tab 1 starts at x=4, len("Tracker")+4 = 11, x=4..14. Tab 2 starts at x=16, len("Mixer")+4 = 9, x=16..24.
     Vector2f_Set 18!, 7!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 2
-    diaryChanged = TUI_TabControl(4, 6, 1, 8, 144, 88, tabs(), 4, selectedTab)
-    TEST_CHECK diaryChanged, "TUI_TabControl switches tab on mouse click"
+    diaryChanged = TUI_TabBar(4, 6, 1, 8, 144, 88, tabs(), 4, selectedTab, 0~&)
+    TEST_CHECK diaryChanged, "TUI_TabBar box mode switches tab on mouse click"
     TEST_CHECK selectedTab = 2, "Selected tab is now 2"
     TUI_End
     TEST_CASE_END
@@ -5330,19 +5330,19 @@ SUB Test_TUI
     Vector2f_Set 0!, 0!, __TUI.mousePos
     __TUI.mouseClickedL = _FALSE
     __TUI.mouseDownL = _FALSE
-    DIM pbVal AS LONG: pbVal = TUI_ProgressBar(10, 5, 50, 12.5!, 30!, "POS:")
+    DIM pbVal AS LONG: pbVal = TUI_ProgressBar(15, 5, 50, 12.5!, 30!)
     TEST_CHECK pbVal = -1, "Progress bar returns -1 when untouched"
     TEST_CHECK __TUI.widgetCount = 1, "Progress bar registered as widget 1"
     TUI_End
 
     ' Click interaction at 50% position
-    ' Bar is at x=10, label="POS:" (len 4) -> barStart = 15, width=50 -> inner width is 48 (columns 16 to 63)
+    ' Bar is at x=15, width=50 -> inner width is 48 (columns 16 to 63)
     ' 50% column is approx 16 + 24 = 40
     TUI_Begin
     Vector2f_Set 40!, 5!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
-    pbVal = TUI_ProgressBar(10, 5, 50, 0!, 30!, "POS:")
+    pbVal = TUI_ProgressBar(15, 5, 50, 0!, 30!)
     TEST_CHECK pbVal >= 14 _ANDALSO pbVal <= 16, "Clicking near middle calculates target order near 15"
     TEST_CHECK __TUI.activeId = 0, "Click consumed and activeId reset"
     TUI_End
@@ -5350,7 +5350,7 @@ SUB Test_TUI
     ' Boundary safety: curVal = 0, maxVal = 0 (stopped state)
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    pbVal = TUI_ProgressBar(10, 5, 50, 0!, 0!, _STR_EMPTY)
+    pbVal = TUI_ProgressBar(15, 5, 50, 0!, 0!)
     TEST_CHECK pbVal = -1, "Zero maxVal returns -1 safely without division by zero"
     TUI_End
 
@@ -5360,14 +5360,13 @@ SUB Test_TUI
     Vector2f_Set 40!, 15!, __TUI.mousePos
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
-    pbVal = TUI_ProgressBar(10, 5, 50, 0!, 30!, "POS:")
+    pbVal = TUI_ProgressBar(15, 5, 50, 0!, 30!)
     TEST_CHECK pbVal >= 14 _ANDALSO pbVal <= 16, "Forgiving seek drag calculates target position despite vertical drift"
     TUI_End
     TEST_CASE_END
 
     TEST_CASE_BEGIN "TUI: Slider Stepper Buttons and Track Interaction"
-    ' Slider placed at (10, 5), w=14, label="VOL" (len=3)
-    ' barStart = 10 + 3 + 1 = 14
+    ' Slider placed strictly at (14, 5), w=14 -> cols 14 to 27
     ' xStepL = 14 (Left stepper)
     ' Left cap = 15 (cap)
     ' xTrack = 16 (innerW = 10 -> cols 16 to 25)
@@ -5379,7 +5378,7 @@ SUB Test_TUI
     Vector2f_Set 14!, 5!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
-    DIM slVal1 AS SINGLE: slVal1 = TUI_Slider(10, 5, 14, 0.50!, 0!, 1!, "VOL")
+    DIM slVal1 AS SINGLE: slVal1 = TUI_Slider(14, 5, 14, 0.50!, 0!, 1!)
     TEST_CHECK ABS(slVal1 - 0.45!) < 0.001!, "Left stepper decrements value by 5%"
     TEST_CHECK __TUI.activeId = 0, "Click consumed by left stepper"
     TUI_End
@@ -5389,7 +5388,7 @@ SUB Test_TUI
     Vector2f_Set 27!, 5!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
-    DIM slVal2 AS SINGLE: slVal2 = TUI_Slider(10, 5, 14, 0.50!, 0!, 1!, "VOL")
+    DIM slVal2 AS SINGLE: slVal2 = TUI_Slider(14, 5, 14, 0.50!, 0!, 1!)
     TEST_CHECK ABS(slVal2 - 0.55!) < 0.001!, "Right stepper increments value by 5%"
     TEST_CHECK __TUI.activeId = 0, "Click consumed by right stepper"
     TUI_End
@@ -5399,7 +5398,7 @@ SUB Test_TUI
     Vector2f_Set 20!, 5!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
-    DIM slVal3 AS SINGLE: slVal3 = TUI_Slider(10, 5, 14, 0.10!, 0!, 1!, "VOL")
+    DIM slVal3 AS SINGLE: slVal3 = TUI_Slider(14, 5, 14, 0.10!, 0!, 1!)
     TEST_CHECK slVal3 >= 0.40! _ANDALSO slVal3 <= 0.50!, "Track click repositions value near 44%"
     TEST_CHECK __TUI.activeId = 0, "Click consumed by track"
     TUI_End
@@ -5410,7 +5409,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 3
-    DIM slVal4 AS SINGLE: slVal4 = TUI_Slider(10, 5, 14, 0.10!, 0!, 1!, "VOL")
+    DIM slVal4 AS SINGLE: slVal4 = TUI_Slider(14, 5, 14, 0.10!, 0!, 1!)
     TEST_CHECK ABS(slVal4 - 1.0!) < 0.001!, "Forgiving slider drag updates to track end despite vertical drift"
     TUI_End
 
@@ -5420,7 +5419,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 3
-    DIM slVal5 AS SINGLE: slVal5 = TUI_Slider(10, 5, 14, 0.50!, 0!, 1!, "VOL")
+    DIM slVal5 AS SINGLE: slVal5 = TUI_Slider(14, 5, 14, 0.50!, 0!, 1!)
     TEST_CHECK ABS(slVal5 - 0.0!) < 0.001!, "Forgiving slider drag clamps to minVal when drifting left"
     TUI_End
     TEST_CASE_END
@@ -5432,33 +5431,38 @@ SUB Test_TUI
 
     TUI_Begin
     COLOR 14, 1 ' Yellow on Blue
-    DIM pbColRet AS LONG: pbColRet = TUI_ProgressBar(10, 5, 20, 5!, 20!, "POS:")
+    DIM pbColRet AS LONG: pbColRet = TUI_ProgressBar(10, 5, 20, 5!, 20!)
     TEST_CHECK _DEFAULTCOLOR = 14, "TUI_ProgressBar preserves _DEFAULTCOLOR non-destructively"
     TEST_CHECK _BACKGROUNDCOLOR = 1, "TUI_ProgressBar preserves _BACKGROUNDCOLOR non-destructively"
 
     COLOR 10, 2 ' Light Green on Green
-    DIM slColRet AS SINGLE: slColRet = TUI_Slider(10, 5, 14, 0.5!, 0!, 1!, "VOL")
+    DIM slColRet AS SINGLE: slColRet = TUI_Slider(10, 5, 14, 0.5!, 0!, 1!)
     TEST_CHECK _DEFAULTCOLOR = 10, "TUI_Slider preserves _DEFAULTCOLOR non-destructively"
     TEST_CHECK _BACKGROUNDCOLOR = 2, "TUI_Slider preserves _BACKGROUNDCOLOR non-destructively"
 
     COLOR 12, 4 ' Light Red on Red
     DIM badgeAction AS _BYTE
-    DIM badgeRet AS _BYTE: badgeRet = TUI_ChannelBadge(10, 5, 0, "PCM", _FALSE, _FALSE, badgeAction)
-    TEST_CHECK _DEFAULTCOLOR = 12, "TUI_ChannelBadge preserves _DEFAULTCOLOR non-destructively"
-    TEST_CHECK _BACKGROUNDCOLOR = 4, "TUI_ChannelBadge preserves _BACKGROUNDCOLOR non-destructively"
+    DIM badgeRet AS _BYTE: badgeRet = UI_ChannelBadge(10, 5, 0, "PCM", _FALSE, _FALSE, badgeAction)
+    TEST_CHECK _DEFAULTCOLOR = 12, "UI_ChannelBadge preserves _DEFAULTCOLOR non-destructively"
+    TEST_CHECK _BACKGROUNDCOLOR = 4, "UI_ChannelBadge preserves _BACKGROUNDCOLOR non-destructively"
 
     COLOR 15, 3 ' Bright White on Cyan
-    TUI_PanelEx 10, 5, 10, 5, "PANEL", _FALSE, _FALSE
-    TEST_CHECK _DEFAULTCOLOR = 15, "TUI_PanelEx preserves _DEFAULTCOLOR non-destructively"
-    TEST_CHECK _BACKGROUNDCOLOR = 3, "TUI_PanelEx preserves _BACKGROUNDCOLOR non-destructively"
+    TUI_Panel 10, 5, 10, 5, "PANEL", _FALSE, _FALSE
+    TEST_CHECK _DEFAULTCOLOR = 15, "TUI_Panel preserves _DEFAULTCOLOR non-destructively"
+    TEST_CHECK _BACKGROUNDCOLOR = 3, "TUI_Panel preserves _BACKGROUNDCOLOR non-destructively"
 
     COLOR 13, 6 ' Light Magenta on Brown
     DIM dummyTabs(1 TO 2) AS STRING: dummyTabs(1) = "A": dummyTabs(2) = "B"
     DIM dummySel AS LONG: dummySel = 1
     DIM dummyChanged AS _BYTE
-    dummyChanged = TUI_TabControl(4, 6, 1, 8, 50, 20, dummyTabs(), 2, dummySel)
-    TEST_CHECK _DEFAULTCOLOR = 13, "TUI_TabControl preserves _DEFAULTCOLOR non-destructively"
-    TEST_CHECK _BACKGROUNDCOLOR = 6, "TUI_TabControl preserves _BACKGROUNDCOLOR non-destructively"
+    dummyChanged = TUI_TabBar(4, 6, 1, 8, 50, 20, dummyTabs(), 2, dummySel, 0~&)
+    TEST_CHECK _DEFAULTCOLOR = 13, "TUI_TabBar preserves _DEFAULTCOLOR non-destructively"
+    TEST_CHECK _BACKGROUNDCOLOR = 6, "TUI_TabBar preserves _BACKGROUNDCOLOR non-destructively"
+
+    COLOR 11, 1 ' Light Cyan on Blue
+    TUI_Label 10, 8, "&Label"
+    TEST_CHECK _DEFAULTCOLOR = 11, "TUI_Label preserves _DEFAULTCOLOR non-destructively"
+    TEST_CHECK _BACKGROUNDCOLOR = 1, "TUI_Label preserves _BACKGROUNDCOLOR non-destructively"
     TUI_End
 
     _DEST oldDest
@@ -5474,16 +5478,21 @@ SUB Test_TUI
     TUI_End
     TEST_CASE_END
 
-    TEST_CASE_BEGIN "TUI: ScrollList Selection and Navigation"
+    TEST_CASE_BEGIN "TUI: ListView Selection and Navigation"
     TUI_Begin
     DIM listItems(1 TO 8) AS STRING
     DIM itemI AS LONG
     FOR itemI = 1 TO 8
         listItems(itemI) = "Song Track " + STR$(itemI)
     NEXT itemI
+    DIM listMask(1 TO 1) AS _BYTE
+    DIM listOpts AS TUI_ListOptions
+    listOpts.hoverSelect = _TRUE
+    listOpts.gapWidth = 1
 
     DIM listSel AS LONG: listSel = 1
     DIM listScroll AS LONG: listScroll = 1
+    DIM listHScroll AS LONG: listHScroll = 1
 
     ' Click row 2 inside list: list placed at (10, 5), width 25, height 5
     ' Row 0 is y=5 (item 1), row 1 is y=6 (item 2)
@@ -5491,10 +5500,10 @@ SUB Test_TUI
     __TUI.mouseClickedL = _TRUE
 
     DIM activatedItem AS LONG
-    activatedItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
-    TEST_CHECK activatedItem = 2, "TUI_ScrollList activates clicked item index 2"
+    activatedItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
+    TEST_CHECK activatedItem = 2, "TUI_ListView activates clicked item index 2"
     TEST_CHECK listSel = 2, "Selected index updated to 2"
-    TEST_CHECK __TUI.widgetCount = 2, "TUI_ScrollList registered with composite widgets"
+    TEST_CHECK __TUI.widgetCount = 2, "TUI_ListView registered with composite widgets"
     TUI_End
 
     ' Test 2: Scrollbar Down Arrow press advances once and release does NOT double-step
@@ -5505,7 +5514,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
     DIM downItem AS LONG
-    downItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    downItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 2, "Scrollbar down arrow press advances scrollOffset to 2"
     TEST_CHECK downItem = 0, "Down arrow press does not activate any list item"
     TUI_End
@@ -5514,7 +5523,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    downItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    downItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 2, "Scrollbar down arrow release does not double-step"
     TUI_End
 
@@ -5526,7 +5535,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
     DIM upItem AS LONG
-    upItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    upItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 1, "Scrollbar up arrow press decrements scrollOffset back to 1"
     TEST_CHECK upItem = 0, "Up arrow press does not activate any list item"
     TUI_End
@@ -5535,7 +5544,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    upItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    upItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 1, "Scrollbar up arrow release does not double-step"
     TUI_End
 
@@ -5547,7 +5556,7 @@ SUB Test_TUI
     __TUI.activeId = 2
     __TUI.activePart = 4
     DIM dragItem AS LONG
-    dragItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    dragItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listScroll = 4, "Forgiving scrollbar drag advances scrollOffset to maxScroll (4) despite drifting outside hitbox"
     TEST_CHECK dragItem = 0, "Scrollbar drag does not activate list items"
     TUI_End
@@ -5558,7 +5567,7 @@ SUB Test_TUI
     listScroll = 1
     listSel = 1
     DIM hovItem AS LONG
-    hovItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    hovItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listSel = 3, "Hover over row updates selected index to 3"
     TEST_CHECK hovItem = 0, "Hover alone does not activate item"
     TUI_End
@@ -5569,7 +5578,7 @@ SUB Test_TUI
     listSel = 1
     listScroll = 1
     __Input.kbdKeyCode = _KEY_DOWN
-    DIM kdItem AS LONG: kdItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    DIM kdItem AS LONG: kdItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listSel = 2, "Down arrow moves selection within viewport to 2"
     TEST_CHECK listScroll = 1, "Viewport does not scroll while selection remains visible"
     TEST_CHECK kdItem = 0, "Down arrow does not activate item"
@@ -5579,7 +5588,7 @@ SUB Test_TUI
     listSel = 5
     listScroll = 1
     __Input.kbdKeyCode = _KEY_DOWN
-    kdItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    kdItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK listSel = 6, "Down arrow advances selection past bottom visible row to 6"
     TEST_CHECK listScroll = 2, "Viewport scrolls down to 2 when selection exits bottom"
     TUI_End
@@ -5590,7 +5599,7 @@ SUB Test_TUI
     listSel = 1
     listScroll = 1
     __Input.kbdKeyCode = INPUT_KEY_ENTER
-    DIM enterItem AS LONG: enterItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
+    DIM enterItem AS LONG: enterItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
     TEST_CHECK enterItem = 2, "Enter key activates selected item index 2"
     TUI_End
 
@@ -5608,9 +5617,9 @@ SUB Test_TUI
     Vector2f_Set 0!, 0!, __TUI.mousePos
     listScroll = 4 ' items 4..8 visible; item 8 is bottom row
     listSel = 8
-    DIM bleedItem AS LONG: bleedItem = TUI_ScrollList(10, 5, 25, 5, listItems(), 8, listSel, listScroll)
-    TEST_CHECK ((SCREEN(5, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ScrollList scrollbar keeps surface background when bottom row is selected"
-    TEST_CHECK ((SCREEN(6, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ScrollList scrollbar track keeps surface background when bottom row is selected"
+    DIM bleedItem AS LONG: bleedItem = TUI_ListView(10, 5, 25, 5, listItems(), 8, listSel, listScroll, listHScroll, listMask(), listOpts)
+    TEST_CHECK ((SCREEN(5, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ListView scrollbar keeps surface background when bottom row is selected"
+    TEST_CHECK ((SCREEN(6, 34, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ListView scrollbar track keeps surface background when bottom row is selected"
     TUI_End
 
     _BLINK ON
@@ -5624,7 +5633,7 @@ SUB Test_TUI
     ' 1. Untouched return
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    DIM sbv1 AS LONG: sbv1 = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
+    DIM sbv1 AS LONG: sbv1 = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 0, 0)
     TEST_CHECK sbv1 = 1, "TUI_ScrollBarV returns current offset when untouched"
     TEST_CHECK __TUI.widgetCount = 1, "TUI_ScrollBarV registers widget 1"
     TUI_End
@@ -5633,7 +5642,7 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 10!, 24!, __TUI.mousePos ' Down arrow position
     __TUI.mouseClickedL = _TRUE
-    DIM sbvDis AS LONG: sbvDis = TUI_ScrollBarV(10, 5, 20, 1, 20, 15)
+    DIM sbvDis AS LONG: sbvDis = TUI_ScrollBarV(10, 5, 20, 1, 20, 15, 0, 0)
     TEST_CHECK sbvDis = 1, "TUI_ScrollBarV ignores clicks when disabled (totalSize <= pageSize)"
     TUI_End
 
@@ -5643,7 +5652,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbvDown AS LONG: sbvDown = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
+    DIM sbvDown AS LONG: sbvDown = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 0, 0)
     TEST_CHECK sbvDown = 2, "TUI_ScrollBarV Down Arrow press increments offset"
     TEST_CHECK __TUI.focusedId = 1, "TUI_ScrollBarV updates focusedId on press"
     TUI_End
@@ -5652,7 +5661,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    sbvDown = TUI_ScrollBarV(10, 5, 20, sbvDown, 5, 20)
+    sbvDown = TUI_ScrollBarV(10, 5, 20, sbvDown, 5, 20, 0, 0)
     TEST_CHECK sbvDown = 2, "TUI_ScrollBarV Down Arrow release does not double-step"
     TUI_End
 
@@ -5662,7 +5671,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbvUp AS LONG: sbvUp = TUI_ScrollBarV(10, 5, 20, 2, 5, 20)
+    DIM sbvUp AS LONG: sbvUp = TUI_ScrollBarV(10, 5, 20, 2, 5, 20, 0, 0)
     TEST_CHECK sbvUp = 1, "TUI_ScrollBarV Up Arrow press decrements offset"
     TUI_End
     TUI_Begin
@@ -5670,7 +5679,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    sbvUp = TUI_ScrollBarV(10, 5, 20, sbvUp, 5, 20)
+    sbvUp = TUI_ScrollBarV(10, 5, 20, sbvUp, 5, 20, 0, 0)
     TEST_CHECK sbvUp = 1, "TUI_ScrollBarV Up Arrow release does not double-step"
     TUI_End
 
@@ -5680,7 +5689,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbvPageDn AS LONG: sbvPageDn = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
+    DIM sbvPageDn AS LONG: sbvPageDn = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 0, 0)
     TEST_CHECK sbvPageDn = 5, "TUI_ScrollBarV Page Down advances by pageSize - 1 (4)"
     TUI_End
     __TUI.activeId = 0
@@ -5694,7 +5703,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 4
-    DIM sbvDrag AS LONG: sbvDrag = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
+    DIM sbvDrag AS LONG: sbvDrag = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 0, 0)
     TEST_CHECK sbvDrag = 16, "TUI_ScrollBarV forgiving drag advances to maxOffset (16) despite horizontal drift"
     TUI_End
     __TUI.activeId = 0
@@ -5708,13 +5717,13 @@ SUB Test_TUI
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _TRUE
     TUI_Begin
     Vector2f_Set 10!, 19!, __TUI.mousePos ' Near bottom of long thumb (clickRelY=13, thumbStart=0)
-    DIM sbvGrab AS LONG: sbvGrab = TUI_ScrollBarV(10, 5, 22, 1, 15, 20)
+    DIM sbvGrab AS LONG: sbvGrab = TUI_ScrollBarV(10, 5, 22, 1, 15, 20, 0, 0)
     TEST_CHECK sbvGrab = 1, "TUI_ScrollBarV pressing near bottom of long thumb does not jump offset"
     TUI_End
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _FALSE
     TUI_Begin
     Vector2f_Set 10!, 20!, __TUI.mousePos ' Move down 1 cell relative to grab point
-    sbvGrab = TUI_ScrollBarV(10, 5, 22, sbvGrab, 15, 20)
+    sbvGrab = TUI_ScrollBarV(10, 5, 22, sbvGrab, 15, 20, 0, 0)
     TEST_CHECK sbvGrab = 2, "TUI_ScrollBarV dragging down 1 cell advances offset from 1 to 2"
     TUI_End
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _FALSE
@@ -5723,16 +5732,16 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 10!, 10!, __TUI.mousePos ' Hover on scrollbar
     __Input.kbdKeyCode = _KEY_DOWN
-    DIM sbKeyVal AS LONG: sbKeyVal = TUI_ScrollBarV(10, 5, 20, 1, 5, 20)
+    DIM sbKeyVal AS LONG: sbKeyVal = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 0, 0)
     TEST_CHECK sbKeyVal = 2, "Down arrow key on hovered vertical scrollbar increments offset"
     TUI_End
 
-    ' 8. TUI_ScrollBarVEx keyboard navigation when hovering client area
+    ' 8. TUI_ScrollBarV keyboard navigation when hovering client area
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos ' Mouse at column 15 (scrollbar at col 10, client area 10..30)
     __Input.kbdKeyCode = _KEY_DOWN
-    DIM sbvClientVal AS LONG: sbvClientVal = TUI_ScrollBarVEx(10, 5, 20, 1, 5, 20, 10, 20)
-    TEST_CHECK sbvClientVal = 2, "TUI_ScrollBarVEx scrolls when mouse is in client area"
+    DIM sbvClientVal AS LONG: sbvClientVal = TUI_ScrollBarV(10, 5, 20, 1, 5, 20, 10, 20)
+    TEST_CHECK sbvClientVal = 2, "TUI_ScrollBarV scrolls when mouse is in client area"
     TUI_End
     TEST_CASE_END
 
@@ -5740,7 +5749,7 @@ SUB Test_TUI
     ' 1. Untouched return
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    DIM sbh1 AS LONG: sbh1 = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
+    DIM sbh1 AS LONG: sbh1 = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 0, 0)
     TEST_CHECK sbh1 = 1, "TUI_ScrollBarH returns current offset when untouched"
     TEST_CHECK __TUI.widgetCount = 1, "TUI_ScrollBarH registers widget 1"
     TUI_End
@@ -5749,7 +5758,7 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 49!, 5!, __TUI.mousePos ' Right arrow position (10 + 40 - 1 = 49)
     __TUI.mouseClickedL = _TRUE
-    DIM sbhDis AS LONG: sbhDis = TUI_ScrollBarH(10, 5, 40, 1, 32, 16)
+    DIM sbhDis AS LONG: sbhDis = TUI_ScrollBarH(10, 5, 40, 1, 32, 16, 0, 0)
     TEST_CHECK sbhDis = 1, "TUI_ScrollBarH ignores clicks when disabled"
     TUI_End
 
@@ -5759,7 +5768,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbhRight AS LONG: sbhRight = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
+    DIM sbhRight AS LONG: sbhRight = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 0, 0)
     TEST_CHECK sbhRight = 2, "TUI_ScrollBarH Right Arrow press increments offset"
     TEST_CHECK __TUI.focusedId = 1, "TUI_ScrollBarH updates focusedId on press"
     TUI_End
@@ -5768,7 +5777,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    sbhRight = TUI_ScrollBarH(10, 5, 40, sbhRight, 8, 32)
+    sbhRight = TUI_ScrollBarH(10, 5, 40, sbhRight, 8, 32, 0, 0)
     TEST_CHECK sbhRight = 2, "TUI_ScrollBarH Right Arrow release does not double-step"
     TUI_End
 
@@ -5778,7 +5787,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbhLeft AS LONG: sbhLeft = TUI_ScrollBarH(10, 5, 40, 2, 8, 32)
+    DIM sbhLeft AS LONG: sbhLeft = TUI_ScrollBarH(10, 5, 40, 2, 8, 32, 0, 0)
     TEST_CHECK sbhLeft = 1, "TUI_ScrollBarH Left Arrow press decrements offset"
     TUI_End
     TUI_Begin
@@ -5786,7 +5795,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _FALSE
     __TUI.mouseDownL = _FALSE
     __TUI.mouseClickedL = _TRUE
-    sbhLeft = TUI_ScrollBarH(10, 5, 40, sbhLeft, 8, 32)
+    sbhLeft = TUI_ScrollBarH(10, 5, 40, sbhLeft, 8, 32, 0, 0)
     TEST_CHECK sbhLeft = 1, "TUI_ScrollBarH Left Arrow release does not double-step"
     TUI_End
 
@@ -5796,7 +5805,7 @@ SUB Test_TUI
     __TUI.mousePressedL = _TRUE
     __TUI.mouseDownL = _TRUE
     __TUI.mouseClickedL = _FALSE
-    DIM sbhPageR AS LONG: sbhPageR = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
+    DIM sbhPageR AS LONG: sbhPageR = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 0, 0)
     TEST_CHECK sbhPageR = 8, "TUI_ScrollBarH Page Right advances by pageSize - 1 (7)"
     TUI_End
     __TUI.activeId = 0
@@ -5810,7 +5819,7 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 5
-    DIM sbhDrag AS LONG: sbhDrag = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
+    DIM sbhDrag AS LONG: sbhDrag = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 0, 0)
     TEST_CHECK sbhDrag = 25, "TUI_ScrollBarH forgiving drag advances to maxOffset (25) despite vertical drift"
     TUI_End
     __TUI.activeId = 0
@@ -5824,13 +5833,13 @@ SUB Test_TUI
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _TRUE
     TUI_Begin
     Vector2f_Set 24!, 5!, __TUI.mousePos ' Near right end of long thumb (clickRelX=13, thumbStart=0)
-    DIM sbhGrab AS LONG: sbhGrab = TUI_ScrollBarH(10, 5, 22, 1, 15, 20)
+    DIM sbhGrab AS LONG: sbhGrab = TUI_ScrollBarH(10, 5, 22, 1, 15, 20, 0, 0)
     TEST_CHECK sbhGrab = 1, "TUI_ScrollBarH pressing near right end of long thumb does not jump offset"
     TUI_End
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).wasPressed = _FALSE
     TUI_Begin
     Vector2f_Set 25!, 5!, __TUI.mousePos ' Move right 1 cell relative to grab point
-    sbhGrab = TUI_ScrollBarH(10, 5, 22, sbhGrab, 15, 20)
+    sbhGrab = TUI_ScrollBarH(10, 5, 22, sbhGrab, 15, 20, 0, 0)
     TEST_CHECK sbhGrab = 2, "TUI_ScrollBarH dragging right 1 cell advances offset from 1 to 2"
     TUI_End
     __Input.mse.button(INPUT_MOUSE_BUTTON_LEFT).isDown = _FALSE
@@ -5839,16 +5848,16 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 20!, 5!, __TUI.mousePos ' Hover on horizontal scrollbar
     __Input.kbdKeyCode = _KEY_RIGHT
-    DIM sbhKeyVal AS LONG: sbhKeyVal = TUI_ScrollBarH(10, 5, 40, 1, 8, 32)
+    DIM sbhKeyVal AS LONG: sbhKeyVal = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 0, 0)
     TEST_CHECK sbhKeyVal = 2, "Right arrow key on hovered horizontal scrollbar increments offset"
     TUI_End
 
-    ' 8. TUI_ScrollBarHEx keyboard navigation when hovering client area
+    ' 8. TUI_ScrollBarH keyboard navigation when hovering client area
     TUI_Begin
     Vector2f_Set 20!, 10!, __TUI.mousePos ' Mouse at row 10 (scrollbar at row 5, client area rows 5..15)
     __Input.kbdKeyCode = _KEY_RIGHT
-    DIM sbhClientVal AS LONG: sbhClientVal = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
-    TEST_CHECK sbhClientVal = 2, "TUI_ScrollBarHEx scrolls when mouse is in client area"
+    DIM sbhClientVal AS LONG: sbhClientVal = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 5, 10)
+    TEST_CHECK sbhClientVal = 2, "TUI_ScrollBarH scrolls when mouse is in client area"
     TUI_End
 
     ' 9. Thumb hover and drag highlight colors on offscreen SCREEN 0 buffer
@@ -5863,20 +5872,20 @@ SUB Test_TUI
     ' Vertical scrollbar at (10, 2), h=10, track rows 3..10, offset=1, page=5, total=20 -> thumb rows 3..4
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    DIM sbvColRet AS LONG: sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    DIM sbvColRet AS LONG: sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_REST, "Vertical scrollbar resting thumb is Cyan"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 10!, 3!, __TUI.mousePos
-    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_HOVER, "Vertical scrollbar hovered thumb brightens to Light Cyan"
     TEST_CHECK (SCREEN(4, 10, 1) AND 15) = TUI_THEME_FILL_HOVER, "Entire vertical scrollbar thumb highlights on hover"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 10!, 2!, __TUI.mousePos ' Hover up arrow only
-    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20, 0, 0)
     TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 7) = TUI_THEME_CTRL_HOVER_BG, "Vertical scrollbar hovered arrow has Cyan background"
     TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_FILL_REST, "Vertical scrollbar thumb stays Cyan when hovering arrow"
     TUI_End
@@ -5884,7 +5893,7 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 10!, 2!, __TUI.mousePos ' Press up arrow
     __TUI.mouseDownL = _TRUE
-    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20, 0, 0)
     TEST_CHECK ((SCREEN(2, 10, 1) \ 16) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Vertical scrollbar pressed arrow turns Yellow"
     TEST_CHECK (SCREEN(2, 10, 1) AND 15) = TUI_THEME_ACTIVE_TEXT_FG, "Vertical scrollbar pressed arrow glyph is Black"
     TUI_End
@@ -5894,27 +5903,27 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 4
-    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20)
+    sbvColRet = TUI_ScrollBarV(10, 2, 10, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(3, 10, 1) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Vertical scrollbar dragged thumb turns Yellow"
     TUI_End
 
     ' Horizontal scrollbar at (20, 15), w=12, track cols 21..30, offset=1, page=5, total=20 -> thumb cols 21..23
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    DIM sbhColRet AS LONG: sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    DIM sbhColRet AS LONG: sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_REST, "Horizontal scrollbar resting thumb is Cyan"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 21!, 15!, __TUI.mousePos
-    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_HOVER, "Horizontal scrollbar hovered thumb brightens to Light Cyan"
     TEST_CHECK (SCREEN(15, 22, 1) AND 15) = TUI_THEME_FILL_HOVER, "Entire horizontal scrollbar thumb highlights on hover"
     TUI_End
 
     TUI_Begin
     Vector2f_Set 20!, 15!, __TUI.mousePos ' Hover left arrow only
-    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20, 0, 0)
     TEST_CHECK ((SCREEN(15, 20, 1) \ 16) AND 7) = TUI_THEME_CTRL_HOVER_BG, "Horizontal scrollbar hovered arrow has Cyan background"
     TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_FILL_REST, "Horizontal scrollbar thumb stays Cyan when hovering arrow"
     TUI_End
@@ -5924,50 +5933,56 @@ SUB Test_TUI
     __TUI.mouseDownL = _TRUE
     __TUI.activeId = 1
     __TUI.activePart = 5
-    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20)
+    sbhColRet = TUI_ScrollBarH(20, 15, 12, 1, 5, 20, 0, 0)
     TEST_CHECK (SCREEN(15, 21, 1) AND 15) = TUI_THEME_ACTIVE_ACCENT, "Horizontal scrollbar dragged thumb turns Yellow"
     TUI_End
 
-    ' Standardized control state color checks
+    ' Standardized control state color checks (strict bounds verified with sentinels)
     TUI_Begin
     Vector2f_Set 0!, 0!, __TUI.mousePos
     __TUI.hasNavFocus = _FALSE
     COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
-    DIM themePb AS LONG: themePb = TUI_ProgressBar(2, 20, 20, 5!, 20!, "POS:")
+    _PRINTSTRING (6, 20), "X"
+    _PRINTSTRING (27, 20), "X"
+    DIM themePb AS LONG: themePb = TUI_ProgressBar(7, 20, 20, 5!, 20!)
+    TEST_CHECK CHR$(SCREEN(20, 6, 0)) = "X" AND CHR$(SCREEN(20, 27, 0)) = "X", "ProgressBar draws nothing outside [x, x+w-1]"
     TEST_CHECK (SCREEN(20, 8, 1) AND 15) = TUI_THEME_FILL_REST, "ProgressBar resting fill is Cyan"
     TEST_CHECK (SCREEN(20, 24, 1) AND 15) = TUI_THEME_MUTED_ON_CHROME_FG, "ProgressBar unfilled track is legible Black on Gray"
 
     COLOR TUI_THEME_DATA_FG, TUI_THEME_CHROME_BG
-    DIM themeSl AS SINGLE: themeSl = TUI_Slider(2, 22, 16, 0.25!, 0!, 1!, "VOL")
+    _PRINTSTRING (5, 22), "Z"
+    _PRINTSTRING (22, 22), "Z"
+    DIM themeSl AS SINGLE: themeSl = TUI_Slider(6, 22, 16, 0.25!, 0!, 1!)
+    TEST_CHECK CHR$(SCREEN(22, 5, 0)) = "Z" AND CHR$(SCREEN(22, 22, 0)) = "Z", "Slider draws nothing outside [x, x+w-1]"
     TEST_CHECK (SCREEN(22, 8, 1) AND 15) = TUI_THEME_FILL_REST, "Slider resting fill is Cyan"
     TEST_CHECK (SCREEN(22, 17, 1) AND 15) = TUI_THEME_MUTED_ON_CHROME_FG, "Slider unfilled track is legible Black on Gray"
 
     DIM themeTogRet AS _BYTE
-    themeTogRet = TUI_ToggleButtonEx(40, 2, 10, "OFF", _FALSE, _FALSE)
+    themeTogRet = TUI_ToggleButton(40, 2, 10, "OFF", _FALSE, _FALSE)
     TEST_CHECK (SCREEN(3, 42, 1) AND 15) = TUI_THEME_CTRL_FG, "ToggleButton OFF caption is White (not dim Gray)"
 
     Vector2f_Set 44!, 7!, __TUI.mousePos ' Hover ON toggle button
-    themeTogRet = TUI_ToggleButtonEx(40, 6, 10, "ON", _TRUE, _FALSE)
+    themeTogRet = TUI_ToggleButton(40, 6, 10, "ON", _TRUE, _FALSE)
     TEST_CHECK ((SCREEN(7, 44, 1) \ 16) AND 15) = TUI_THEME_ON_HOVER_BG, "Hovered ON ToggleButton brightens to Light Green"
 
     Vector2f_Set 0!, 0!, __TUI.mousePos
-    themeTogRet = TUI_ToggleButtonColorEx(40, 10, 5, "M", _TRUE, _FALSE, TUI_THEME_STATUS_MUTE_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_STATUS_ERR_FG, TUI_THEME_TEXT_BRIGHT_FG)
+    themeTogRet = TUI_ToggleButtonColor(40, 10, 5, "M", _TRUE, _FALSE, TUI_THEME_STATUS_MUTE_BG, TUI_THEME_TEXT_BRIGHT_FG, TUI_THEME_STATUS_ERR_FG, TUI_THEME_TEXT_BRIGHT_FG)
     TEST_CHECK ((SCREEN(11, 42, 1) \ 16) AND 15) = TUI_THEME_STATUS_MUTE_BG, "Mute ToggleButton ON uses Red background"
 
-    themeTogRet = TUI_ToggleButtonColorEx(46, 10, 5, "S", _TRUE, _FALSE, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG)
+    themeTogRet = TUI_ToggleButtonColor(46, 10, 5, "S", _TRUE, _FALSE, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG, TUI_THEME_STATUS_WARN_FG, TUI_THEME_ACTIVE_TEXT_FG)
     TEST_CHECK ((SCREEN(11, 48, 1) \ 16) AND 15) = TUI_THEME_STATUS_WARN_FG, "Solo ToggleButton ON uses Yellow background"
 
     __TUI.focusedId = __TUI.widgetCount + 1
     __TUI.hasNavFocus = _FALSE
-    DIM themeBtnRet AS _BYTE: themeBtnRet = TUI_Button(55, 10, 10, "Click")
+    DIM themeBtnRet AS _BYTE: themeBtnRet = TUI_Button(55, 10, 10, "Click", _FALSE)
     TEST_CHECK SCREEN(10, 55, 0) = 218, "Button does not show double-line focus border when hasNavFocus is false"
 
     COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     DIM themeBadgeAct AS _BYTE
-    DIM themeBadgeRet AS _BYTE: themeBadgeRet = TUI_ChannelBadge(55, 15, 0, "01", _FALSE, _FALSE, themeBadgeAct)
-    TEST_CHECK ((SCREEN(15, 56, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "ChannelBadge uses dark pill background inside Cyan header"
-    themeBadgeRet = TUI_ChannelBadge(60, 15, 1, "02", _FALSE, _TRUE, themeBadgeAct)
-    TEST_CHECK ((SCREEN(15, 61, 1) \ 16) AND 15) = TUI_THEME_STATUS_WARN_FG, "Solo ChannelBadge uses Yellow background"
+    DIM themeBadgeRet AS _BYTE: themeBadgeRet = UI_ChannelBadge(55, 15, 0, "01", _FALSE, _FALSE, themeBadgeAct)
+    TEST_CHECK ((SCREEN(15, 56, 1) \ 16) AND 15) = TUI_THEME_SURFACE_BG, "UI_ChannelBadge uses dark pill background inside Cyan header"
+    themeBadgeRet = UI_ChannelBadge(60, 15, 1, "02", _FALSE, _TRUE, themeBadgeAct)
+    TEST_CHECK ((SCREEN(15, 61, 1) \ 16) AND 15) = TUI_THEME_STATUS_WARN_FG, "Solo UI_ChannelBadge uses Yellow background"
     TUI_End
 
     _BLINK ON
@@ -5988,27 +6003,32 @@ SUB Test_TUI
     __TUI.activeId = 1
 
     ' Background button covered by modal dialog: should NOT be triggered
-    DIM bgBtnClicked AS _BYTE: bgBtnClicked = TUI_Button(55, 60, 20, "Background")
+    DIM bgBtnClicked AS _BYTE: bgBtnClicked = TUI_Button(55, 60, 20, "Background", _FALSE)
     TEST_CHECK NOT bgBtnClicked, "Background button covered by modal does not receive click"
 
     ' Background button outside modal bounds (peeking on right or toolbar on top): should ALSO NOT be triggered
-    DIM peekingBtnClicked AS _BYTE: peekingBtnClicked = TUI_Button(133, 30, 10, "Peeking")
+    DIM peekingBtnClicked AS _BYTE: peekingBtnClicked = TUI_Button(133, 30, 10, "Peeking", _FALSE)
     TEST_CHECK NOT peekingBtnClicked, "Peeking button outside modal does not receive click"
-    DIM topBtnClicked AS _BYTE: topBtnClicked = TUI_Button(10, 3, 10, "TopButton")
+    DIM topBtnClicked AS _BYTE: topBtnClicked = TUI_Button(10, 3, 10, "TopButton", _FALSE)
     TEST_CHECK NOT topBtnClicked, "Top button outside modal does not receive click"
 
-    ' Background ScrollList: should NOT be triggered while modal is active
+    ' Background ListView: should NOT be triggered while modal is active
     DIM dummyItems(1 TO 2) AS STRING: dummyItems(1) = "Item 1": dummyItems(2) = "Item 2"
+    DIM dummyMaskM(1 TO 1) AS _BYTE
+    DIM dummyOptsM AS TUI_ListOptions
+    dummyOptsM.hoverSelect = _TRUE
+    dummyOptsM.gapWidth = 1
     DIM modalTestSel AS LONG: modalTestSel = 1
     DIM modalTestScroll AS LONG: modalTestScroll = 1
-    DIM actItem AS LONG: actItem = TUI_ScrollList(5, 12, 88, 73, dummyItems(), 2, modalTestSel, modalTestScroll)
-    TEST_CHECK actItem = 0, "Background scroll list does not activate items while modal is active"
-    TEST_CHECK modalTestSel = 1, "Background scroll list selected item remains unchanged"
+    DIM modalTestHScroll AS LONG: modalTestHScroll = 1
+    DIM actItem AS LONG: actItem = TUI_ListView(5, 12, 88, 73, dummyItems(), 2, modalTestSel, modalTestScroll, modalTestHScroll, dummyMaskM(), dummyOptsM)
+    TEST_CHECK actItem = 0, "Background list view does not activate items while modal is active"
+    TEST_CHECK modalTestSel = 1, "Background list view selected item remains unchanged"
 
     ' Now enter modal
     TUI_ModalBegin
     __TUI.activeId = __TUI.widgetCount + 1 ' simulate modal button was pressed
-    DIM modalBtnClicked AS _BYTE: modalBtnClicked = TUI_Button(59, 60, 28, "Close")
+    DIM modalBtnClicked AS _BYTE: modalBtnClicked = TUI_Button(59, 60, 28, "Close", _FALSE)
     TEST_CHECK modalBtnClicked, "Modal button receives click when mouse is inside"
     TUI_ModalEnd
     TUI_End
@@ -6037,7 +6057,7 @@ SUB Test_TUI
     Vector2f_Set 10!, 10!, __TUI.mousePos
     __TUI.mouseClickedL = _TRUE
     __TUI.activeId = 1
-    DIM normalBtnClicked AS _BYTE: normalBtnClicked = TUI_Button(10, 10, 10, "Normal")
+    DIM normalBtnClicked AS _BYTE: normalBtnClicked = TUI_Button(10, 10, 10, "Normal", _FALSE)
     TEST_CHECK normalBtnClicked, "Normal button works after modal is dismissed"
     TUI_End
     TEST_CASE_END
@@ -6060,8 +6080,8 @@ SUB Test_TUI
     __TUI.hasNavFocus = _FALSE
     __Input.kbdKeyCode = _KEY_DOWN
     __Input.mse.scrollWheelValue = -1!
-    DIM stickyV AS LONG: stickyV = TUI_ScrollBarVEx(10, 5, 10, 1, 5, 20, 10, 20)
-    TEST_CHECK stickyV = 1, "TUI_ScrollBarVEx ignores keys/wheel when focusedId lacks hasNavFocus"
+    DIM stickyV AS LONG: stickyV = TUI_ScrollBarV(10, 5, 10, 1, 5, 20, 10, 20)
+    TEST_CHECK stickyV = 1, "TUI_ScrollBarV ignores keys/wheel when focusedId lacks hasNavFocus"
     TEST_CHECK Input_PeekKeyboardKey = _KEY_DOWN, "Unfocused scrollbar leaves keyboard key intact"
     TEST_CHECK Input_GetMouseScrollWheelValue = -1!, "Unfocused scrollbar leaves wheel delta intact"
     Input_ConsumeKeyboardKey
@@ -6071,48 +6091,48 @@ SUB Test_TUI
     ' 3. hotId is set only on barB, not clientB
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
-    DIM hotCheckV AS LONG: hotCheckV = TUI_ScrollBarVEx(10, 5, 10, 1, 5, 20, 10, 20)
-    TEST_CHECK __TUI.hotId = 0, "TUI_ScrollBarVEx does not claim hotId when only client area is hovered"
+    DIM hotCheckV AS LONG: hotCheckV = TUI_ScrollBarV(10, 5, 10, 1, 5, 20, 10, 20)
+    TEST_CHECK __TUI.hotId = 0, "TUI_ScrollBarV does not claim hotId when only client area is hovered"
     TUI_End
 
-    ' 4. Full key set on TUI_ScrollBarHEx (PageUp, PageDown, Home, End, Up, Down)
+    ' 4. Full key set on TUI_ScrollBarH (PageUp, PageDown, Home, End, Up, Down)
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_PAGEDOWN
-    DIM hKeyRes AS LONG: hKeyRes = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
-    TEST_CHECK hKeyRes = 8, "TUI_ScrollBarHEx PageDown advances by pageSize - 1"
+    DIM hKeyRes AS LONG: hKeyRes = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 8, "TUI_ScrollBarH PageDown advances by pageSize - 1"
     TUI_End
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_END
-    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, hKeyRes, 8, 32, 5, 10)
-    TEST_CHECK hKeyRes = 25, "TUI_ScrollBarHEx End jumps to maxOffset"
+    hKeyRes = TUI_ScrollBarH(10, 5, 40, hKeyRes, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 25, "TUI_ScrollBarH End jumps to maxOffset"
     TUI_End
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_HOME
-    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, hKeyRes, 8, 32, 5, 10)
-    TEST_CHECK hKeyRes = 1, "TUI_ScrollBarHEx Home jumps to 1"
+    hKeyRes = TUI_ScrollBarH(10, 5, 40, hKeyRes, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 1, "TUI_ScrollBarH Home jumps to 1"
     TUI_End
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_DOWN
-    hKeyRes = TUI_ScrollBarHEx(10, 5, 40, 1, 8, 32, 5, 10)
-    TEST_CHECK hKeyRes = 2, "TUI_ScrollBarHEx Down increments offset on H-only pane"
+    hKeyRes = TUI_ScrollBarH(10, 5, 40, 1, 8, 32, 5, 10)
+    TEST_CHECK hKeyRes = 2, "TUI_ScrollBarH Down increments offset on H-only pane"
     TUI_End
 
     ' 5. Dual-scrollbar wheel consumption: plain wheel goes to V only (_MOUSEWHEEL > 0 = scroll down)
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 1!
-    DIM dV AS LONG: dV = TUI_ScrollBarVEx(30, 5, 10, 1, 5, 20, 10, 21)
-    DIM dH AS LONG: dH = TUI_ScrollBarHEx(10, 15, 20, 1, 8, 32, 5, 11)
+    DIM dV AS LONG: dV = TUI_ScrollBarV(30, 5, 10, 1, 5, 20, 10, 21)
+    DIM dH AS LONG: dH = TUI_ScrollBarH(10, 15, 20, 1, 8, 32, 5, 11)
     TEST_CHECK dV = 4, "V-scrollbar consumes plain mouse wheel down (3 lines)"
     TEST_CHECK dH = 1, "Paired H-scrollbar does not double-consume plain wheel"
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "Wheel delta consumed after V-scrollbar handles it"
     TUI_End
 
-    ' 6. TUI_ListViewEx navigates even when totalItems <= h and respects hoverSelect = FALSE
+    ' 6. TUI_ListView navigates even when totalItems <= h and respects hoverSelect = FALSE
     DIM shortItems(1 TO 3) AS STRING
     shortItems(1) = "Alpha": shortItems(2) = "Beta": shortItems(3) = "Gamma"
     DIM shortMask(1 TO 3) AS _BYTE
@@ -6125,35 +6145,35 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 12!, 7!, __TUI.mousePos ' Hover row 3 (Gamma)
     __Input.kbdKeyCode = _KEY_DOWN
-    DIM lvAct AS LONG: lvAct = TUI_ListViewEx(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
-    TEST_CHECK lvSel = 2, "ListViewEx Down moves selection even when totalItems <= h and ignores hover when hoverSelect=FALSE"
+    DIM lvAct AS LONG: lvAct = TUI_ListView(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
+    TEST_CHECK lvSel = 2, "ListView Down moves selection even when totalItems <= h and ignores hover when hoverSelect=FALSE"
     TEST_CHECK lvAct = 0, "Down arrow does not activate list item"
     TUI_End
     TUI_Begin
     Vector2f_Set 12!, 7!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_END
-    lvAct = TUI_ListViewEx(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
-    TEST_CHECK lvSel = 3, "ListViewEx End jumps to last item when totalItems <= h"
+    lvAct = TUI_ListView(10, 5, 20, 10, shortItems(), 3, lvSel, lvScr, lvHScr, shortMask(), lvOpts)
+    TEST_CHECK lvSel = 3, "ListView End jumps to last item when totalItems <= h"
     TUI_End
 
     ' 7. TUI_ProgressBar and TUI_Slider wheel and Home/End (spatial/Win32: _MOUSEWHEEL > 0 = down/right)
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.kbdKeyCode = _KEY_END
-    DIM pbEnd AS LONG: pbEnd = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    DIM pbEnd AS LONG: pbEnd = TUI_ProgressBar(50, 10, 20, 2!, 15!)
     TEST_CHECK pbEnd = 15, "TUI_ProgressBar End jumps to maxVal"
     TUI_End
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 1!
-    DIM pbWheel AS LONG: pbWheel = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    DIM pbWheel AS LONG: pbWheel = TUI_ProgressBar(50, 10, 20, 2!, 15!)
     TEST_CHECK pbWheel = 3, "TUI_ProgressBar wheel down moves right (increments value)"
     TEST_CHECK Input_GetMouseScrollWheelValue = 0!, "TUI_ProgressBar consumes mouse wheel delta"
     TUI_End
     TUI_Begin
     Vector2f_Set 86!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 1#
-    DIM slWheel AS SINGLE: slWheel = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!, "VOL")
+    DIM slWheel AS SINGLE: slWheel = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!)
     TEST_CHECK slWheel > 0.5!, "TUI_Slider mouse wheel down moves right (increases value)"
     TEST_CHECK Input_GetMouseScrollWheelValue = 0#, "TUI_Slider consumes mouse wheel delta"
     TUI_End
@@ -6168,7 +6188,7 @@ SUB Test_TUI
         TUI_Begin
         Vector2f_Set 15!, 10!, __TUI.mousePos
         __Input.mse.scrollWheelValue = 0.1#
-        accV = TUI_ScrollBarVEx(30, 5, 10, accV, 5, 20, 10, 21)
+        accV = TUI_ScrollBarV(30, 5, 10, accV, 5, 20, 10, 21)
         TEST_CHECK Input_GetMouseScrollWheelValue = 0#, "Scrollbar consumes fractional wheel delta"
         TUI_End
     NEXT accF
@@ -6176,7 +6196,7 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 15!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = -2#
-    accV = TUI_ScrollBarVEx(30, 5, 10, 10, 5, 20, 10, 21)
+    accV = TUI_ScrollBarV(30, 5, 10, 10, 5, 20, 10, 21)
     TEST_CHECK accV = 4, "Wheel reversal resets accumulator and scales -2 notch to -6 lines"
     TUI_End
     DIM accP AS LONG: accP = 2
@@ -6184,23 +6204,23 @@ SUB Test_TUI
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 0.5#
-    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!, "POS:")
+    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!)
     TUI_End
     TEST_CHECK pbRet = -1, "First 0.5 wheel delta does not trigger progress step yet"
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 0.5#
-    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!, "POS:")
+    pbRet = TUI_ProgressBar(50, 10, 20, accP, 15!)
     TUI_End
     TEST_CHECK pbRet = 3, "Two 0.5 wheel deltas accumulate to 1 progress step"
     TUI_Begin
     Vector2f_Set 55!, 10!, __TUI.mousePos
     __Input.mse.scrollWheelValue = 3#
-    accP = TUI_ProgressBar(50, 10, 20, 2!, 15!, "POS:")
+    accP = TUI_ProgressBar(50, 10, 20, 2!, 15!)
     TEST_CHECK accP = 5, "ProgressBar scales wheel intensity (+3 notches -> +3 steps)"
     TUI_End
 
-    ' 8. TUI_TabBarEx Left/Right/Home/End skips disabled tabs when focused
+    ' 8. TUI_TabBar Left/Right/Home/End skips disabled tabs when focused
     DIM tbCaps(1 TO 4) AS STRING
     tbCaps(1) = "One": tbCaps(2) = "Two": tbCaps(3) = "Three": tbCaps(4) = "Four"
     DIM tbSel AS LONG: tbSel = 1
@@ -6209,10 +6229,10 @@ SUB Test_TUI
     __TUI.focusedId = 1
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = _KEY_RIGHT
-    DIM tbChg AS _BYTE: tbChg = TUI_TabBarEx(10, 5, 0, 0, 0, 0, tbCaps(), 4, tbSel, tbDisMask)
-    TEST_CHECK tbChg, "TUI_TabBarEx reports change on Right arrow"
-    TEST_CHECK tbSel = 3, "TUI_TabBarEx Right skips disabled tab 2 to select tab 3"
-    TEST_CHECK __TUI.focusedId = 2, "TUI_TabBarEx moves focusedId to widget ID of tab 3 (2)"
+    DIM tbChg AS _BYTE: tbChg = TUI_TabBar(10, 5, 0, 0, 0, 0, tbCaps(), 4, tbSel, tbDisMask)
+    TEST_CHECK tbChg, "TUI_TabBar reports change on Right arrow"
+    TEST_CHECK tbSel = 3, "TUI_TabBar Right skips disabled tab 2 to select tab 3"
+    TEST_CHECK __TUI.focusedId = 2, "TUI_TabBar moves focusedId to widget ID of tab 3 (2)"
     TUI_End
 
     ' 9. Modal focus trapping and wheel/key absorption (while keeping ESC)
@@ -6220,9 +6240,9 @@ SUB Test_TUI
     TUI_SetModalState _TRUE, 15, 25, 80, 30
     __TUI.focusedId = 1
     __TUI.navNext = _TRUE
-    DIM preModalBtn AS _BYTE: preModalBtn = TUI_Button(2, 2, 8, "BG")
+    DIM preModalBtn AS _BYTE: preModalBtn = TUI_Button(2, 2, 8, "BG", _FALSE)
     TUI_ModalBegin
-    DIM mBtn1 AS _BYTE: mBtn1 = TUI_Button(20, 30, 10, "M1")
+    DIM mBtn1 AS _BYTE: mBtn1 = TUI_Button(20, 30, 10, "M1", _FALSE)
     __Input.mse.scrollWheelValue = -3!
     __Input.kbdKeyCode = _KEY_PAGEDOWN
     TUI_ModalEnd
@@ -6272,7 +6292,7 @@ SUB Test_TUI
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = 0
     __Input.navRight = _TRUE
-    DIM gpSl AS SINGLE: gpSl = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!, "VOL")
+    DIM gpSl AS SINGLE: gpSl = TUI_Slider(80, 10, 15, 0.5!, 0!, 1!)
     TEST_CHECK gpSl > 0.5!, "TUI_Slider increases via Input_NavRight"
     TEST_CHECK NOT Input_NavRight, "TUI_Slider consumes Input_NavRight"
     TUI_End
@@ -6284,12 +6304,12 @@ SUB Test_TUI
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = 0
     __Input.navUp = _TRUE
-    DIM gpPb AS LONG: gpPb = TUI_ProgressBar(50, 10, 20, 3!, 10!, "POS:")
+    DIM gpPb AS LONG: gpPb = TUI_ProgressBar(50, 10, 20, 3!, 10!)
     TEST_CHECK gpPb = 4, "TUI_ProgressBar increments via Input_NavUp"
     TEST_CHECK NOT Input_NavUp, "TUI_ProgressBar consumes Input_NavUp"
     TUI_End
 
-    ' 5. TUI_TabBarEx cycles enabled tabs via Input_NavRight (skipping disabled tab)
+    ' 5. TUI_TabBar cycles enabled tabs via Input_NavRight (skipping disabled tab)
     DIM gpTabs(1 TO 4) AS STRING
     gpTabs(1) = "One": gpTabs(2) = "Two": gpTabs(3) = "Three": gpTabs(4) = "Four"
     DIM gpTabSel AS LONG: gpTabSel = 1
@@ -6299,13 +6319,13 @@ SUB Test_TUI
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = 0
     __Input.navRight = _TRUE
-    DIM gpTabChg AS _BYTE: gpTabChg = TUI_TabBarEx(10, 5, 0, 0, 0, 0, gpTabs(), 4, gpTabSel, &H02&)
-    TEST_CHECK gpTabChg, "TUI_TabBarEx switches tabs on Input_NavRight"
-    TEST_CHECK gpTabSel = 3, "TUI_TabBarEx skips disabled tab 2 on Input_NavRight"
-    TEST_CHECK NOT Input_NavRight, "TUI_TabBarEx consumes Input_NavRight"
+    DIM gpTabChg AS _BYTE: gpTabChg = TUI_TabBar(10, 5, 0, 0, 0, 0, gpTabs(), 4, gpTabSel, &H02&)
+    TEST_CHECK gpTabChg, "TUI_TabBar switches tabs on Input_NavRight"
+    TEST_CHECK gpTabSel = 3, "TUI_TabBar skips disabled tab 2 on Input_NavRight"
+    TEST_CHECK NOT Input_NavRight, "TUI_TabBar consumes Input_NavRight"
     TUI_End
 
-    ' 6. TUI_ListViewEx consumes Input_NavDown (no double-step) and activates on navConfirm
+    ' 6. TUI_ListView consumes Input_NavDown (no double-step) and activates on navConfirm
     DIM gpList(1 TO 8) AS STRING
     DIM gli AS LONG
     FOR gli = 1 TO 8: gpList(gli) = "Track " + _TOSTR$(gli): NEXT gli
@@ -6320,10 +6340,10 @@ SUB Test_TUI
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = 0
     __Input.navDown = _TRUE
-    DIM gpLvAct AS LONG: gpLvAct = TUI_ListViewEx(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
-    TEST_CHECK gpSel = 2, "TUI_ListViewEx advances selection via Input_NavDown"
+    DIM gpLvAct AS LONG: gpLvAct = TUI_ListView(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
+    TEST_CHECK gpSel = 2, "TUI_ListView advances selection via Input_NavDown"
     TEST_CHECK gpScr = 1, "Embedded scrollbar does not double-step on consumed Input_NavDown"
-    TEST_CHECK NOT Input_NavDown, "TUI_ListViewEx consumes Input_NavDown"
+    TEST_CHECK NOT Input_NavDown, "TUI_ListView consumes Input_NavDown"
     TUI_End
 
     TUI_Begin
@@ -6332,9 +6352,9 @@ SUB Test_TUI
     __TUI.hasNavFocus = _TRUE
     __Input.kbdKeyCode = 0
     __TUI.navConfirm = _TRUE
-    gpLvAct = TUI_ListViewEx(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
-    TEST_CHECK gpLvAct = 2, "TUI_ListViewEx activates selected item via gamepad navConfirm"
-    TEST_CHECK NOT __TUI.navConfirm, "TUI_ListViewEx clears navConfirm after activation"
+    gpLvAct = TUI_ListView(10, 5, 25, 5, gpList(), 8, gpSel, gpScr, gpHScr, gpMask(), gpOpts)
+    TEST_CHECK gpLvAct = 2, "TUI_ListView activates selected item via gamepad navConfirm"
+    TEST_CHECK NOT __TUI.navConfirm, "TUI_ListView clears navConfirm after activation"
     TUI_End
 
     ' 7. TUI_ModalEnd consumes unhandled nav pulses and button flags
@@ -6350,6 +6370,126 @@ SUB Test_TUI
     TEST_CHECK NOT __TUI.navConfirm, "TUI_ModalEnd clears unhandled navConfirm"
     TEST_CHECK NOT __TUI.navSolo, "TUI_ModalEnd clears unhandled navSolo"
     TUI_SetModalState _FALSE, 0, 0, 0, 0
+    TEST_CASE_END
+
+    TEST_CASE_BEGIN "TUI: Accelerators, Label Focus Handoff, and Strict Bounds"
+    ' 1. Parsing '&' and '&&' escaping
+    DIM pDisp AS STRING, pPos AS LONG, pKey AS LONG
+    __TUI_ParseAccelText "&Play && Pause", pDisp, pPos, pKey
+    TEST_CHECK pDisp = "Play & Pause", "ParseAccelText strips single '&' and unescapes '&&'"
+    TEST_CHECK pPos = 1, "ParseAccelText finds accel index 1"
+    TEST_CHECK pKey = ASC_UPPER_P, "ParseAccelText normalizes accel key to uppercase ASCII"
+
+    __TUI_ParseAccelText "Save &M3U", pDisp, pPos, pKey
+    TEST_CHECK pDisp = "Save M3U" AND pPos = 6 AND pKey = ASC_UPPER_M, "ParseAccelText finds mid-string accel"
+
+    __TUI_ParseAccelText "A && B &", pDisp, pPos, pKey
+    TEST_CHECK pDisp = "A & B &" AND pPos = 0 AND pKey = 0, "Escaped and trailing '&' produce no accel"
+
+    ' 2. Offscreen rendering of TUI_Label, stripped widths, and strict bounds on ListView with H-scroll
+    DIM acScr AS LONG: acScr = _NEWIMAGE(80, 25, 0)
+    DIM acOldDest AS LONG: acOldDest = _DEST
+    DIM acOldSrc AS LONG: acOldSrc = _SOURCE
+    _DEST acScr
+    _SOURCE acScr
+    _CONTROLCHR OFF
+    _BLINK OFF
+
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    COLOR TUI_COLOR_WHITE, TUI_COLOR_BLUE
+    TUI_Label 5, 2, "&Red:"
+    TEST_CHECK CHR$(SCREEN(2, 5, 0)) = "R" AND CHR$(SCREEN(2, 8, 0)) = ":", "TUI_Label prints stripped text at x"
+    TEST_CHECK (SCREEN(2, 5, 1) AND 15) = TUI_THEME_ACCEL_FG, "TUI_Label highlights accel char in theme accent color"
+    TEST_CHECK __TUI.widgetCount = 0, "TUI_Label does not increment focusable widget count"
+
+    COLOR TUI_COLOR_BLACK, TUI_COLOR_YELLOW
+    TUI_Label 5, 3, "&Go"
+    TEST_CHECK (SCREEN(3, 5, 1) AND 15) = TUI_COLOR_RED, "TUI_Label uses high-contrast accel color on yellow background"
+
+    ' Label Alt+V focuses next ENABLED control (skipping disabled button)
+    __TUI.focusedId = 0
+    __TUI.hasNavFocus = _FALSE
+    __TUI.altDown = _TRUE
+    __TUI.ctrlDown = _FALSE
+    __Input.kbdKeyCode = ASC_LOWER_V
+    TUI_Label 5, 4, "&Vol:"
+    TEST_CHECK __TUI.focusNextWidget, "TUI_Label sets focusNextWidget on Alt+V"
+    TEST_CHECK Input_PeekKeyboardKey = 0, "TUI_Label consumes matching accelerator key"
+    DIM skippedDisBtn AS _BYTE: skippedDisBtn = TUI_Button(5, 5, 10, "&Skip", _TRUE)
+    TEST_CHECK __TUI.focusNextWidget, "Disabled button does not consume pending label focus"
+    DIM acSl AS SINGLE: acSl = TUI_Slider(12, 4, 10, 0.5!, 0!, 1!)
+    TEST_CHECK NOT __TUI.focusNextWidget, "Next enabled widget consumes pending label focus"
+    TEST_CHECK __TUI.focusedId = 1, "Slider receives focus from preceding label accelerator"
+    TEST_CHECK __TUI.hasNavFocus, "Label accelerator enables keyboard focus ring"
+    TUI_End
+
+    ' 3. Button / ToggleButton / TabBar Alt+key activation, AltGr rejection, and disabled suppression
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.altDown = _TRUE
+    __TUI.ctrlDown = _FALSE
+    __Input.kbdKeyCode = ASC_LOWER_P
+    DIM acBtn AS _BYTE: acBtn = TUI_Button(5, 8, 10, "&Play", _FALSE)
+    TEST_CHECK acBtn, "TUI_Button activates on Alt+P"
+    TEST_CHECK __TUI.focusedId = 1 AND __TUI.hasNavFocus, "TUI_Button takes focus on accelerator"
+    TEST_CHECK Input_PeekKeyboardKey = 0, "TUI_Button consumes matching accelerator key"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.altDown = _TRUE
+    __TUI.ctrlDown = _TRUE ' AltGr simulation
+    __Input.kbdKeyCode = ASC_LOWER_P
+    acBtn = TUI_Button(5, 8, 10, "&Play", _FALSE)
+    TEST_CHECK NOT acBtn, "Ctrl+Alt (AltGr) does not trigger accelerator"
+    Input_ConsumeKeyboardKey
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.altDown = _TRUE
+    __TUI.ctrlDown = _FALSE
+    __Input.kbdKeyCode = ASC_LOWER_T
+    DIM acTog AS _BYTE: acTog = TUI_ToggleButton(20, 8, 10, "&Tog", _FALSE, _FALSE)
+    TEST_CHECK acTog, "TUI_ToggleButton activates on Alt+T"
+    TUI_End
+
+    TUI_Begin
+    Vector2f_Set 0!, 0!, __TUI.mousePos
+    __TUI.altDown = _TRUE
+    __TUI.ctrlDown = _FALSE
+    __Input.kbdKeyCode = ASC_LOWER_M
+    DIM acTabs(1 TO 2) AS STRING: acTabs(1) = "&One": acTabs(2) = "&Mixer"
+    DIM acTabSel AS LONG: acTabSel = 1
+    DIM acTabChg AS _BYTE: acTabChg = TUI_TabBar(5, 13, 0, 0, 0, 0, acTabs(), 2, acTabSel, 0~&)
+    TEST_CHECK acTabChg AND acTabSel = 2, "TUI_TabBar switches to tab 2 on Alt+M"
+    TEST_CHECK CHR$(SCREEN(14, 15, 0)) = "M", "TUI_TabBar strips '&' and positions next tab using display width"
+    TUI_End
+
+    ' 4. ListView with showHScroll stays strictly inside rows [y, y+h-1]
+    DIM bItems(1 TO 3) AS STRING: bItems(1) = "One": bItems(2) = "Two": bItems(3) = "Three"
+    DIM bMask(1 TO 1) AS _BYTE
+    DIM bOpts AS TUI_ListOptions
+    bOpts.showHScroll = _TRUE
+    bOpts.hPageLen = 10
+    bOpts.hContentLen = 30
+    DIM bSel AS LONG: bSel = 1
+    DIM bScr AS LONG: bScr = 1
+    DIM bHScr AS LONG: bHScr = 1
+    TUI_Begin
+    COLOR TUI_THEME_TEXT_FG, TUI_THEME_SURFACE_BG
+    _PRINTSTRING (5, 21), "SENTINEL"
+    DIM bAct AS LONG: bAct = TUI_ListView(5, 17, 20, 4, bItems(), 3, bSel, bScr, bHScr, bMask(), bOpts)
+    TEST_CHECK SCREEN(20, 24, 0) = 217, "ListView corner glyph sits on bottom row y+h-1"
+    TEST_CHECK CHR$(SCREEN(21, 5, 0)) = "S" AND CHR$(SCREEN(21, 12, 0)) = "L", "ListView with showHScroll draws nothing on row y+h"
+    TUI_End
+
+    _BLINK ON
+    _CONTROLCHR ON
+    _SOURCE acOldSrc
+    _DEST acOldDest
+    _FREEIMAGE acScr
     TEST_CASE_END
 END SUB
 
@@ -6858,7 +6998,7 @@ SUB Test_UI_Views
     TUI_WaveformMeasure stereoWave(), 0, 64, 0, 2, wPeakL, wRmsL
     TEST_CHECK wPeakL = 0!, "Silence peak is 0"
     TEST_CHECK wRmsL = 0!, "Silence RMS is 0"
-    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 2, 0.05!) = 0, "Silence trigger defaults to frame 0"
+    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 0, 2, 0.05!) = 0, "Silence trigger defaults to frame 0"
 
     ' 2. Sine wave starting at negative phase to verify rising zero-crossing hysteresis trigger
     DIM wf AS LONG
@@ -6877,7 +7017,7 @@ SUB Test_UI_Views
     TEST_CHECK ABS(wRmsR - 0.25!) < 0.001!, "Right DC RMS correctly measures 0.25"
 
     DIM trigPos AS LONG
-    trigPos = TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 2, 0.1!)
+    trigPos = TUI_FindWaveformTrigger(stereoWave(), 64, 32, 0, 0, 2, 0.1!)
     TEST_CHECK (trigPos = 8 _ORELSE trigPos = 9), "Rising zero-crossing trigger finds crossing around frame 8..9"
     TEST_CHECK trigPos > 0 _ANDALSO stereoWave(trigPos * 2) >= 0! _ANDALSO stereoWave((trigPos - 1) * 2) < 0!, "Trigger sample crosses from negative to non-negative"
 
@@ -6886,9 +7026,9 @@ SUB Test_UI_Views
     FOR wf = 0 TO 31
         rampWave(wf) = CSNG(wf - 14) * 0.1!
     NEXT wf
-    TEST_CHECK TUI_FindWaveformTrigger(rampWave(), 32, 16, 0, 1, 0.3!) = 14, "Left-edge hysteresis trigger locks onto frame 14"
+    TEST_CHECK TUI_FindWaveformTrigger(rampWave(), 32, 16, 0, 0, 1, 0.3!) = 14, "Left-edge hysteresis trigger locks onto frame 14"
     ' Centered pre-trigger (preTriggerFrames = 8 for 16-frame window): trigger at frame 14 -> window starts at 14 - 8 = 6
-    DIM centerStart AS LONG: centerStart = TUI_FindWaveformTriggerEx(rampWave(), 32, 16, 8, 0, 1, 0.3!)
+    DIM centerStart AS LONG: centerStart = TUI_FindWaveformTrigger(rampWave(), 32, 16, 8, 0, 1, 0.3!)
     TEST_CHECK centerStart = 6, "Center-triggered window starts at 6 so frame 14 crossing sits at midpoint"
     TEST_CHECK rampWave(centerStart) < -0.5!, "Left-most sample is negative instead of pinned at 0.0"
 
@@ -6898,7 +7038,7 @@ SUB Test_UI_Views
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 64, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), trigPos, 32, 0, 2, 1.25!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
     TUI_WaveformPlot 10, 5, 20, 9, stereoWave(), 0, 0, 0, 2, 1!, TUI_COLOR_LIGHT_CYAN, TUI_COLOR_GRAY
-    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 64, 0, 2, 0.1!) = 0, "Window >= totalFrames safely returns trigger 0"
+    TEST_CHECK TUI_FindWaveformTrigger(stereoWave(), 64, 64, 0, 0, 2, 0.1!) = 0, "Window >= totalFrames safely returns trigger 0"
     TEST_CASE_END
 
     TEST_CASE_BEGIN "UI_Views: Idle Tab Disabled Mask"
@@ -7214,11 +7354,11 @@ SUB Test_UI_Views
     COLOR TUI_THEME_HEADER_FG, TUI_THEME_HEADER_BG
     _PRINTSTRING (40, 14), "XXXXXX"
     DIM cbAct AS _BYTE
-    DIM cbRet AS _BYTE: cbRet = TUI_ChannelBadge(40, 14, 0, "01", _FALSE, _FALSE, cbAct)
+    DIM cbRet AS _BYTE: cbRet = UI_ChannelBadge(40, 14, 0, "01", _FALSE, _FALSE, cbAct)
     TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "0" AND CHR$(SCREEN(14, 41, 0)) = "1" AND CHR$(SCREEN(14, 42, 0)) = " " AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge 01 starts at col x and stays in 3 cols"
-    cbRet = TUI_ChannelBadge(40, 14, 0, "FMm", _FALSE, _FALSE, cbAct)
+    cbRet = UI_ChannelBadge(40, 14, 0, "FMm", _FALSE, _FALSE, cbAct)
     TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "F" AND CHR$(SCREEN(14, 41, 0)) = "M" AND CHR$(SCREEN(14, 42, 0)) = "m" AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge FMm aligns at col x without eating x + 3"
-    cbRet = TUI_ChannelBadge(40, 14, 0, "01", _TRUE, _FALSE, cbAct)
+    cbRet = UI_ChannelBadge(40, 14, 0, "01", _TRUE, _FALSE, cbAct)
     TEST_CHECK CHR$(SCREEN(14, 40, 0)) = "M" AND CHR$(SCREEN(14, 42, 0)) = "T" AND CHR$(SCREEN(14, 43, 0)) = "X", "ChannelBadge MUT fits in 3 cols"
     TUI_End
 

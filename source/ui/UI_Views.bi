@@ -42,6 +42,11 @@ CONST UI_ACTION_PLAY_INDEX%% = 8%%
 CONST UI_ACTION_ADD_FILE%% = 9%%
 CONST UI_ACTION_ADD_FOLDER%% = 10%%
 
+' Tracker channel badge interaction actions
+CONST UI_CHANNEL_ACTION_NONE%% = 0%%
+CONST UI_CHANNEL_ACTION_MUTE%% = 1%%
+CONST UI_CHANNEL_ACTION_SOLO%% = 2%%
+
 ' Dynamic tracker layout calculated from loaded module capabilities
 TYPE UI_TrackerFormatLayout
     hasVol AS _BYTE
@@ -146,6 +151,17 @@ DECLARE SUB UI_GetTrackerLayoutEx (visCount AS LONG, patColW AS LONG, chanStride
 ''' @param outStartX Output: 1-based starting column of the PAT:ROW column.
 ''' @param outMatrixW Output: total character width including PAT:ROW, visible channels, and closing border.
 DECLARE SUB UI_GetTrackerLayout (visCount AS LONG, outStartX AS LONG, outMatrixW AS LONG)
+
+''' @brief Renders an interactive tracker channel badge with live Mute and Solo indicators.
+''' @param x Character column.
+''' @param y Character row.
+''' @param ch Channel index (0-based).
+''' @param badgeText Channel subtype badge text (e.g. "PCM", "AM ", "FMm", "FMd").
+''' @param isMuted Whether the channel is currently muted.
+''' @param isSoloed Whether the channel is currently soloed.
+''' @param outAction Output action code: UI_CHANNEL_ACTION_NONE, UI_CHANNEL_ACTION_MUTE, or UI_CHANNEL_ACTION_SOLO.
+''' @return _TRUE if an action occurred, _FALSE otherwise.
+DECLARE FUNCTION UI_ChannelBadge (x AS LONG, y AS LONG, ch AS LONG, badgeText AS STRING, isMuted AS _BYTE, isSoloed AS _BYTE, outAction AS _BYTE) AS _BYTE
 
 ''' @brief Renders View 1: Dynamic format-aware multi-channel tracker pattern matrix.
 ''' @param player The active MODPlayer instance.
