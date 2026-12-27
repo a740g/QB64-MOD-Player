@@ -164,7 +164,7 @@ SUB __AMDLoader_DecodeEvent (b0 AS _UNSIGNED _BYTE, b1 AS _UNSIGNED _BYTE, b2 AS
     DIM cmd AS _UNSIGNED _BYTE: cmd = b1 AND &H0F
     DIM inst AS _UNSIGNED _BYTE: inst = _SHR(b1, 4) OR _SHL(b2 AND &H01, 4)
     DIM semi AS _UNSIGNED _BYTE: semi = _SHR(b2, 4)
-    DIM oct AS _UNSIGNED _BYTE: oct = _SHR(b2 AND &H0E, 1)
+    DIM octave AS _UNSIGNED _BYTE: octave = _SHR(b2 AND &H0E, 1)
 
     outNote.note = __MODPLAYER_NOTE_NONE
     outNote.instrument = 0
@@ -175,7 +175,7 @@ SUB __AMDLoader_DecodeEvent (b0 AS _UNSIGNED _BYTE, b1 AS _UNSIGNED _BYTE, b2 AS
     outNote.operand(1) = 0
 
     IF semi > 0 THEN
-        DIM n AS LONG: n = CLNG(oct) * 12 + CLNG(semi)
+        DIM n AS LONG: n = CLNG(octave) * 12 + CLNG(semi)
         outNote.note = _CLAMP(n, 1, __MODPLAYER_NOTE_NONE - 1)
     END IF
 
@@ -207,8 +207,8 @@ FUNCTION AMDLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     DIM titleRaw AS STRING: titleRaw = StringFile_ReadString(memFile, 24)
     DIM authorRaw AS STRING: authorRaw = StringFile_ReadString(memFile, 24)
     DIM nulPos AS LONG
-    nulPos = INSTR(titleRaw, CHR$(0)): IF nulPos > 0 THEN titleRaw = LEFT$(titleRaw, nulPos - 1)
-    nulPos = INSTR(authorRaw, CHR$(0)): IF nulPos > 0 THEN authorRaw = LEFT$(authorRaw, nulPos - 1)
+    nulPos = INSTR(titleRaw, _CHR_NUL): IF nulPos > 0 THEN titleRaw = LEFT$(titleRaw, nulPos - 1)
+    nulPos = INSTR(authorRaw, _CHR_NUL): IF nulPos > 0 THEN authorRaw = LEFT$(authorRaw, nulPos - 1)
     titleRaw = _TRIM$(titleRaw)
     authorRaw = _TRIM$(authorRaw)
 

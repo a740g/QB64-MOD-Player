@@ -270,7 +270,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         SELECT CASE chunkId
             CASE "TITL"
                 songTitle = StringFile_ReadString(memFile, chunkSize)
-                DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
+                DIM nulPos AS LONG: nulPos = INSTR(songTitle, _CHR_NUL)
                 IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
                 songTitle = _TRIM$(songTitle)
 
@@ -490,7 +490,7 @@ FUNCTION __PSMLoader_LoadIFF (player AS MODPlayer, buffer AS STRING) AS _BYTE
         DIM dFlags AS _UNSIGNED _BYTE: dFlags = StringFile_ReadByte(memFile)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 8 + idLen ' songname + smpid
         DIM dName AS STRING: dName = StringFile_ReadString(memFile, 31)
-        nulPos = INSTR(dName, CHR$(0)): IF nulPos > 0 THEN dName = LEFT$(dName, nulPos - 1)
+        nulPos = INSTR(dName, _CHR_NUL): IF nulPos > 0 THEN dName = LEFT$(dName, nulPos - 1)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 10 ' 8 + insno + 1
         DIM dLen AS _UNSIGNED LONG: dLen = StringFile_ReadLong(memFile)
         DIM dLps AS _UNSIGNED LONG: dLps = StringFile_ReadLong(memFile)
@@ -671,7 +671,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     StringFile_Seek memFile, 4
 
     DIM songTitle AS STRING: songTitle = StringFile_ReadString(memFile, 60)
-    DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
+    DIM nulPos AS LONG: nulPos = INSTR(songTitle, _CHR_NUL)
     IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
     DIM eofPos AS LONG: eofPos = INSTR(songTitle, CHR$(&H1A))
     IF eofPos > 0 THEN songTitle = LEFT$(songTitle, eofPos - 1)
@@ -771,7 +771,7 @@ FUNCTION __PSMLoader_LoadMASI16 (player AS MODPlayer, buffer AS STRING) AS _BYTE
     FOR i = 0 TO CLNG(storedIns) - 1
         StringFile_Seek memFile, pIns + CLNG(i) * 64 + 13 ' skip filename
         DIM iDesc AS STRING: iDesc = StringFile_ReadString(memFile, 24)
-        nulPos = INSTR(iDesc, CHR$(0)): IF nulPos > 0 THEN iDesc = LEFT$(iDesc, nulPos - 1)
+        nulPos = INSTR(iDesc, _CHR_NUL): IF nulPos > 0 THEN iDesc = LEFT$(iDesc, nulPos - 1)
         smpOfs(i) = StringFile_ReadLong(memFile)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 6 ' mem loc + sample num
         DIM sFlags AS _UNSIGNED _BYTE: sFlags = StringFile_ReadByte(memFile)

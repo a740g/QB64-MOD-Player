@@ -108,7 +108,7 @@ FUNCTION __ModLand_ExtractLinks (html AS STRING, wantDirs AS _BYTE, outCount AS 
         IF href = "./" _ORELSE href = "../" THEN _CONTINUE
         IF INSTR(href, "://") > 0 THEN _CONTINUE
         IF INSTR(href, "?") > 0 THEN _CONTINUE
-        IF INSTR(href, CHR$(10)) > 0 _ORELSE INSTR(href, CHR$(13)) > 0 THEN _CONTINUE
+        IF INSTR(href, _CHR_LF) > 0 _ORELSE INSTR(href, _CHR_CR) > 0 THEN _CONTINUE
 
         DIM isDir AS _BYTE: isDir = (RIGHT$(href, 1) = "/")
         IF wantDirs THEN

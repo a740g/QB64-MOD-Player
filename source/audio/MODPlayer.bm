@@ -29,6 +29,8 @@ $INCLUDEONCE
 '$INCLUDE:'../loaders/STMLoader.bi'
 '$INCLUDE:'../loaders/STXLoader.bi'
 '$INCLUDE:'../loaders/ULTLoader.bi'
+'$INCLUDE:'Opal.bi'
+'$INCLUDE:'SoftSynth.bi'
 
 ''' @brief Loads the period, sine, and invert loop speed tables into memory for use by the MOD player.
 SUB __MODPlayer_LoadTables ()
@@ -468,7 +470,6 @@ FUNCTION MODPlayer_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BY
     MODPlayer_LoadFromDisk = MODPlayer_LoadWithCompanion(player, buffer, compBuf)
 END FUNCTION
 
-''' @brief Resets all song properties to default values for a clean load state.
 ''' @brief Checks whether a player instance is initialized.
 ''' @param player The MOD player instance.
 ''' @return _TRUE if initialized, _FALSE otherwise.
@@ -782,6 +783,7 @@ SUB MODPlayer_Stop (player AS MODPlayer)
 END SUB
 
 ''' @brief Mixes one tracker tick and sends it to the sound pipe.
+''' @param player MOD player instance.
 SUB __MODPlayer_MixTick (player AS MODPlayer)
     DIM frames AS _UNSIGNED LONG: frames = player.song.framesPerTick
     IF frames = 0 _ORELSE NOT player.synth.initialized THEN EXIT SUB
@@ -1738,11 +1740,11 @@ SUB __MODPlayer_TriggerAMInstrument (player AS MODPlayer, nChannel AS _UNSIGNED 
     player.channel(nChannel).amVibratoPos = 0
     player.channel(nChannel).amPitchDelta = 0
 
-    DIM oct AS _UNSIGNED _BYTE: oct = player.instrument(inst).am.octave
-    IF oct > 5 THEN oct = 5
+    DIM octave AS _UNSIGNED _BYTE: octave = player.instrument(inst).am.octave
+    IF octave > 5 THEN octave = 5
     DIM basePeriod AS LONG: basePeriod = player.channel(nChannel).period
-    IF oct > 0 _ANDALSO basePeriod > 0 THEN
-        basePeriod = _SHL(basePeriod, oct)
+    IF octave > 0 _ANDALSO basePeriod > 0 THEN
+        basePeriod = _SHL(basePeriod, octave)
     END IF
     player.channel(nChannel).period = basePeriod
     player.channel(nChannel).amBasePeriod = basePeriod
@@ -2412,6 +2414,8 @@ END SUB
 ''' @param nEffect Effect code on the active row.
 ''' @param nOperand Effect operand byte.
 SUB __MODPlayer_UpdateFMChannelTick (player AS MODPlayer, nChannel AS _UNSIGNED LONG, nEffect AS _UNSIGNED _BYTE, nOperand AS _UNSIGNED _BYTE)
+    SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
+
     IF player.song.format = MODPLAYER_FORMAT_RAD THEN
         __MODPlayer_UpdateRADChannelEffects player, nChannel, nEffect, nOperand
         EXIT SUB
@@ -2511,7 +2515,6 @@ SUB __MODPlayer_UpdateFMChannelTick (player AS MODPlayer, nChannel AS _UNSIGNED 
                 END IF
             CASE __MODPLAYER_FX_VIBRATO, __MODPLAYER_FX_VIBRATO_VOLUME_SLIDE
                 IF player.channel(nChannel).oplKeyOn _ANDALSO player.channel(nChannel).note > 0 THEN
-                    SHARED __MODPlayer_SineTable() AS _UNSIGNED _BYTE
                     DIM sa2VibPos AS LONG: sa2VibPos = player.channel(nChannel).vibratoPosition AND 63
                     DIM sa2VibWave AS LONG: sa2VibWave = __MODPlayer_SineTable(sa2VibPos AND 31)
                     IF sa2VibPos >= 32 THEN sa2VibWave = -sa2VibWave

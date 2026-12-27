@@ -103,6 +103,7 @@ FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
 END FUNCTION
 
 ''' @brief Finishes queued audio and closes the current output pipe.
+''' @param ctx Synthesizer context.
 SUB __SoftSynth_ClosePipe (ctx AS SoftSynth)
     IF ctx.soundHandle < 1 THEN EXIT SUB
     _SNDRAWDONE ctx.soundHandle
@@ -111,6 +112,7 @@ SUB __SoftSynth_ClosePipe (ctx AS SoftSynth)
 END SUB
 
 ''' @brief Releases the sample data belonging to the previous song.
+''' @param ctx Synthesizer context.
 SUB __SoftSynth_ReleaseSounds (ctx AS SoftSynth)
     IF ctx.totalSounds = 0 THEN EXIT SUB
     DIM i AS LONG
@@ -567,6 +569,8 @@ FUNCTION SoftSynth_GetBufferedSoundTime (ctx AS SoftSynth) AS DOUBLE
 END FUNCTION
 
 ''' @brief Ensures the stereo buffer fits this tick and refreshes its memory view on resize.
+''' @param ctx Synthesizer context.
+''' @param frames Number of stereo frames required in the buffer.
 SUB __SoftSynth_ResizeBuffer (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
     IF ctx.soundBufferFrames = frames THEN EXIT SUB
     IF _MEMEXISTS(ctx.soundBufferMem) THEN _MEMFREE ctx.soundBufferMem

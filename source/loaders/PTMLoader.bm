@@ -32,7 +32,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
     DIM fileSize AS _UNSIGNED LONG: fileSize = StringFile_GetSize(memFile)
 
     DIM songName AS STRING: songName = StringFile_ReadString(memFile, 28)
-    DIM nulPos AS LONG: nulPos = INSTR(songName, CHR$(0))
+    DIM nulPos AS LONG: nulPos = INSTR(songName, _CHR_NUL)
     IF nulPos > 0 THEN songName = LEFT$(songName, nulPos - 1)
     songName = _TRIM$(songName)
     StringFile_Seek memFile, StringFile_GetPosition(memFile) + 1 ' DOS EOF 0x1A
@@ -120,7 +120,7 @@ FUNCTION PTMLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
         DIM sLpe AS _UNSIGNED LONG: sLpe = StringFile_ReadLong(memFile)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 14 ' gus fields + rsvd
         DIM sName AS STRING: sName = StringFile_ReadString(memFile, 28)
-        nulPos = INSTR(sName, CHR$(0))
+        nulPos = INSTR(sName, _CHR_NUL)
         IF nulPos > 0 THEN sName = LEFT$(sName, nulPos - 1)
         sName = _TRIM$(sName)
         StringFile_Seek memFile, StringFile_GetPosition(memFile) + 4 ' 'PTMS'

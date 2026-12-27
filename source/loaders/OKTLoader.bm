@@ -192,7 +192,7 @@ FUNCTION OKTLoader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BY
                 DIM sIdx AS LONG
                 FOR sIdx = 0 TO smpCount - 1
                     DIM rawSmpName AS STRING: rawSmpName = StringFile_ReadString(memFile, 20)
-                    DIM nulPos AS LONG: nulPos = INSTR(rawSmpName, CHR$(0))
+                    DIM nulPos AS LONG: nulPos = INSTR(rawSmpName, _CHR_NUL)
                     IF nulPos > 0 THEN rawSmpName = LEFT$(rawSmpName, nulPos - 1)
                     smpName(sIdx) = _TRIM$(rawSmpName)
                     smpLen(sIdx) = __OKTLoader_ReadBE32(memFile) AND &HFFFFFFFE~&

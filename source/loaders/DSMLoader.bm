@@ -48,7 +48,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
     DIM songEnd AS _UNSIGNED LONG: songEnd = _MIN(songStart + songLen, fileSize)
 
     DIM songTitle AS STRING: songTitle = StringFile_ReadString(memFile, 28)
-    DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
+    DIM nulPos AS LONG: nulPos = INSTR(songTitle, _CHR_NUL)
     IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
     songTitle = _TRIM$(songTitle)
     StringFile_Seek memFile, StringFile_GetPosition(memFile) + 6 ' fileVersion, flags, orderPos
@@ -230,7 +230,7 @@ FUNCTION __DSMLoader_LoadDSIK (player AS MODPlayer, buffer AS STRING) AS _BYTE
             StringFile_Seek memFile, StringFile_GetPosition(memFile) + 4 ' dataPtr
             DIM sRate AS _UNSIGNED LONG: sRate = StringFile_ReadLong(memFile)
             DIM sName AS STRING: sName = StringFile_ReadString(memFile, 28)
-            nulPos = INSTR(sName, CHR$(0))
+            nulPos = INSTR(sName, _CHR_NUL)
             IF nulPos > 0 THEN sName = LEFT$(sName, nulPos - 1)
             sName = _TRIM$(sName)
             IF sRate = 0 THEN sRate = 8363
@@ -298,7 +298,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
     StringFile_Seek memFile, 5
 
     DIM songTitle AS STRING: songTitle = StringFile_ReadString(memFile, 20)
-    DIM nulPos AS LONG: nulPos = INSTR(songTitle, CHR$(0))
+    DIM nulPos AS LONG: nulPos = INSTR(songTitle, _CHR_NUL)
     IF nulPos > 0 THEN songTitle = LEFT$(songTitle, nulPos - 1)
     songTitle = _TRIM$(songTitle)
     StringFile_Seek memFile, StringFile_GetPosition(memFile) + 20 ' composer
@@ -375,7 +375,7 @@ FUNCTION __DSMLoader_LoadDynamicStudio (player AS MODPlayer, buffer AS STRING) A
     DIM s AS LONG
     FOR s = 0 TO numSamples - 1
         DIM sName AS STRING: sName = StringFile_ReadString(memFile, 22)
-        nulPos = INSTR(sName, CHR$(0))
+        nulPos = INSTR(sName, _CHR_NUL)
         IF nulPos > 0 THEN sName = LEFT$(sName, nulPos - 1)
         sName = _TRIM$(sName)
         DIM sType AS _UNSIGNED _BYTE: sType = StringFile_ReadByte(memFile)

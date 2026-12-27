@@ -9,8 +9,11 @@ $INCLUDEONCE
 '$INCLUDE:'../audio/AudioAnalyzer.bi'
 '$INCLUDE:'../audio/MODPlayer.bi'
 '$INCLUDE:'../audio/SoftSynth.bi'
+'$INCLUDE:'../common/Bounds2f.bi'
 '$INCLUDE:'../common/String.bi'
+'$INCLUDE:'../common/Vector2f.bi'
 '$INCLUDE:'Background.bi'
+'$INCLUDE:'Input.bi'
 '$INCLUDE:'Playlist.bi'
 '$INCLUDE:'TUI.bi'
 

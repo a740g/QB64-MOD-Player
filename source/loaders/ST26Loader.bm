@@ -31,7 +31,7 @@ FUNCTION ST26Loader_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _B
     DIM isIce AS _BYTE
     IF magic = "IT10" THEN
         isIce = _TRUE
-    ELSEIF magic = "MTN" + CHR$(0) THEN
+    ELSEIF magic = "MTN" + _CHR_NUL THEN
         isIce = _FALSE
     ELSE
         EXIT FUNCTION

@@ -504,7 +504,178 @@ REDIM __MODPlayer_SineTable(0 TO 0) AS _UNSIGNED _BYTE ' sine table used for eff
 REDIM __MODPlayer_InvertLoopSpeedTable(0 TO 0) AS _UNSIGNED _BYTE ' invert loop speed table for EFx
 DIM __MODPlayer_TablesInitialized AS _BYTE
 
+''' @brief Loads a tracker module with optional companion data (e.g. StarTrekker .mod.nt).
+''' @param player The MOD player instance.
+''' @param buffer In-memory binary representation of the module file.
+''' @param companionBuffer In-memory binary representation of companion data, or empty string.
+''' @return _TRUE on success, _FALSE on failure.
+DECLARE FUNCTION MODPlayer_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, companionBuffer AS STRING) AS _BYTE
+
+''' @brief Loads a tracker module from a memory buffer, auto-detecting the format across registered loaders.
+''' @param player The MOD player instance.
+''' @param buffer In-memory binary representation of the module file.
+''' @return _TRUE on success, _FALSE on failure.
+DECLARE FUNCTION MODPlayer_LoadFromMemory (player AS MODPlayer, buffer AS STRING) AS _BYTE
+
+''' @brief Loads a tracker module from a disk file, auto-detecting format and companion files.
+''' @param player The MOD player instance.
+''' @param fileName Path to the module file.
+''' @return _TRUE on success, _FALSE on failure.
+DECLARE FUNCTION MODPlayer_LoadFromDisk (player AS MODPlayer, fileName AS STRING) AS _BYTE
+
+''' @brief Checks whether a player instance is initialized.
+''' @param player The MOD player instance.
+''' @return _TRUE if initialized, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsInitialized (player AS MODPlayer) AS _BYTE
+
+''' @brief Initializes a MOD player instance and its software synthesizer.
+''' @param player The MOD player instance.
+''' @return _TRUE on success, _FALSE on failure.
+DECLARE FUNCTION MODPlayer_Initialize (player AS MODPlayer) AS _BYTE
+
+''' @brief Finalizes a MOD player instance, stopping playback and freeing resources.
+''' @param player The MOD player instance.
+DECLARE SUB MODPlayer_Finalize (player AS MODPlayer)
+
+''' @brief Prepares channels, initializes the audio mixer, and begins song playback.
+''' @param player MOD player instance.
+DECLARE SUB MODPlayer_Play (player AS MODPlayer)
+
+''' @brief Stops playback and rewinds the loaded song for replay.
+''' @param player MOD player instance.
+DECLARE SUB MODPlayer_Stop (player AS MODPlayer)
+
+''' @brief Ticks the tracker sequencer and renders audio frames to keep the buffer filled.
+''' @param player MOD player instance.
+''' @param bufferTimeSecs Target duration of audio buffer in seconds (e.g. 0.05).
+DECLARE SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
+
+''' @brief Gets the title name of the currently loaded tune.
+''' @param player MOD player instance.
+''' @return Tune name string.
+DECLARE FUNCTION MODPlayer_GetName (player AS MODPlayer) AS STRING
+
+''' @brief Gets the format descriptor or magic tag of the currently loaded tune.
+''' @param player The MOD player instance.
+''' @return Format string (e.g. "M.K.", "SCRM", "MTM1").
+DECLARE FUNCTION MODPlayer_GetType (player AS MODPlayer) AS STRING
+
+''' @brief Gets the format constant of the currently loaded tune.
+''' @param player The MOD player instance.
+''' @return Format constant (e.g. MODPLAYER_FORMAT_MOD, MODPLAYER_FORMAT_S3M, etc.).
+DECLARE FUNCTION MODPlayer_GetFormat (player AS MODPlayer) AS _UNSIGNED INTEGER
+
+''' @brief Checks whether the loaded song uses stereo channel panning.
+''' @param player The MOD player instance.
+''' @return _TRUE if stereo, _FALSE if mono.
+DECLARE FUNCTION MODPlayer_IsStereo (player AS MODPlayer) AS _BYTE
+
+''' @brief Checks whether a song is actively playing.
+''' @param player The MOD player instance.
+''' @return _TRUE if playing, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsPlaying (player AS MODPlayer) AS _BYTE
+
+''' @brief Pauses or unpauses song playback.
+''' @param player The MOD player instance.
+''' @param state _TRUE to pause playback, _FALSE to resume.
+DECLARE SUB MODPlayer_Pause (player AS MODPlayer, state AS _BYTE)
+
+''' @brief Checks whether song playback is currently paused.
+''' @param player The MOD player instance.
+''' @return _TRUE if paused, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsPaused (player AS MODPlayer) AS _BYTE
+
+''' @brief Sets continuous song looping mode.
+''' @param player The MOD player instance.
+''' @param state _TRUE to loop continuously, _FALSE to stop at song end.
+DECLARE SUB MODPlayer_Loop (player AS MODPlayer, state AS _BYTE)
+
+''' @brief Checks whether continuous song looping is enabled.
+''' @param player The MOD player instance.
+''' @return _TRUE if looping is enabled, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsLooping (player AS MODPlayer) AS _BYTE
+
+''' @brief Advances playback position to the next pattern order, wrapping at song end if looping.
+''' @param player The MOD player instance.
+DECLARE SUB MODPlayer_GoToNextPosition (player AS MODPlayer)
+
+''' @brief Rewinds playback position to the previous pattern order, wrapping if looping.
+''' @param player The MOD player instance.
+DECLARE SUB MODPlayer_GoToPreviousPosition (player AS MODPlayer)
+
+''' @brief Sets the current pattern order playback position.
+''' @param player The MOD player instance.
+''' @param position Target order position index (0-based).
+DECLARE SUB MODPlayer_SetPosition (player AS MODPlayer, position AS _UNSIGNED INTEGER)
+
+''' @brief Gets the current pattern order playback position index.
+''' @param player The MOD player instance.
+''' @return Current order position index (0-based).
+DECLARE FUNCTION MODPlayer_GetPosition (player AS MODPlayer) AS LONG
+
+''' @brief Gets the total number of pattern orders in the loaded tune.
+''' @param player The MOD player instance.
+''' @return Total order count.
+DECLARE FUNCTION MODPlayer_GetOrders (player AS MODPlayer) AS _UNSIGNED INTEGER
+
+''' @brief Gets the number of rows in a specific pattern.
+''' @param player The MOD player instance.
+''' @param patternIndex Pattern index (0-based).
+''' @return Number of rows in the pattern (0 if invalid pattern index).
+DECLARE FUNCTION MODPlayer_GetPatternRows (player AS MODPlayer, patternIndex AS _UNSIGNED INTEGER) AS _UNSIGNED INTEGER
+
+''' @brief Gets the synthesis mode badge caption for a channel.
+''' @param player The MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @return Badge string: "PCM", "AM ", "FMm", or "FMd".
+DECLARE FUNCTION MODPlayer_GetChannelSubtypeCaption (player AS MODPlayer, nChannel AS _UNSIGNED LONG) AS STRING
+
+''' @brief Mutes or unmutes a specific playback channel.
+''' @param player The MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @param isMuted _TRUE to mute, _FALSE to unmute.
+DECLARE SUB MODPlayer_MuteChannel (player AS MODPlayer, nChannel AS LONG, isMuted AS _BYTE)
+
+''' @brief Toggles the mute state of a channel.
+''' @param player The MOD player instance.
+''' @param nChannel Channel index (0-based).
+DECLARE SUB MODPlayer_ToggleChannelMute (player AS MODPlayer, nChannel AS LONG)
+
+''' @brief Checks if a channel is currently muted.
+''' @param player The MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @return _TRUE if muted, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsChannelMuted (player AS MODPlayer, nChannel AS LONG) AS _BYTE
+
+''' @brief Checks if a channel is currently soloed (unmuted while all other channels are muted).
+''' @param player The MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @return _TRUE if soloed, _FALSE otherwise.
+DECLARE FUNCTION MODPlayer_IsChannelSoloed (player AS MODPlayer, nChannel AS LONG) AS _BYTE
+
+''' @brief Solos a channel (mutes all others), or toggles solo off if already soloed.
+''' @param player The MOD player instance.
+''' @param soloChannel Channel index (0-based).
+DECLARE SUB MODPlayer_SoloChannel (player AS MODPlayer, soloChannel AS LONG)
+
+''' @brief Unmutes all channels in the song.
+''' @param player The MOD player instance.
+DECLARE SUB MODPlayer_UnmuteAllChannels (player AS MODPlayer)
+
+''' @brief Resolves a companion instrument file path (.nt / .as) for a module path if one exists.
+''' @param fileName Path to the module file.
+''' @return Path to the companion file, or empty string if none exists.
 DECLARE FUNCTION __MODPlayer_FindCompanionFile (fileName AS STRING) AS STRING
+
+''' @brief Sets an 8-bit channel panning position and updates SoftSynth and OPL stereo balances.
+''' @param player MOD player instance.
+''' @param nChannel Channel index (0-based).
+''' @param panning Panning value (0 = left, 128 = center, 255 = right).
 DECLARE SUB __MODPlayer_SetChannelPanning (player AS MODPlayer, nChannel AS _UNSIGNED LONG, panning AS LONG)
+
+''' @brief Resets all song properties to default values for a clean load state.
+''' @param player MOD player instance.
 DECLARE SUB __MODPlayer_InitializeSong (player AS MODPlayer)
+
+''' @brief Loads the period, sine, and invert loop speed tables into memory for use by the MOD player.
 DECLARE SUB __MODPlayer_LoadTables ()

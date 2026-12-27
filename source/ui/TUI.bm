@@ -9,6 +9,7 @@ $INCLUDEONCE
 '$INCLUDE:'../common/Asc.bi'
 '$INCLUDE:'../common/Bounds2f.bi'
 '$INCLUDE:'../common/Time.bi'
+'$INCLUDE:'../common/Vector2f.bi'
 '$INCLUDE:'Input.bi'
 
 CONST __TUI_GLYPH_VLINE = CHR$(179) ' Single vertical line
