@@ -5,9 +5,10 @@ These conventions apply throughout a QB64-PE project, including the main program
 ## Language and runtime
 
 - Target QB64-PE 4.8.1 or newer. Use the `qb64pe-wiki` MCP as the primary reference for language features, syntax and runtime behavior. Consult it when implementing or modifying QB64-PE functionality, and verify behavior with the supported compiler when necessary. Prefer modern QB64-PE features over legacy workarounds.
-- Keep `OPTION _EXPLICIT` as the first BASIC statement in the main `.bas` file, after any version-check metacommands. Follow it with `OPTION BASE 1` and `'$STATIC` before declaring arrays or types. Declare every variable explicitly. Keep program-wide options in the main program.
+- Start the main `.bas` file (after any version-check metacommands) with `_DEFINE A-Z AS LONG`, followed by `OPTION _EXPLICIT`, `OPTION BASE 1` and `'$STATIC` before declaring arrays or types. `_DEFINE A-Z AS LONG` makes untyped declarations—especially `CONST` definitions without a trailing type suffix—default to `LONG` instead of `SINGLE`. Declare every variable explicitly and keep program-wide options in the main program. [_DEFINE](https://qb64phoenix.com/qb64wiki/index.php/DEFINE).
 - Use `AS <type>` for variables, parameters, type members and function return types. Group declarations with the same explicit type where this improves readability. Use unsuffixed application variable and procedure names. Reserve type suffixes in declarations for numeric `CONST` values.
 - Use `_BYTE` for Boolean state and `_TRUE` and `_FALSE` for Boolean values.
+- Use `_TOSTR$(value)` instead of `_TRIM$(STR$(value))` or `LTRIM$(STR$(value))` when converting numbers to strings without a leading space. [_TOSTR$](https://qb64phoenix.com/qb64wiki/index.php/TOSTR%24).
 
 ### Arrays
 
@@ -57,6 +58,7 @@ Use a consistent pseudo-namespace for each module. Separate the namespace from t
 - Prefer descriptive verb-noun names for `SUB` and `FUNCTION` identifiers.
 - Use the same spelling and capitalization at every declaration and reference. QB64-PE is case-insensitive, so names differing only in case still collide. Give types, procedures and globals distinct names.
 - Respect QB64-PE's 40-character identifier limit, including namespace prefixes, separators and the private prefix.
+- In the main `.bas` program module (which is never included by other modules), omit the leading `__` private prefix and use `App_` (or `APP_` for constants) according to the identifier kind—for example `App_State`, `App_Save`, `App_Entry` and `APP_FPS`.
 
 ### Reserved identifiers and compiler workarounds
 
@@ -72,7 +74,7 @@ Keep these naming rules in place as the compiler fixes the issues. Check unfamil
 
 ## Constants and types
 
-`CONST` does not provide an `AS <type>` declaration form. Put the appropriate type suffix on every numeric constant definition. When a constant is defined as a numeric literal, put the matching suffix on the literal as well. For derived constants, choose operand types with sufficient range for intermediate calculations. Omit the `$` suffix on string constants because their type is unambiguous. Refer to all constants by their uppercase names without a suffix in ordinary expressions.
+`CONST` does not provide an `AS <type>` declaration form. With `_DEFINE A-Z AS LONG` in effect in the main `.bas` file, untyped numeric `CONST` definitions default to `LONG` instead of `SINGLE` (where possible). Still put the appropriate type suffix on every numeric constant definition so the type stays explicit regardless of inclusion context, and put the matching suffix on numeric literals. For derived constants, choose operand types with sufficient range for intermediate calculations. Omit the `$` suffix on string constants because their type is unambiguous. Refer to all constants by their uppercase names without a suffix in ordinary expressions.
 
 Prefer the compiler's predefined constants whenever they express the intended value, including `_ASC_NUL`, `_CHR_QUOTE`, `_INVALID_IMAGE`, `_SNDOPEN_FAILED`, `_SECS_IN_MIN` and `_UBYTE_MAX`. Use namespaced constants for application-specific values and define them from compiler constants when appropriate. [QB64-PE predefined constants](https://qb64phoenix.com/qb64wiki/index.php/Constants).
 
