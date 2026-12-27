@@ -58,6 +58,10 @@ TYPE __OpalOperator
     sustainLevel AS _UNSIGNED _BYTE
     releaseRate AS _UNSIGNED _BYTE
     waveform AS _UNSIGNED _BYTE
+    pitchChannel AS _UNSIGNED _BYTE
+    baseAttenuation AS _UNSIGNED INTEGER
+    sustainBand AS _UNSIGNED _BYTE
+    effectiveWaveform AS _UNSIGNED _BYTE
 END TYPE
 
 TYPE __OpalChannel
@@ -95,6 +99,7 @@ TYPE Opal
     timerCount(0 TO 1) AS _UNSIGNED INTEGER
     status AS _UNSIGNED _BYTE
     newMode AS _UNSIGNED _BYTE
+    bank1Used AS _BYTE ' Bank 1 can keep sounding after a switch to OPL2 mode
     pairEnable AS _UNSIGNED _BYTE
     rhythmMode AS _UNSIGNED _BYTE
     noteSelect AS _UNSIGNED _BYTE
@@ -104,6 +109,7 @@ TYPE Opal
     compositeSine AS _UNSIGNED _BYTE
     tremoloPosition AS _UNSIGNED _BYTE
     tremoloLevel AS _UNSIGNED _BYTE
+    tremoloDirty AS _BYTE
     sampleCounter AS _UNSIGNED INTEGER
     hiHatPhase AS _UNSIGNED INTEGER
     cymbalPhase AS _UNSIGNED INTEGER

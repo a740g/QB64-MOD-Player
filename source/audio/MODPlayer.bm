@@ -101,6 +101,7 @@ END SUB
 ''' @brief Resets all song properties to default values for a clean load state.
 ''' @param player MOD player instance.
 SUB __MODPlayer_InitializeSong (player AS MODPlayer)
+    __SoftSynth_ReleaseSounds player.synth
     player.song.caption = _STR_EMPTY
     player.song.subtype = _STR_EMPTY
     player.song.format = MODPLAYER_FORMAT_NONE
@@ -488,12 +489,6 @@ FUNCTION MODPlayer_Initialize (player AS MODPlayer) AS _BYTE
 
     IF NOT SoftSynth_Initialize(player.synth) THEN EXIT FUNCTION
 
-    IF player.song.isRADv2 THEN
-        __MODPlayer_RADv2Reset player
-        player.song.isPlaying = _TRUE
-        EXIT FUNCTION
-    END IF
-
     Opal_Initialize player.opl, SoftSynth_GetSampleRate(player.synth)
     Opal_Write player.opl, &H01, &H20
     Opal_Write player.opl, &H08, 0
@@ -509,7 +504,6 @@ END FUNCTION
 ''' @param player The MOD player instance.
 SUB MODPlayer_Finalize (player AS MODPlayer)
     IF player.initialized THEN
-        MODPlayer_Stop player
         SoftSynth_Finalize player.synth
         REDIM player.order(0 TO 0) AS _UNSIGNED INTEGER
         DIM p AS LONG
@@ -541,6 +535,7 @@ END FUNCTION
 ''' @param player MOD player instance.
 SUB MODPlayer_Play (player AS MODPlayer)
     IF NOT player.initialized THEN EXIT SUB
+    IF NOT SoftSynth_Initialize(player.synth) THEN EXIT SUB
 
     ' Initialize some important stuff
     player.song.tempoTimerValue = (SoftSynth_GetSampleRate(player.synth) * __MODPLAYER_SONG_BPM_DEFAULT) \ 50
@@ -752,15 +747,31 @@ SUB MODPlayer_Play (player AS MODPlayer)
     player.song.isPlaying = _TRUE
 END SUB
 
-''' @brief Stops playback, mutes voices, and frees player and synthesizer resources.
+''' @brief Stops playback and rewinds the loaded song for replay.
 ''' @param player MOD player instance.
 SUB MODPlayer_Stop (player AS MODPlayer)
     IF NOT player.initialized THEN EXIT SUB
 
-    SoftSynth_Finalize player.synth
+    player.song.isPlaying = _FALSE
+    player.song.isPaused = _FALSE
+    player.song.orderPosition = 0
+    player.song.patternRow = 0
+    player.song.tickPatternRow = 0
+    player.song.tick = 0
+    player.song.activeChannels = 0
+
+    __SoftSynth_ClosePipe player.synth
+    DIM v AS LONG
+    FOR v = 0 TO player.synth.totalVoices - 1
+        SoftSynth_StopVoice player.synth, v
+    NEXT v
+    player.synth.activeVoices = 0
+    IF player.synth.soundBufferBytes > 0 THEN
+        _MEMFILL player.synth.soundBufferMem, player.synth.soundBufferMem.OFFSET, player.synth.soundBufferBytes, 0 AS _BYTE
+    END IF
+
     IF player.song.isRADv2 THEN
         __MODPlayer_RADv2Reset player
-        player.song.isPlaying = _TRUE
         EXIT SUB
     END IF
 
@@ -768,8 +779,26 @@ SUB MODPlayer_Stop (player AS MODPlayer)
     Opal_Write player.opl, &H01, &H20
     Opal_Write player.opl, &H08, 0
     Opal_Write player.opl, &HBD, 0
+END SUB
 
-    player.song.isPlaying = _FALSE
+''' @brief Mixes one tracker tick and sends it to the sound pipe.
+SUB __MODPlayer_MixTick (player AS MODPlayer)
+    DIM frames AS _UNSIGNED LONG: frames = player.song.framesPerTick
+    IF frames = 0 _ORELSE NOT player.synth.initialized THEN EXIT SUB
+
+    ' A new PCM note may have started this tick, before activeVoices is updated.
+    ' With no PCM sounds loaded, Opal can write the whole buffer directly.
+    IF player.song.hasFMChannels _ANDALSO player.synth.totalSounds = 0 THEN
+        __SoftSynth_ResizeBuffer player.synth, frames
+        player.synth.activeVoices = 0
+        __Opal_RenderSamples player.opl, player.synth.soundBuffer(), frames, player.synth.globalVolume * player.song.fmMasterGain, _TRUE
+    ELSE
+        SoftSynth_Render player.synth, frames
+        IF player.song.hasFMChannels THEN
+            Opal_MixSamples player.opl, player.synth.soundBuffer(), frames, player.synth.globalVolume * player.song.fmMasterGain
+        END IF
+    END IF
+    SoftSynth_PushAudio player.synth
 END SUB
 
 ''' @brief Ticks the tracker sequencer and renders audio frames to keep the buffer filled.
@@ -804,9 +833,7 @@ SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
                 player.song.isPlaying = _FALSE
                 EXIT SUB
             END IF
-            SoftSynth_Render player.synth, player.song.framesPerTick
-            Opal_MixSamples player.opl, player.synth.soundBuffer(), player.song.framesPerTick, player.synth.globalVolume * player.song.fmMasterGain
-            SoftSynth_PushAudio player.synth
+            __MODPlayer_MixTick player
             player.song.tick = player.song.tick + 1
             _CONTINUE
         END IF
@@ -897,16 +924,7 @@ SUB MODPlayer_Update (player AS MODPlayer, bufferTimeSecs AS SINGLE)
             __MODPlayer_UpdateTick player
         END IF
 
-        ' Mix the current tick
-        SoftSynth_Render player.synth, player.song.framesPerTick
-
-        IF player.song.hasFMChannels THEN
-            ' Mix OPL output if we have any FM channels
-            Opal_MixSamples player.opl, player.synth.soundBuffer(), player.song.framesPerTick, player.synth.globalVolume * player.song.fmMasterGain
-        END IF
-
-        ' Finally send the fully rendered buffer to the audio device
-        SoftSynth_PushAudio player.synth
+        __MODPlayer_MixTick player
 
         ' Increment song tick on each update
         player.song.tick = player.song.tick + 1

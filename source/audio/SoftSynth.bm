@@ -69,15 +69,16 @@ END FUNCTION
 ''' @param ctx Synthesizer context.
 ''' @return _TRUE on success, _FALSE on failure.
 FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
-    ' Return true if already initialized
+    ' Stopping a song closes its pipe but keeps the loaded sounds for replay.
+    IF ctx.soundHandle < 1 THEN
+        ctx.soundHandle = _SNDOPENRAW
+        IF ctx.soundHandle < 1 THEN EXIT FUNCTION
+        IF ctx.initialized THEN _SNDVOL ctx.soundHandle, ctx.soundMasterVolume
+    END IF
     IF ctx.initialized THEN
         SoftSynth_Initialize = _TRUE
         EXIT FUNCTION
     END IF
-
-    ' Allocate a QB64 sound pipe
-    ctx.soundHandle = _SNDOPENRAW
-    IF ctx.soundHandle < 1 THEN EXIT FUNCTION
 
     ' Initialize synth state
     ctx.sampleRate = _SNDRATE
@@ -95,34 +96,37 @@ FUNCTION SoftSynth_Initialize (ctx AS SoftSynth) AS _BYTE
     ctx.soundMasterVolume = SOFTSYNTH_MASTER_VOLUME_MAX
 
     ' Allocate a ~40 ms mixer buffer, rounded down to power of 2
-    ctx.soundBufferFrames = Math_RoundDownToPowerOf2(ctx.sampleRate * 0.04!)
-    ctx.soundBufferSamples = ctx.soundBufferFrames * SOFTSYNTH_SOUND_BUFFER_CHANNELS
-    ctx.soundBufferBytes = ctx.soundBufferSamples * SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE
-    REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
-    ctx.soundBufferMem = _MEM(ctx.soundBuffer())
+    __SoftSynth_ResizeBuffer ctx, Math_RoundDownToPowerOf2(ctx.sampleRate * 0.04!)
 
     ctx.initialized = _TRUE
     SoftSynth_Initialize = _TRUE
 END FUNCTION
 
+''' @brief Finishes queued audio and closes the current output pipe.
+SUB __SoftSynth_ClosePipe (ctx AS SoftSynth)
+    IF ctx.soundHandle < 1 THEN EXIT SUB
+    _SNDRAWDONE ctx.soundHandle
+    _SNDCLOSE ctx.soundHandle
+    ctx.soundHandle = 0
+END SUB
+
+''' @brief Releases the sample data belonging to the previous song.
+SUB __SoftSynth_ReleaseSounds (ctx AS SoftSynth)
+    IF ctx.totalSounds = 0 THEN EXIT SUB
+    DIM i AS LONG
+    FOR i = 0 TO ctx.totalSounds - 1
+        ERASE ctx.sounds(i).frames
+    NEXT
+    ERASE ctx.sounds
+    ctx.totalSounds = 0
+END SUB
+
 ''' @brief Finalizes the SoftSynth and frees all allocated sound and pipe resources.
 ''' @param ctx Synthesizer context.
 SUB SoftSynth_Finalize (ctx AS SoftSynth)
     IF ctx.initialized THEN
-        IF ctx.soundHandle > 0 THEN
-            _SNDRAWDONE ctx.soundHandle
-            _SNDCLOSE ctx.soundHandle
-            ctx.soundHandle = 0
-        END IF
-
-        ' Release all sound data
-        IF ctx.totalSounds > 0 THEN
-            DIM i AS LONG
-            FOR i = 0 TO ctx.totalSounds - 1
-                ERASE ctx.sounds(i).frames
-            NEXT
-            ERASE ctx.sounds
-        END IF
+        __SoftSynth_ClosePipe ctx
+        __SoftSynth_ReleaseSounds ctx
 
         ' Release all voices
         IF ctx.totalVoices > 0 THEN
@@ -135,7 +139,7 @@ SUB SoftSynth_Finalize (ctx AS SoftSynth)
         ctx.soundBufferFrames = 0
         ctx.soundBufferSamples = 0
         ctx.soundBufferBytes = 0
-        ctx.totalSounds = 0
+        ctx.activeVoices = 0
         ctx.totalVoices = 0
         ctx.initialized = _FALSE
     END IF
@@ -191,10 +195,11 @@ SUB SoftSynth_LoadSound (ctx AS SoftSynth, snd AS LONG, buffer AS STRING, bytesP
     ' Allocate the frame buffer for this sound
     REDIM ctx.sounds(snd).frames(0 TO totalFrames - 1) AS SINGLE
     ctx.sounds(snd).length = totalFrames
-
+    DIM frameMem AS _MEM: frameMem = _MEM(ctx.sounds(snd).frames())
+    DIM destPos AS _OFFSET: destPos = frameMem.OFFSET
     DIM bytePos AS _UNSIGNED LONG: bytePos = 1
     DIM f AS _UNSIGNED LONG
-    DIM c AS _UNSIGNED _BYTE
+    DIM c AS LONG
     DIM monoSum AS SINGLE
 
     SELECT CASE bytesPerSample
@@ -206,7 +211,8 @@ SUB SoftSynth_LoadSound (ctx AS SoftSynth, snd AS LONG, buffer AS STRING, bytesP
                     monoSum = monoSum + CSNG(rawByte) * __SOFTSYNTH_MULTIPLIER_8_TO_32
                     bytePos = bytePos + 1
                 NEXT
-                ctx.sounds(snd).frames(f) = monoSum
+                _MEMPUT frameMem, destPos, monoSum
+                destPos = destPos + _SIZE_OF_SINGLE
             NEXT
 
         CASE 2 ' 16-bit signed (little-endian)
@@ -218,20 +224,36 @@ SUB SoftSynth_LoadSound (ctx AS SoftSynth, snd AS LONG, buffer AS STRING, bytesP
                     monoSum = monoSum + CSNG(rawInt) * __SOFTSYNTH_MULTIPLIER_16_TO_32
                     bytePos = bytePos + 2
                 NEXT
-                ctx.sounds(snd).frames(f) = monoSum
+                _MEMPUT frameMem, destPos, monoSum
+                destPos = destPos + _SIZE_OF_SINGLE
             NEXT
 
         CASE 4 ' 32-bit float
+            ' A variable-length string can move. Read fixed-size blocks so the
+            ' memory view stays valid and large sounds need only a small copy.
+            DIM floatBlock AS STRING * 4096
+            DIM inputMem AS _MEM: inputMem = _MEM(floatBlock)
+            DIM blockEnd AS _OFFSET: blockEnd = inputMem.OFFSET + inputMem.SIZE
+            DIM srcPos AS _OFFSET: srcPos = blockEnd
             FOR f = 0 TO totalFrames - 1
                 monoSum = 0!
                 FOR c = 1 TO channels
-                    DIM rawSingle AS SINGLE: rawSingle = CVS(MID$(buffer, bytePos, 4))
+                    IF srcPos = blockEnd THEN
+                        floatBlock = MID$(buffer, bytePos, inputMem.SIZE)
+                        bytePos = bytePos + inputMem.SIZE
+                        srcPos = inputMem.OFFSET
+                    END IF
+                    DIM rawSingle AS SINGLE
+                    _MEMGET inputMem, srcPos, rawSingle
                     monoSum = monoSum + rawSingle
-                    bytePos = bytePos + 4
+                    srcPos = srcPos + _SIZE_OF_SINGLE
                 NEXT
-                ctx.sounds(snd).frames(f) = monoSum
+                _MEMPUT frameMem, destPos, monoSum
+                destPos = destPos + _SIZE_OF_SINGLE
             NEXT
+            _MEMFREE inputMem
     END SELECT
+    _MEMFREE frameMem
 END SUB
 
 ''' @brief Reads a single sample frame from a loaded sound as a 32-bit float.
@@ -312,6 +334,7 @@ SUB SoftSynth_SetTotalVoices (ctx AS SoftSynth, voices AS _UNSIGNED LONG)
 
     REDIM ctx.voices(0 TO voices - 1) AS __SOFTSYNTHVOICE
     ctx.totalVoices = voices
+    ctx.activeVoices = 0
 
     ' Initialize all voices with defaults
     DIM v AS _UNSIGNED LONG
@@ -525,7 +548,7 @@ END FUNCTION
 ''' @param volume Master volume level (0.0 to 1.0).
 SUB SoftSynth_SetMasterVolume (ctx AS SoftSynth, volume AS SINGLE)
     ctx.soundMasterVolume = _CLAMP(volume, 0!, SOFTSYNTH_MASTER_VOLUME_MAX)
-    _SNDVOL ctx.soundHandle, ctx.soundMasterVolume
+    IF ctx.soundHandle > 0 THEN _SNDVOL ctx.soundHandle, ctx.soundMasterVolume
 END SUB
 
 ''' @brief Gets the master sound pipe volume level.
@@ -539,8 +562,20 @@ END FUNCTION
 ''' @param ctx Synthesizer context.
 ''' @return Remaining buffered audio duration in seconds.
 FUNCTION SoftSynth_GetBufferedSoundTime (ctx AS SoftSynth) AS DOUBLE
+    IF ctx.soundHandle < 1 THEN EXIT FUNCTION
     SoftSynth_GetBufferedSoundTime = _SNDRAWLEN(ctx.soundHandle)
 END FUNCTION
+
+''' @brief Ensures the stereo buffer fits this tick and refreshes its memory view on resize.
+SUB __SoftSynth_ResizeBuffer (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
+    IF ctx.soundBufferFrames = frames THEN EXIT SUB
+    IF _MEMEXISTS(ctx.soundBufferMem) THEN _MEMFREE ctx.soundBufferMem
+    ctx.soundBufferFrames = frames
+    ctx.soundBufferSamples = frames * SOFTSYNTH_SOUND_BUFFER_CHANNELS
+    ctx.soundBufferBytes = ctx.soundBufferSamples * SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE
+    REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
+    ctx.soundBufferMem = _MEM(ctx.soundBuffer())
+END SUB
 
 ''' @brief Mixes all active voices into the internal buffer without pushing to the sound pipe.
 ''' @param ctx Synthesizer context.
@@ -548,20 +583,12 @@ END FUNCTION
 SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
     IF NOT ctx.initialized _ORELSE frames = 0 _ORELSE ctx.totalVoices = 0 THEN EXIT SUB
 
-    DIM totalSamples AS _UNSIGNED LONG: totalSamples = frames * SOFTSYNTH_SOUND_BUFFER_CHANNELS
-
-    ' Resize buffer if frame count changed
-    IF ctx.soundBufferFrames <> frames THEN
-        IF ctx.soundBufferMem.SIZE > 0 THEN _MEMFREE ctx.soundBufferMem
-        ctx.soundBufferFrames = frames
-        ctx.soundBufferSamples = totalSamples
-        ctx.soundBufferBytes = ctx.soundBufferSamples * SOFTSYNTH_SOUND_BUFFER_SAMPLE_SIZE
-        REDIM ctx.soundBuffer(0 TO ctx.soundBufferSamples - 1) AS SINGLE
-        ctx.soundBufferMem = _MEM(ctx.soundBuffer())
-    ELSE
-        ' Clear the buffer before rendering
+    IF ctx.soundBufferFrames = frames THEN
         _MEMFILL ctx.soundBufferMem, ctx.soundBufferMem.OFFSET, ctx.soundBufferBytes, 0 AS _BYTE
+    ELSE
+        __SoftSynth_ResizeBuffer ctx, frames
     END IF
+    DIM bufferEnd AS _OFFSET: bufferEnd = ctx.soundBufferMem.OFFSET + ctx.soundBufferBytes
 
     ' Reset active voice counter
     ctx.activeVoices = 0
@@ -585,135 +612,160 @@ SUB SoftSynth_Render (ctx AS SoftSynth, frames AS _UNSIGNED LONG)
 
         ctx.activeVoices = ctx.activeVoices + 1
 
-        DIM voicePos AS SINGLE: voicePos = ctx.voices(v).position
-        DIM voicePitch AS SINGLE: voicePitch = ctx.voices(v).pitch
-        DIM voiceVol AS SINGLE: voiceVol = ctx.voices(v).volume
-        DIM voiceLGain AS SINGLE: voiceLGain = ctx.voices(v).leftGain
-        DIM voiceRGain AS SINGLE: voiceRGain = ctx.voices(v).rightGain
-        IF ctx.voices(v).surround THEN voiceLGain = -voiceLGain
-        DIM voiceStartPos AS _UNSIGNED LONG: voiceStartPos = ctx.voices(v).startPosition
-        DIM voiceEndPos AS _UNSIGNED LONG: voiceEndPos = ctx.voices(v).endPosition
-        DIM voiceMode AS LONG: voiceMode = ctx.voices(v).playMode
-        DIM voiceIsReverse AS _BYTE: voiceIsReverse = ctx.voices(v).isReverse
-        DIM voiceHasPendingLoop AS _BYTE: voiceHasPendingLoop = ctx.voices(v).hasPendingLoop
-        DIM voiceNextSound AS LONG: voiceNextSound = ctx.voices(v).nextSound
-        DIM voiceNextMode AS LONG: voiceNextMode = ctx.voices(v).nextPlayMode
-        DIM voiceNextStartPos AS _UNSIGNED LONG: voiceNextStartPos = ctx.voices(v).nextStartPosition
-        DIM voiceNextEndPos AS _UNSIGNED LONG: voiceNextEndPos = ctx.voices(v).nextEndPosition
-        DIM voiceSound AS LONG: voiceSound = sndIdx
+        DIM voice AS __SoftSynthVoice: voice = ctx.voices(v)
+        DIM voicePos AS SINGLE: voicePos = voice.position
+        DIM voicePitch AS SINGLE: voicePitch = voice.pitch
+        DIM voiceVol AS SINGLE: voiceVol = voice.volume
+        DIM voiceLGain AS SINGLE: voiceLGain = voice.leftGain
+        DIM voiceRGain AS SINGLE: voiceRGain = voice.rightGain
+        IF voice.surround THEN voiceLGain = -voiceLGain
+        DIM silent AS _BYTE: silent = (voiceVol = 0!)
+        DIM soundMem AS _MEM
+        IF NOT silent THEN soundMem = _MEM(ctx.sounds(sndIdx).frames())
 
-        DIM outIdx AS _UNSIGNED LONG: outIdx = 0
+        ' Keep the original precision of the loop reflections and wrap offsets.
+        DIM startPosF AS DOUBLE: startPosF = CSNG(voice.startPosition)
+        DIM endPosF AS DOUBLE: endPosF = CSNG(voice.endPosition)
+        DIM effectiveEnd AS _UNSIGNED LONG: effectiveEnd = _MIN(voice.endPosition, sndLen)
+        DIM prevI0 AS _UNSIGNED LONG: prevI0 = &HFFFFFFFF~&
+        DIM destPos AS _OFFSET: destPos = ctx.soundBufferMem.OFFSET
+        DIM stepSize AS SINGLE
+        DIM boundary AS SINGLE
+        DIM inclusiveEnd AS _BYTE
+        DIM s0 AS SINGLE, s1 AS SINGLE
 
-        DIM s AS _UNSIGNED LONG
-        FOR s = 0 TO frames - 1
-            IF voiceMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP THEN
-                IF voiceIsReverse THEN
-                    IF voicePos < CSNG(voiceStartPos) THEN
-                        voiceIsReverse = _FALSE
-                        voicePos = CSNG(voiceStartPos) + (CSNG(voiceStartPos) - voicePos)
-                        IF voicePos > CSNG(voiceEndPos) THEN voicePos = CSNG(voiceEndPos)
-                    END IF
-                ELSE
-                    IF voicePos > CSNG(voiceEndPos) THEN
-                        voiceIsReverse = _TRUE
-                        voicePos = CSNG(voiceEndPos) - (voicePos - CSNG(voiceEndPos))
-                        IF voicePos < CSNG(voiceStartPos) THEN voicePos = CSNG(voiceStartPos)
-                    END IF
-                END IF
-            ELSEIF voiceMode = SOFTSYNTH_VOICE_PLAY_REVERSE THEN
-                IF voicePos < CSNG(voiceStartPos) THEN
-                    voiceSound = SOFTSYNTH_VOICE_NO_SOUND
-                    EXIT FOR
-                END IF
+        ' Render one run in a fixed direction. Only revisit the playback mode
+        ' at a boundary, and leave a boundary at the end of a tick for next time.
+        DO WHILE destPos < bufferEnd
+            IF voice.isReverse THEN
+                stepSize = -voicePitch
+                boundary = startPosF
             ELSE
-                IF voicePos >= CSNG(voiceEndPos) THEN
-                    IF voiceHasPendingLoop THEN
-                        voiceHasPendingLoop = _FALSE
-                        IF voiceNextSound = SOFTSYNTH_VOICE_NO_SOUND _ORELSE voiceNextSound >= ctx.totalSounds _ORELSE ctx.sounds(voiceNextSound).length = 0 THEN
-                            voiceSound = SOFTSYNTH_VOICE_NO_SOUND
-                            EXIT FOR
+                ' A tracker effect can switch to forward playback after the
+                ' last reverse step moved the position below zero.
+                IF voicePos < 0! THEN voicePos = 0!
+                stepSize = voicePitch
+                boundary = endPosF
+            END IF
+            inclusiveEnd = (voice.playMode = SOFTSYNTH_VOICE_PLAY_BIDIRECTIONAL_LOOP)
+
+            DO WHILE destPos < bufferEnd
+                IF voice.isReverse THEN
+                    IF voicePos < boundary THEN EXIT DO
+                ELSEIF voicePos >= boundary THEN
+                    IF NOT inclusiveEnd _ORELSE voicePos > boundary THEN EXIT DO
+                END IF
+
+                IF NOT silent THEN
+                    DIM i0 AS _UNSIGNED LONG: i0 = _CAST(_UNSIGNED LONG, voicePos)
+                    IF i0 <> prevI0 THEN
+                        prevI0 = i0
+                        IF i0 < sndLen THEN
+                            DIM srcPos AS _OFFSET: srcPos = soundMem.OFFSET + i0 * _SIZE_OF_SINGLE
+                            _MEMGET soundMem, srcPos, s0
+                            IF i0 + 1 < effectiveEnd THEN
+                                _MEMGET soundMem, srcPos + _SIZE_OF_SINGLE, s1
+                            ELSEIF voice.playMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ANDALSO NOT voice.hasPendingLoop _ANDALSO voice.startPosition < sndLen THEN
+                                _MEMGET soundMem, soundMem.OFFSET + voice.startPosition * _SIZE_OF_SINGLE, s1
+                            ELSE
+                                s1 = s0
+                            END IF
+                        ELSE
+                            s0 = 0!
+                            s1 = 0!
                         END IF
-                        voicePos = CSNG(voiceNextStartPos) + (voicePos - CSNG(voiceEndPos))
-                        voiceStartPos = voiceNextStartPos
-                        voiceEndPos = voiceNextEndPos
-                        voiceMode = voiceNextMode
-                        sndIdx = voiceNextSound
-                        voiceSound = sndIdx
-                        sndLen = ctx.sounds(sndIdx).length
-                        IF voiceEndPos > voiceStartPos THEN
-                            WHILE voicePos >= CSNG(voiceEndPos)
-                                voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
-                            WEND
-                        END IF
-                    ELSEIF voiceMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
-                        voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
-                        IF voiceEndPos > voiceStartPos THEN
-                            WHILE voicePos >= CSNG(voiceEndPos)
-                                voicePos = CSNG(voiceStartPos) + (voicePos - CSNG(voiceEndPos))
-                            WEND
-                        END IF
-                    ELSE
-                        voiceSound = SOFTSYNTH_VOICE_NO_SOUND
-                        EXIT FOR
                     END IF
+                    DIM frac AS SINGLE: frac = voicePos - CSNG(i0)
+                    ' Preserve rounding by applying voice volume before pan and global gain after mixing.
+                    DIM outFrame AS SINGLE: outFrame = (s0 + (s1 - s0) * frac) * voiceVol
+                    DIM leftSample AS SINGLE, rightSample AS SINGLE
+                    _MEMGET ctx.soundBufferMem, destPos, leftSample
+                    _MEMGET ctx.soundBufferMem, destPos + _SIZE_OF_SINGLE, rightSample
+                    leftSample = leftSample + outFrame * voiceLGain
+                    rightSample = rightSample + outFrame * voiceRGain
+                    _MEMPUT ctx.soundBufferMem, destPos, leftSample
+                    _MEMPUT ctx.soundBufferMem, destPos + _SIZE_OF_SINGLE, rightSample
                 END IF
-            END IF
+                voicePos = voicePos + stepSize
+                destPos = destPos + SOFTSYNTH_SOUND_BUFFER_FRAME_SIZE
+            LOOP
+            IF destPos >= bufferEnd THEN EXIT DO
 
-            IF voicePos < 0! THEN voicePos = 0!
-
-            DIM i0 AS _UNSIGNED LONG: i0 = _CAST(_UNSIGNED LONG, voicePos)
-            DIM frac AS SINGLE: frac = voicePos - CSNG(i0)
-            DIM s0 AS SINGLE: s0 = 0!
-            DIM s1 AS SINGLE: s1 = 0!
-
-            IF i0 < sndLen THEN
-                s0 = ctx.sounds(sndIdx).frames(i0)
-                DIM i1 AS _UNSIGNED LONG: i1 = i0 + 1
-                IF i1 < voiceEndPos _ANDALSO i1 < sndLen THEN
-                    s1 = ctx.sounds(sndIdx).frames(i1)
-                ELSEIF voiceMode = SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP _ANDALSO NOT voiceHasPendingLoop _ANDALSO voiceStartPos < sndLen THEN
-                    s1 = ctx.sounds(sndIdx).frames(voiceStartPos)
+            IF inclusiveEnd THEN
+                IF voice.isReverse THEN
+                    voicePos = startPosF + (startPosF - voicePos)
+                    IF voicePos > endPosF THEN voicePos = endPosF
                 ELSE
-                    s1 = s0
+                    voicePos = endPosF - (voicePos - endPosF)
+                    IF voicePos < startPosF THEN voicePos = startPosF
                 END IF
-            END IF
-
-            DIM outFrame AS SINGLE
-            outFrame = (s0 + (s1 - s0) * frac) * voiceVol
-
-            IF voiceIsReverse THEN
-                voicePos = voicePos - voicePitch
+                voice.isReverse = (voice.isReverse = _FALSE)
+            ELSEIF voice.isReverse THEN
+                voice.soundIndex = SOFTSYNTH_VOICE_NO_SOUND
+                EXIT DO
             ELSE
-                voicePos = voicePos + voicePitch
+                IF voice.hasPendingLoop THEN
+                    voice.hasPendingLoop = _FALSE
+                    sndIdx = voice.nextSound
+                    IF sndIdx < 0 _ORELSE sndIdx >= ctx.totalSounds _ORELSE ctx.sounds(sndIdx).length = 0 THEN
+                        voice.soundIndex = SOFTSYNTH_VOICE_NO_SOUND
+                        EXIT DO
+                    END IF
+                    voice.soundIndex = sndIdx
+                    voice.startPosition = voice.nextStartPosition
+                    voice.endPosition = voice.nextEndPosition
+                    voice.playMode = voice.nextPlayMode
+                    sndLen = ctx.sounds(sndIdx).length
+                    startPosF = CSNG(voice.startPosition)
+                    effectiveEnd = _MIN(voice.endPosition, sndLen)
+                    prevI0 = &HFFFFFFFF~&
+                    IF NOT silent THEN
+                        _MEMFREE soundMem
+                        soundMem = _MEM(ctx.sounds(sndIdx).frames())
+                    END IF
+                ELSEIF voice.playMode <> SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP THEN
+                    voice.soundIndex = SOFTSYNTH_VOICE_NO_SOUND
+                    EXIT DO
+                END IF
+                voicePos = startPosF + (voicePos - endPosF)
+                endPosF = CSNG(voice.endPosition)
+                DO WHILE voicePos >= endPosF
+                    DIM wrappedPos AS SINGLE: wrappedPos = startPosF + (voicePos - endPosF)
+                    IF wrappedPos >= voicePos THEN
+                        ' At large offsets a short loop may be smaller than
+                        ' the spacing between representable SINGLE positions.
+                        voicePos = startPosF
+                        IF voicePos >= endPosF THEN voice.soundIndex = SOFTSYNTH_VOICE_NO_SOUND
+                        EXIT DO
+                    END IF
+                    voicePos = wrappedPos
+                LOOP
+                IF voice.soundIndex = SOFTSYNTH_VOICE_NO_SOUND THEN EXIT DO
             END IF
+        LOOP
 
-            ctx.soundBuffer(outIdx) = ctx.soundBuffer(outIdx) + outFrame * voiceLGain
-            ctx.soundBuffer(outIdx + 1) = ctx.soundBuffer(outIdx + 1) + outFrame * voiceRGain
-            outIdx = outIdx + 2
-        NEXT
-
-        ctx.voices(v).soundIndex = voiceSound
-        ctx.voices(v).position = voicePos
-        ctx.voices(v).startPosition = voiceStartPos
-        ctx.voices(v).endPosition = voiceEndPos
-        ctx.voices(v).playMode = voiceMode
-        ctx.voices(v).isReverse = voiceIsReverse
-        ctx.voices(v).hasPendingLoop = voiceHasPendingLoop
+        IF NOT silent THEN _MEMFREE soundMem
+        voice.position = voicePos
+        ctx.voices(v) = voice
     NEXT
 
     ' Apply global volume if not 1.0
     IF ctx.globalVolume <> 1! THEN
         DIM gVol AS SINGLE: gVol = ctx.globalVolume
-        DIM si AS _UNSIGNED LONG
-        FOR si = 0 TO totalSamples - 1
-            ctx.soundBuffer(si) = ctx.soundBuffer(si) * gVol
-        NEXT
+        destPos = ctx.soundBufferMem.OFFSET
+        DO WHILE destPos < bufferEnd
+            DIM sample AS SINGLE
+            _MEMGET ctx.soundBufferMem, destPos, sample
+            sample = sample * gVol
+            _MEMPUT ctx.soundBufferMem, destPos, sample
+            destPos = destPos + _SIZE_OF_SINGLE
+        LOOP
     END IF
 END SUB
 
 ''' @brief Feeds the rendered samples in the internal buffer to the QB64 sound pipe.
 ''' @param ctx Synthesizer context.
 SUB SoftSynth_PushAudio (ctx AS SoftSynth)
-    IF NOT ctx.initialized THEN EXIT SUB
+    IF NOT ctx.initialized _ORELSE ctx.soundHandle < 1 THEN EXIT SUB
     _SNDRAWBATCH ctx.soundBuffer(), SOFTSYNTH_SOUND_BUFFER_CHANNELS, ctx.soundHandle
 END SUB

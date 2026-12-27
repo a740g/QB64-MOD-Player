@@ -364,6 +364,23 @@ SUB Test_SoftSynth
     TEST_CHECK ABS(synthLin.soundBuffer(0) - 0.4!) < 0.001!, "Loop pos 2.0 = 0.8 * 0.5"
     TEST_CHECK ABS(synthLin.soundBuffer(2) - 0.2!) < 0.01!, "Loop pos 2.5 wraps s1 to loopStart (0.4 * 0.5)"
 
+    ' The new sound starts at the same index as the old loop's last frame.
+    SoftSynth_LoadSound synthLin, 1, STRING$(4, 64), 1, 1
+    SoftSynth_PlayVoice synthLin, 0, 0, 2, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, 0, 3
+    SoftSynth_QueueVoiceLoop synthLin, 0, 1, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, 2, 4
+    SoftSynth_Render synthLin, 3
+    TEST_CHECK synthLin.soundBuffer(4) = 0.25!, "Sample swap refreshes the cached frame at the same index"
+
+    SoftSynth_SetVoiceVolume synthLin, 0, 0!
+    SoftSynth_PlayVoice synthLin, 0, 0, 2, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, 0, 3
+    SoftSynth_QueueVoiceLoop synthLin, 0, 1, SOFTSYNTH_VOICE_PLAY_FORWARD_LOOP, 2, 4
+    SoftSynth_Render synthLin, 3
+    TEST_CHECK synthLin.soundBuffer(0) = 0! AND synthLin.soundBuffer(4) = 0!, "Muted voice leaves the mix silent"
+    TEST_CHECK synthLin.voices(0).soundIndex = 1 AND synthLin.voices(0).position = 2.5!, "Muted voice advances through the queued loop"
+    SoftSynth_SetVoiceVolume synthLin, 0, 1!
+    SoftSynth_Render synthLin, 1
+    TEST_CHECK synthLin.soundBuffer(0) = 0.25!, "Unmuting resumes on the new sound"
+
     SoftSynth_Finalize synthLin
     TEST_CASE_END
 END SUB
@@ -673,6 +690,14 @@ SUB Test_MODPlayer_MOD
 
     MODPlayer_Stop player
     TEST_CHECK_FALSE MODPlayer_IsPlaying(player), "Player stopped"
+    TEST_CHECK player.song.orderPosition = 0 AND player.song.patternRow = 0, "Stop rewinds the song"
+    TEST_CHECK SoftSynth_GetActiveVoices(player.synth) = 0, "Stop clears active voices"
+    MODPlayer_Play player
+    MODPlayer_Update player, 0.05
+    TEST_CHECK SoftSynth_GetActiveVoices(player.synth) > 0, "Replaying the stopped song uses its original samples"
+    MODPlayer_Stop player
+    TEST_REQUIRE MODPlayer_LoadFromDisk(player, "mods/s3m/adlibsp.s3m"), "Load an FM-only song over the stopped MOD"
+    TEST_CHECK SoftSynth_GetTotalSounds(player.synth) = 0, "Loading an FM-only song releases the old PCM samples"
     MODPlayer_Finalize player
     TEST_CASE_END
 
@@ -1622,6 +1647,14 @@ SUB Test_RADLoader
     TEST_CHECK pV2.radv2.chan(0).fx.portSlide = 0, "Main channel fx not clobbered by recursive IRiff"
     MODPlayer_MuteChannel pV2, 0, _TRUE
     TEST_CHECK MODPlayer_IsChannelMuted(pV2, 0), "RAD v2.1 channel mute works"
+    MODPlayer_MuteChannel pV2, 0, _FALSE
+    MODPlayer_Stop pV2
+    MODPlayer_Update pV2, 0.05
+    TEST_CHECK_FALSE MODPlayer_IsPlaying(pV2), "RAD v2.1 stays stopped after an update"
+    TEST_CHECK pV2.opl.chipSamples = 0, "RAD v2.1 keeps the chip at the start while stopped"
+    MODPlayer_Play pV2
+    MODPlayer_Update pV2, 0.05
+    TEST_CHECK pV2.opl.chipSamples > 0, "RAD v2.1 renders again after replay"
     MODPlayer_Finalize pV2
 
     DIM radV2Files(0 TO 4) AS STRING
@@ -2971,6 +3004,19 @@ SUB Test_Opal_Lifecycle
     TEST_CHECK chip.queueCount = 0, "Queue is empty after flush"
     TEST_CHECK chip.newMode = 1, "NEW mode was applied"
     TEST_CASE_END
+
+    TEST_CASE_BEGIN "Opal: Noise clock during silent OPL2 playback"
+    Opal_Initialize chip, OPAL_OPL3_SAMPLE_RATE
+    DIM expectedNoise AS _UNSIGNED LONG: expectedNoise = chip.noise
+    DIM i AS LONG
+    FOR i = 1 TO 64 * OPAL_OPERATOR_COUNT
+        DIM bitValue AS _UNSIGNED LONG: bitValue = (expectedNoise XOR _SHR(expectedNoise, 14)) AND 1
+        expectedNoise = _SHR(expectedNoise, 1) OR _SHL(bitValue, 22)
+    NEXT i
+    DIM silentSamples(0 TO 129) AS SINGLE
+    Opal_MixSamples chip, silentSamples(), 65, 1!
+    TEST_CHECK chip.noise = expectedNoise, "All 36 slots clock the noise generator before rhythm mode is enabled"
+    TEST_CASE_END
 END SUB
 
 ''' @brief Tests for Opal sound generation.
@@ -3109,11 +3155,16 @@ SUB Test_Opal_OPL2_OPL3_Modes
     Opal_Write chip, &H120, 7
     TEST_CHECK chip.op(18).multiple = 7, "Bank 1 operator 18 MULT is now 7 in OPL3 mode"
     TEST_CHECK chip.op(0).multiple = 1, "Bank 0 operator 0 MULT unchanged at 1"
+    Opal_Write chip, &H1A0, &H57
+    Opal_Write chip, &H1B0, &H31
 
     ' Switch back to OPL2 mode via reg 0x105
     Opal_Write chip, &H105, 0
     TEST_CHECK_FALSE Opal_IsOPL3(chip), "OPL2 mode restored via reg 0x105"
     TEST_CHECK Opal_GetChipType(chip) = OPAL_CHIP_TYPE_OPL2, "Chip type returned to OPL2"
+    DIM modeSamples(0 TO 7) AS SINGLE
+    Opal_MixSamples chip, modeSamples(), 4, 1!
+    TEST_CHECK chip.op(18).phase > 0, "Bank 1 keeps advancing after a switch to OPL2"
 
     TEST_CASE_END
 

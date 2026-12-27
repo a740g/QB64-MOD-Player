@@ -34,7 +34,7 @@ CONST __OPAL_WAVEFORM_MASK_NEW& = 7&
 CONST __OPAL_WAVEFORM_MASK_OPL2& = 3&
 CONST __OPAL_ENVELOPE_SILENT& = 511&
 CONST __OPAL_ENVELOPE_OFF_ZONE& = 504&
-CONST __OPAL_ENVELOPE_PERIOD& = 68719476735~&&
+CONST __OPAL_ENVELOPE_PERIOD~&& = 68719476735~&&
 CONST __OPAL_RATE_FAST& = 48&
 CONST __OPAL_RATE_INSTANT& = 60&
 CONST __OPAL_TREMOLO_STEPS& = 210&
@@ -86,35 +86,62 @@ DIM __Opal_TablesInitialized AS _BYTE
 ''' @param frames Number of stereo frames to mix.
 ''' @param volume Master gain multiplier (0.0 to 1.0).
 SUB Opal_MixSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE)
+    __Opal_RenderSamples opl, buffer(), frames, volume, _FALSE
+END SUB
+
+''' @brief Resamples the chip output, replacing the buffer for FM-only playback or mixing with PCM.
+SUB __Opal_RenderSamples (opl AS Opal, buffer() AS SINGLE, frames AS _UNSIGNED LONG, volume AS SINGLE, overwrite AS _BYTE)
     CONST __OPAL_MULTIPLIER_16_TO_32! = 1! / 32768!
 
-    DIM AS SINGLE l, r
     DIM samples AS _UNSIGNED LONG: samples = frames * 2
     DIM scale AS SINGLE: scale = __OPAL_MULTIPLIER_16_TO_32 * OPAL_DEFAULT_GAIN * volume
+    DIM rate AS LONG: rate = opl.sampleRate
+    DIM halfRate AS LONG: halfRate = _SHR(rate, 1)
+    DIM accum AS LONG: accum = opl.sampleAccum
+    DIM lastL AS INTEGER: lastL = opl.lastOutput(0)
+    DIM lastR AS INTEGER: lastR = opl.lastOutput(1)
+    DIM currL AS INTEGER: currL = opl.currOutput(0)
+    DIM currR AS INTEGER: currR = opl.currOutput(1)
 
     DIM i AS _UNSIGNED LONG
     WHILE i < samples
-        DO WHILE opl.sampleAccum >= opl.sampleRate
-            opl.lastOutput(0) = opl.currOutput(0)
-            opl.lastOutput(1) = opl.currOutput(1)
-            __Opal_Output opl, opl.currOutput(0), opl.currOutput(1)
-            opl.sampleAccum = opl.sampleAccum - opl.sampleRate
+        DO WHILE accum >= rate
+            lastL = currL
+            lastR = currR
+            __Opal_Output opl, currL, currR
+            accum = accum - rate
         LOOP
 
-        DIM numer AS _INTEGER64: numer = opl.sampleAccum * 65536~&& + (opl.sampleRate \ 2)
-        DIM fract AS LONG: fract = numer \ opl.sampleRate
-        DIM diff0 AS _INTEGER64: diff0 = opl.currOutput(0) - opl.lastOutput(0)
-        DIM diff1 AS _INTEGER64: diff1 = opl.currOutput(1) - opl.lastOutput(1)
-        l = opl.lastOutput(0) + (diff0 * fract) \ 65536
-        r = opl.lastOutput(1) + (diff1 * fract) \ 65536
+        DIM AS SINGLE l, r
+        IF accum = 0 THEN
+            l = lastL
+            r = lastR
+        ELSE
+            ' Keep the rounded 16-bit fraction and truncate signed deltas toward zero.
+            DIM numer AS _INTEGER64: numer = accum * 65536~&& + halfRate
+            DIM fract AS LONG: fract = numer \ rate
+            DIM diffL AS _INTEGER64: diffL = currL - lastL
+            DIM diffR AS _INTEGER64: diffR = currR - lastR
+            l = lastL + (diffL * fract) \ 65536
+            r = lastR + (diffR * fract) \ 65536
+        END IF
+        accum = accum + OPAL_OPL3_SAMPLE_RATE
 
-        opl.sampleAccum = opl.sampleAccum + OPAL_OPL3_SAMPLE_RATE
-
-        buffer(i) = buffer(i) + l * scale
-        buffer(i + 1) = buffer(i + 1) + r * scale
+        IF overwrite THEN
+            buffer(i) = 0! + l * scale
+            buffer(i + 1) = 0! + r * scale
+        ELSE
+            buffer(i) = buffer(i) + l * scale
+            buffer(i + 1) = buffer(i + 1) + r * scale
+        END IF
 
         i = i + 2
     WEND
+    opl.sampleAccum = accum
+    opl.lastOutput(0) = lastL
+    opl.lastOutput(1) = lastR
+    opl.currOutput(0) = currL
+    opl.currOutput(1) = currR
 END SUB
 
 ''' @brief Initializes internal lookup tables (log-sine, exponent ROM, multipliers, algorithms).
@@ -284,14 +311,6 @@ FUNCTION __Opal_ChannelIsPaired (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
     __Opal_ChannelIsPaired = ((_SHR(opl.pairEnable, __Opal_ChannelPairBit(ch)) AND 1) <> 0)
 END FUNCTION
 
-''' @brief Checks whether a channel borrows its F-number/block pitch from a paired lead channel.
-''' @param opl Opal emulator instance.
-''' @param ch Global OPL3 channel index (0-17).
-''' @return Non-zero if pitch is borrowed, 0 otherwise.
-FUNCTION __Opal_ChannelBorrowsPitch (opl AS Opal, ch AS _UNSIGNED LONG) AS INTEGER
-    __Opal_ChannelBorrowsPitch = (__Opal_ChannelIsPairTail(ch) _ANDALSO __Opal_ChannelIsPaired(opl, ch))
-END FUNCTION
-
 ''' @brief Checks whether a channel is currently assigned to OPL rhythm/percussion mode.
 ''' @param opl Opal emulator instance.
 ''' @param ch Global OPL3 channel index (0-17).
@@ -405,6 +424,37 @@ FUNCTION __Opal_ChannelRoleView (opl AS Opal, ch AS _UNSIGNED LONG) AS LONG
     END IF
 END FUNCTION
 
+''' @brief Caches the operator's total level and pitch-dependent key scale attenuation.
+SUB __Opal_UpdateAttenuation (opl AS Opal, slot AS _UNSIGNED LONG)
+    SHARED __Opal_KslRom() AS _UNSIGNED _BYTE
+    DIM attenuation AS LONG: attenuation = 4 * CLNG(opl.op(slot).totalLevel)
+    IF opl.op(slot).keyScaleLevel <> 0 THEN
+        DIM ch AS LONG: ch = opl.op(slot).pitchChannel
+        DIM ksl AS LONG
+        ksl = 4 * CLNG(__Opal_KslRom(_SHR(opl.chan(ch).fNumber, 6))) - 32 * (8 - opl.chan(ch).block)
+        IF ksl > 0 THEN
+            SELECT CASE opl.op(slot).keyScaleLevel
+                CASE 1: ksl = _SHR(ksl, 1)
+                CASE 2: ksl = _SHR(ksl, 2)
+            END SELECT
+            attenuation = attenuation + ksl
+        END IF
+    END IF
+    opl.op(slot).baseAttenuation = attenuation
+END SUB
+
+''' @brief Updates waveform selection when the OPL mode or waveform enable bit changes.
+SUB __Opal_UpdateWaveforms (opl AS Opal)
+    DIM slot AS LONG
+    FOR slot = 0 TO OPAL_OPERATOR_COUNT - 1
+        IF opl.newMode <> 0 _ORELSE opl.waveSelectEnable <> 0 THEN
+            opl.op(slot).effectiveWaveform = opl.op(slot).waveform
+        ELSE
+            opl.op(slot).effectiveWaveform = 0
+        END IF
+    NEXT slot
+END SUB
+
 ''' @brief Publishes operator modulation sources and channel carrier output slots from active algorithms.
 ''' @param opl Opal emulator instance.
 SUB __Opal_PublishRouting (opl AS Opal)
@@ -418,6 +468,12 @@ SUB __Opal_PublishRouting (opl AS Opal)
         algoIdx = opl.chan(chOwner).algorithm
         DIM position AS _UNSIGNED LONG
         position = __Opal_OperatorVoicePosition(opl, slot)
+        DIM pitchChannel AS _UNSIGNED _BYTE
+        IF position >= 2 THEN pitchChannel = opl.chan(chOwner).pairIndex ELSE pitchChannel = chOwner
+        IF opl.op(slot).pitchChannel <> pitchChannel THEN
+            opl.op(slot).pitchChannel = pitchChannel
+            IF opl.op(slot).keyScaleLevel <> 0 THEN __Opal_UpdateAttenuation opl, slot
+        END IF
         DIM source AS _UNSIGNED _BYTE
         source = OPAL_OP_NONE
         IF position = 0 _ANDALSO __Opal_Algorithms(algoIdx).selfFeedback <> 0 THEN
@@ -507,6 +563,8 @@ END SUB
 ''' @param high _TRUE for register group &HB0, _FALSE for &HA0.
 ''' @param valByte 8-bit register value.
 SUB __Opal_ChannelWriteFrequency (opl AS Opal, ch AS _UNSIGNED LONG, high AS _BYTE, valByte AS _UNSIGNED _BYTE)
+    DIM oldFNumber AS _UNSIGNED INTEGER: oldFNumber = opl.chan(ch).fNumber
+    DIM oldBlock AS _UNSIGNED _BYTE: oldBlock = opl.chan(ch).block
     IF high THEN
         opl.chan(ch).fNumber = (opl.chan(ch).fNumber AND &HFF~%) OR _SHL(valByte AND 3, 8)
         opl.chan(ch).block = _SHR(valByte, 2) AND 7
@@ -514,14 +572,20 @@ SUB __Opal_ChannelWriteFrequency (opl AS Opal, ch AS _UNSIGNED LONG, high AS _BY
         opl.chan(ch).fNumber = (opl.chan(ch).fNumber AND &H300~%) OR valByte
     END IF
 
-    IF __Opal_ChannelBorrowsPitch(opl, ch) THEN EXIT SUB
+    IF opl.chan(ch).chanType = OPAL_CHANNEL_TYPE_4OP2 THEN EXIT SUB
 
     __Opal_ChannelLatchKeyScale opl, ch
-    IF high THEN
-        DIM slotCount AS _UNSIGNED LONG
-        IF __Opal_ChannelIsPaired(opl, ch) THEN slotCount = 4 ELSE slotCount = 2
-        __Opal_ChannelKey opl, ch, slotCount, _SHR(valByte, 5) AND 1
+    DIM slotCount AS _UNSIGNED LONG
+    IF opl.chan(ch).chanType = OPAL_CHANNEL_TYPE_4OP THEN slotCount = 4 ELSE slotCount = 2
+    ' Only the high four bits of the F-number and the block affect KSL.
+    IF oldBlock <> opl.chan(ch).block _ORELSE ((oldFNumber XOR opl.chan(ch).fNumber) AND &H3C0) <> 0 THEN
+        DIM i AS LONG
+        FOR i = 0 TO slotCount - 1
+            DIM slot AS _UNSIGNED LONG: slot = opl.chan(ch).opSlot(i)
+            IF opl.op(slot).keyScaleLevel <> 0 THEN __Opal_UpdateAttenuation opl, slot
+        NEXT i
     END IF
+    IF high THEN __Opal_ChannelKey opl, ch, slotCount, _SHR(valByte, 5) AND 1
 END SUB
 
 ''' @brief Writes a channel's feedback, connection, and OPL3 stereo output enable bits (&HC0).
@@ -537,8 +601,10 @@ SUB __Opal_ChannelWriteConnection (opl AS Opal, ch AS _UNSIGNED LONG, valByte AS
     END IF
     opl.chan(ch).outputEnable = sides
     opl.chan(ch).feedback = _SHR(valByte, 1) AND 7
-    opl.chan(ch).connection = valByte AND 1
-    __Opal_RefreshRouting opl
+    IF opl.chan(ch).connection <> (valByte AND 1) THEN
+        opl.chan(ch).connection = valByte AND 1
+        __Opal_RefreshRouting opl
+    END IF
 END SUB
 
 ''' @brief Updates OPL3 4-operator channel pairing bits (&H104) and refreshes routing.
@@ -547,6 +613,7 @@ END SUB
 SUB __Opal_WritePairing (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     DIM enabled AS _UNSIGNED LONG
     enabled = valByte AND __OPAL_PAIR_ENABLE_MASK
+    IF enabled = opl.pairEnable THEN EXIT SUB
     DIM released AS _UNSIGNED LONG
     released = opl.pairEnable AND (NOT enabled)
 
@@ -576,16 +643,20 @@ SUB __Opal_OperatorWrite (opl AS Opal, slot AS _UNSIGNED LONG, group AS _UNSIGNE
         CASE &H40
             opl.op(slot).keyScaleLevel = _SHR(valByte, 6)
             opl.op(slot).totalLevel = valByte AND 63
+            __Opal_UpdateAttenuation opl, slot
         CASE &H60
             opl.op(slot).attackRate = _SHR(valByte, 4)
             opl.op(slot).decayRate = valByte AND 15
         CASE &H80
             opl.op(slot).sustainLevel = _SHR(valByte, 4)
+            opl.op(slot).sustainBand = opl.op(slot).sustainLevel
+            IF opl.op(slot).sustainLevel = 15 THEN opl.op(slot).sustainBand = 31
             opl.op(slot).releaseRate = valByte AND 15
         CASE ELSE
             DIM mask AS _UNSIGNED _BYTE
             IF opl.newMode <> 0 THEN mask = __OPAL_WAVEFORM_MASK_NEW ELSE mask = __OPAL_WAVEFORM_MASK_OPL2
             opl.op(slot).waveform = valByte AND mask
+            IF opl.newMode <> 0 _ORELSE opl.waveSelectEnable <> 0 THEN opl.op(slot).effectiveWaveform = opl.op(slot).waveform
     END SELECT
 END SUB
 
@@ -594,6 +665,8 @@ END SUB
 ''' @param valByte 8-bit register value.
 SUB __Opal_WriteRhythm (opl AS Opal, valByte AS _UNSIGNED _BYTE)
     SHARED __Opal_RhythmKeyBit() AS _UNSIGNED _BYTE
+    DIM oldRhythmMode AS _UNSIGNED _BYTE: oldRhythmMode = opl.rhythmMode
+    IF opl.tremoloDepth <> _SHR(valByte, 7) THEN opl.tremoloDirty = _TRUE
     opl.tremoloDepth = _SHR(valByte, 7)
     opl.vibratoDepth = _SHR(valByte, 6) AND 1
     opl.rhythmMode = _SHR(valByte, 5) AND 1
@@ -615,7 +688,7 @@ SUB __Opal_WriteRhythm (opl AS Opal, valByte AS _UNSIGNED _BYTE)
             opl.op(slot).envelopeStage = OPAL_ENVELOPE_STAGE_RELEASE
         END IF
     NEXT i
-    __Opal_RefreshRouting opl
+    IF oldRhythmMode <> opl.rhythmMode THEN __Opal_RefreshRouting opl
 END SUB
 
 ''' @brief Updates OPL timer control and IRQ reset/mask bits (&H04).
@@ -649,7 +722,10 @@ END SUB
 SUB __Opal_WriteControl (opl AS Opal, reg AS _UNSIGNED LONG, valByte AS _UNSIGNED _BYTE)
     SELECT CASE reg
         CASE &H001
-            opl.waveSelectEnable = _SHR(valByte, 5) AND 1
+            IF opl.waveSelectEnable <> (_SHR(valByte, 5) AND 1) THEN
+                opl.waveSelectEnable = _SHR(valByte, 5) AND 1
+                __Opal_UpdateWaveforms opl
+            END IF
         CASE &H002
             opl.timerReload(0) = valByte
         CASE &H003
@@ -664,14 +740,7 @@ SUB __Opal_WriteControl (opl AS Opal, reg AS _UNSIGNED LONG, valByte AS _UNSIGNE
                 __Opal_WritePairing opl, valByte
             END IF
         CASE __OPAL_NEW_REGISTER
-            opl.newMode = valByte AND 1
-            IF opl.newMode <> 0 THEN
-                opl.chipType = OPAL_CHIP_TYPE_OPL3
-            ELSE
-                opl.chipType = OPAL_CHIP_TYPE_OPL2
-                opl.pairEnable = 0
-            END IF
-            __Opal_RefreshRouting opl
+            Opal_SetChipType opl, valByte AND 1
     END SELECT
 END SUB
 
@@ -688,6 +757,7 @@ SUB Opal_Write (opl AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UNSIGNED _
 
     DIM bank AS _UNSIGNED LONG
     bank = _SHR(reg, 8)
+    IF bank <> 0 _ANDALSO reg >= &H120 THEN opl.bank1Used = _TRUE
     DIM addr AS _UNSIGNED LONG
     addr = reg AND &HFF~%
 
@@ -727,7 +797,7 @@ SUB __Opal_ApplyQueuedWrite (opl AS Opal)
     DIM valByte AS _UNSIGNED _BYTE
     regNum = opl.queue(opl.queueHead).regNum
     valByte = opl.queue(opl.queueHead).value
-    opl.queueHead = (opl.queueHead + 1) MOD OPAL_WRITEBUF_SIZE
+    opl.queueHead = (opl.queueHead + 1) AND (OPAL_WRITEBUF_SIZE - 1)
     opl.queueCount = opl.queueCount - 1
     Opal_Write opl, regNum, valByte
 END SUB
@@ -752,25 +822,20 @@ END FUNCTION
 SUB __Opal_CloseSample (opl AS Opal)
     opl.sampleCounter = (opl.sampleCounter + 1) AND &HFFFF~%
     IF (opl.sampleCounter AND 63) = 0 THEN
-        opl.tremoloPosition = (opl.tremoloPosition + 1) MOD __OPAL_TREMOLO_STEPS
+        opl.tremoloPosition = opl.tremoloPosition + 1
+        IF opl.tremoloPosition = __OPAL_TREMOLO_STEPS THEN opl.tremoloPosition = 0
+        opl.tremoloDirty = _TRUE
     END IF
-    DIM posIdx AS _UNSIGNED LONG
-    posIdx = opl.tremoloPosition
-    DIM triangle AS _UNSIGNED LONG
-    IF posIdx < __OPAL_TREMOLO_PEAK THEN
-        triangle = posIdx
-    ELSE
-        triangle = __OPAL_TREMOLO_STEPS - posIdx
+    IF opl.tremoloDirty THEN
+        DIM triangle AS _UNSIGNED LONG: triangle = opl.tremoloPosition
+        IF triangle > __OPAL_TREMOLO_PEAK THEN triangle = __OPAL_TREMOLO_STEPS - triangle
+        IF opl.tremoloDepth <> 0 THEN opl.tremoloLevel = _SHR(triangle, 2) ELSE opl.tremoloLevel = _SHR(triangle, 4)
+        opl.tremoloDirty = _FALSE
     END IF
-    DIM shiftAmount AS LONG
-    IF opl.tremoloDepth <> 0 THEN shiftAmount = 2 ELSE shiftAmount = 4
-    opl.tremoloLevel = _SHR(triangle, shiftAmount)
 
-    IF (opl.sampleCounter AND 3) = 0 THEN
-        __Opal_TickTimer opl, 0
-    END IF
-    IF (opl.sampleCounter AND 15) = 0 THEN
-        __Opal_TickTimer opl, 1
+    IF (opl.timerControl AND 3) <> 0 THEN
+        IF (opl.sampleCounter AND 3) = 0 THEN __Opal_TickTimer opl, 0
+        IF (opl.sampleCounter AND 15) = 0 THEN __Opal_TickTimer opl, 1
     END IF
 
     DO WHILE opl.queueCount > 0 _ANDALSO opl.queue(opl.queueHead).due <= opl.chipSamples
@@ -785,35 +850,40 @@ END SUB
 ''' @param right Output right sample value.
 SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
     SHARED __Opal_ExponentRom() AS _UNSIGNED INTEGER
-    SHARED __Opal_KslRom() AS _UNSIGNED _BYTE
     SHARED __Opal_LogSinTable() AS _UNSIGNED INTEGER
     SHARED __Opal_MulTimes2() AS _UNSIGNED INTEGER
     SHARED __Opal_OperatorOwner() AS _UNSIGNED _BYTE
     SHARED __Opal_VibratoSteps() AS __OpalVibratoStep
-    DIM time_odd AS _BYTE
-    DIM time_count AS _UNSIGNED _INTEGER64
-    DIM pairs AS _UNSIGNED _INTEGER64
-    pairs = _SHR(opl.chipSamples, 1)
-    time_odd = (opl.chipSamples AND 1) <> 0
-    IF pairs < 2 THEN
-        time_count = 0
-    ELSE
-        time_count = ((pairs - 2) MOD __OPAL_ENVELOPE_PERIOD) + 1
+    DIM timeOdd AS _BYTE: timeOdd = (opl.chipSamples AND 1) <> 0
+    DIM timeCount AS _UNSIGNED LONG: timeCount = 0
+    IF opl.chipSamples >= 4 THEN
+        ' The 36-bit counter wraps from 2^36 - 1 to 1. Fold the high bits
+        ' into the low bits because 2^36 is congruent to 1 at this period.
+        DIM pairs AS _UNSIGNED _INTEGER64: pairs = _SHR(opl.chipSamples, 1) - 1
+        IF pairs > __OPAL_ENVELOPE_PERIOD THEN
+            pairs = (pairs AND __OPAL_ENVELOPE_PERIOD) + _SHR(pairs, 36)
+            IF pairs > __OPAL_ENVELOPE_PERIOD THEN pairs = pairs - __OPAL_ENVELOPE_PERIOD
+        END IF
+        timeCount = pairs AND &H3FFF~&
     END IF
 
+    DIM vibPosIdx AS _UNSIGNED LONG: vibPosIdx = _SHR(opl.sampleCounter, 10) AND 7
+    DIM depthShift AS LONG: IF opl.vibratoDepth <> 0 THEN depthShift = 0 ELSE depthShift = 1
+    DIM noise AS _UNSIGNED LONG: noise = opl.noise
+    DIM channelCount AS LONG: channelCount = OPAL_CHANNEL_COUNT
+    DIM rightSumSlot AS LONG: rightSumSlot = __OPAL_RIGHT_SUM_SLOT
+    IF opl.newMode = 0 _ANDALSO NOT opl.bank1Used THEN
+        channelCount = __OPAL_CHANNELS_PER_BANK
+        rightSumSlot = __OPAL_OPERATORS_PER_BANK - 1
+    END IF
     DIM leftSum AS LONG
     DIM rightSum AS LONG
 
     DIM slot AS LONG
-    FOR slot = 0 TO OPAL_OPERATOR_COUNT - 1
+    FOR slot = 0 TO 2 * channelCount - 1
         DIM keyActive AS _BYTE: keyActive = (opl.op(slot).keyState <> 0)
         DIM stage AS LONG: stage = opl.op(slot).envelopeStage
         DIM level AS _UNSIGNED LONG: level = opl.op(slot).envelope
-
-        ' The noise generator runs for every slot, including silent slots.
-        DIM noiseBit AS _UNSIGNED LONG: noiseBit = opl.noise AND 1
-        DIM feedbackBit AS _UNSIGNED LONG: feedbackBit = (opl.noise XOR _SHR(opl.noise, 14)) AND 1
-        opl.noise = _SHR(opl.noise, 1) OR _SHL(feedbackBit, 22)
 
         ' Snare, hi-hat and cymbal use these two phases even when their operators are silent.
         DIM silentOperator AS _BYTE
@@ -825,29 +895,10 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         END IF
 
         DIM chOwner AS LONG: chOwner = __Opal_OperatorOwner(slot)
-        DIM pitchCh AS LONG
-        IF __Opal_ChannelBorrowsPitch(opl, chOwner) THEN
-            pitchCh = opl.chan(chOwner).pairIndex
-        ELSE
-            pitchCh = chOwner
-        END IF
-
-        ' Key scale level inlined
-        DIM kslAtten AS LONG
-        kslAtten = 4 * CLNG(__Opal_KslRom(_SHR(opl.chan(pitchCh).fNumber, 6))) - 32 * (8 - opl.chan(pitchCh).block)
-        IF kslAtten < 0 THEN kslAtten = 0
-        DIM kslLevel AS LONG
-        SELECT CASE opl.op(slot).keyScaleLevel
-            CASE 1: kslLevel = kslAtten \ 2
-            CASE 2: kslLevel = kslAtten \ 4
-            CASE 3: kslLevel = kslAtten
-            CASE ELSE: kslLevel = 0
-        END SELECT
-
-        DIM attenuation AS _UNSIGNED LONG
-        attenuation = level + 4 * CLNG(opl.op(slot).totalLevel) + kslLevel
+        DIM pitchCh AS LONG: pitchCh = opl.op(slot).pitchChannel
+        DIM attenuation AS _UNSIGNED LONG: attenuation = level + opl.op(slot).baseAttenuation
         IF opl.op(slot).tremolo <> 0 THEN attenuation = attenuation + opl.tremoloLevel
-        opl.op(slot).egOut = attenuation AND &HFFFF~%
+        opl.op(slot).egOut = attenuation
 
         ' Operator envelope inlined
         DIM keyOn AS _BYTE: keyOn = (keyActive _ANDALSO (stage = OPAL_ENVELOPE_STAGE_RELEASE))
@@ -873,32 +924,29 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
             IF actualRate >= __OPAL_RATE_INSTANT THEN
                 speed = 4
             ELSEIF actualRate >= __OPAL_RATE_FAST THEN
-                DIM pairPos AS _UNSIGNED LONG: pairPos = time_count AND 3
+                DIM pairPos AS _UNSIGNED LONG: pairPos = timeCount AND 3
                 DIM spread AS _UNSIGNED LONG: spread = _SHL(pairPos AND 1, 1) OR _SHR(pairPos, 1)
                 DIM baseUnit AS _UNSIGNED LONG
                 IF spread < (actualRate AND 3) THEN baseUnit = 2 ELSE baseUnit = 1
                 DIM pairUnits AS _UNSIGNED LONG: pairUnits = _SHL(baseUnit, _SHR(actualRate - __OPAL_RATE_FAST, 2))
                 DIM oddBit AS _UNSIGNED LONG
-                IF time_odd <> 0 THEN oddBit = pairUnits AND 1 ELSE oddBit = 0
+                IF timeOdd <> 0 THEN oddBit = pairUnits AND 1 ELSE oddBit = 0
                 speed = _SHR(pairUnits, 1) OR oddBit
-            ELSEIF time_odd <> 0 THEN
+            ELSEIF timeOdd <> 0 THEN
                 DIM grp AS LONG: grp = _SHR(actualRate, 2)
-                DIM frac AS LONG: frac = actualRate AND 3
-                DIM period AS _UNSIGNED _INTEGER64: period = _SHL(1~&&, 12 - grp)
-                DIM due AS _BYTE: due = 0
-                IF (time_count MOD period) = (period \ 2) THEN
-                    due = -1
-                ELSEIF (frac AND 2) <> 0 _ANDALSO (time_count MOD (2 * period)) = period THEN
-                    due = -1
-                ELSEIF (frac AND 1) <> 0 _ANDALSO (time_count MOD (4 * period)) = (2 * period) THEN
-                    due = -1
+                DIM frac AS _UNSIGNED LONG: frac = actualRate AND 3
+                DIM period AS _UNSIGNED LONG: period = _SHL(1~&, 12 - grp)
+                ' All three periods are powers of two. Only the lowest 14 bits matter.
+                IF (timeCount AND (period - 1)) = _SHR(period, 1) THEN
+                    speed = 1
+                ELSEIF (frac AND 2) <> 0 _ANDALSO (timeCount AND (2 * period - 1)) = period THEN
+                    speed = 1
+                ELSEIF (frac AND 1) <> 0 _ANDALSO (timeCount AND (4 * period - 1)) = 2 * period THEN
+                    speed = 1
                 END IF
-                IF due THEN speed = 1
             END IF
         END IF
 
-        DIM sustainBand AS _UNSIGNED LONG
-        IF opl.op(slot).sustainLevel = 15 THEN sustainBand = 31 ELSE sustainBand = opl.op(slot).sustainLevel
         DIM offZone AS _BYTE: offZone = (level >= __OPAL_ENVELOPE_OFF_ZONE)
 
         IF keyOn THEN
@@ -911,7 +959,7 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
                 DIM decr AS _UNSIGNED LONG: decr = _SHR(speed * (level + 1) + 7, 3)
                 IF decr > level THEN level = 0 ELSE level = level - decr
             END IF
-        ELSEIF stage = OPAL_ENVELOPE_STAGE_DECAY _ANDALSO (_SHR(level, 4) = sustainBand) THEN
+        ELSEIF stage = OPAL_ENVELOPE_STAGE_DECAY _ANDALSO (_SHR(level, 4) = opl.op(slot).sustainBand) THEN
             IF offZone THEN level = __OPAL_ENVELOPE_SILENT
             stage = OPAL_ENVELOPE_STAGE_SUSTAIN
         ELSEIF offZone THEN
@@ -929,8 +977,6 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         DIM fNum AS LONG: fNum = opl.chan(pitchCh).fNumber
         IF opl.op(slot).vibrato <> 0 THEN
             DIM fNumHigh AS LONG: fNumHigh = _SHR(fNum, 7)
-            DIM depthShift AS LONG: IF opl.vibratoDepth <> 0 THEN depthShift = 0 ELSE depthShift = 1
-            DIM vibPosIdx AS _UNSIGNED LONG: vibPosIdx = _SHR(opl.sampleCounter, 10) AND 7
             DIM magnitude AS LONG: magnitude = _SHR(_SHR(fNumHigh * CLNG(__Opal_VibratoSteps(vibPosIdx).halves), 1), depthShift)
             IF __Opal_VibratoSteps(vibPosIdx).negative <> 0 THEN fNum = fNum - magnitude ELSE fNum = fNum + magnitude
         END IF
@@ -943,14 +989,15 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
         IF slot = __OPAL_HI_HAT_SLOT THEN opl.hiHatPhase = phase AND &HFFFF~%
 
         IF opl.rhythmMode <> 0 THEN
+            ' The hat and snare tap bits 13 and 16 before the 23-bit LFSR feeds back.
             IF slot = __OPAL_HI_HAT_SLOT THEN
                 DIM cymBit AS _UNSIGNED LONG: cymBit = __Opal_CymbalBit(opl)
                 DIM hiHatConst AS _UNSIGNED LONG
-                IF (cymBit XOR noiseBit) <> 0 THEN hiHatConst = __OPAL_HI_HAT_PHASE_NOISY ELSE hiHatConst = __OPAL_HI_HAT_PHASE_QUIET
+                IF (cymBit XOR (_SHR(noise, slot) AND 1)) <> 0 THEN hiHatConst = __OPAL_HI_HAT_PHASE_NOISY ELSE hiHatConst = __OPAL_HI_HAT_PHASE_QUIET
                 phase = _SHL(cymBit, 9) OR hiHatConst
             ELSEIF slot = __OPAL_SNARE_SLOT THEN
                 DIM hatBit AS _UNSIGNED LONG: hatBit = _SHR(opl.hiHatPhase, 8) AND 1
-                phase = _SHL(hatBit, 9) OR _SHL(hatBit XOR noiseBit, 8)
+                phase = _SHL(hatBit, 9) OR _SHL(hatBit XOR (_SHR(noise, slot) AND 1), 8)
             ELSEIF slot = __OPAL_CYMBAL_SLOT THEN
                 opl.cymbalPhase = phase AND &HFFFF~%
                 phase = _SHL(__Opal_CymbalBit(opl), 9) OR __OPAL_CYMBAL_PHASE
@@ -979,50 +1026,31 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
 
         ' Operator wave and output inlined
         DIM secondHalf AS _BYTE: secondHalf = ((finalPhase AND &H200) <> 0)
-        DIM secondQuarter AS _BYTE: secondQuarter = ((finalPhase AND &H100) <> 0)
-        DIM halfPos AS _UNSIGNED LONG: halfPos = finalPhase AND &H1FF
-        DIM quarterPos AS _UNSIGNED LONG: quarterPos = finalPhase AND &HFF
-        DIM sineIndex AS _UNSIGNED LONG
-        IF secondQuarter THEN sineIndex = &HFF - quarterPos ELSE sineIndex = quarterPos
-        DIM sine AS _UNSIGNED INTEGER: sine = __Opal_LogSinTable(sineIndex)
-        DIM eighthPos AS _UNSIGNED LONG: eighthPos = 2 * (finalPhase AND &H7F)
-        DIM fastSineIndex AS _UNSIGNED LONG
-        IF (finalPhase AND &H80) <> 0 THEN fastSineIndex = 254 - eighthPos ELSE fastSineIndex = eighthPos
-        DIM fastSine AS _UNSIGNED INTEGER: fastSine = __Opal_LogSinTable(fastSineIndex)
-
         DIM waveAtten AS _UNSIGNED INTEGER: waveAtten = 0
         DIM waveNegative AS _BYTE: waveNegative = 0
         DIM waveSilent AS _BYTE: waveSilent = 0
 
-        DIM effWaveform AS _UNSIGNED _BYTE
-        IF opl.newMode <> 0 _ORELSE opl.waveSelectEnable <> 0 THEN
-            effWaveform = opl.op(slot).waveform
-        ELSE
-            effWaveform = 0
-        END IF
-
+        DIM effWaveform AS _UNSIGNED _BYTE: effWaveform = opl.op(slot).effectiveWaveform
         SELECT CASE effWaveform
-            CASE 0
-                waveAtten = sine
-                waveNegative = secondHalf
-            CASE 1
-                waveAtten = sine
-                waveSilent = secondHalf
-            CASE 2
-                waveAtten = sine
+            CASE 0 TO 2
+                DIM sineIndex AS _UNSIGNED LONG: sineIndex = finalPhase AND &HFF
+                IF (finalPhase AND &H100) <> 0 THEN sineIndex = &HFF - sineIndex
+                waveAtten = __Opal_LogSinTable(sineIndex)
+                waveNegative = secondHalf AND (effWaveform = 0)
+                waveSilent = secondHalf AND (effWaveform = 1)
             CASE 3
-                waveAtten = __Opal_LogSinTable(quarterPos)
-                waveSilent = secondQuarter
-            CASE 4
-                waveAtten = fastSine
-                waveNegative = ((NOT secondHalf) _ANDALSO secondQuarter)
-                waveSilent = secondHalf
-            CASE 5
-                waveAtten = fastSine
+                waveAtten = __Opal_LogSinTable(finalPhase AND &HFF)
+                waveSilent = (finalPhase AND &H100) <> 0
+            CASE 4, 5
+                DIM fastSineIndex AS _UNSIGNED LONG: fastSineIndex = 2 * (finalPhase AND &H7F)
+                IF (finalPhase AND &H80) <> 0 THEN fastSineIndex = 254 - fastSineIndex
+                waveAtten = __Opal_LogSinTable(fastSineIndex)
+                waveNegative = (effWaveform = 4) AND ((finalPhase AND &H100) <> 0)
                 waveSilent = secondHalf
             CASE 6
                 waveNegative = secondHalf
             CASE ELSE
+                DIM halfPos AS _UNSIGNED LONG: halfPos = finalPhase AND &H1FF
                 IF secondHalf THEN waveAtten = 8 * (&H1FF - halfPos) ELSE waveAtten = 8 * halfPos
                 waveNegative = secondHalf
         END SELECT
@@ -1043,38 +1071,43 @@ SUB __Opal_Output (opl AS Opal, left AS INTEGER, right AS INTEGER)
 
         __Opal_SkipSlot:
         ' The routing list already repeats outputs that have a gain of two.
-        IF slot = __OPAL_LEFT_SUM_SLOT THEN
-            DIM chL AS LONG
-            FOR chL = 0 TO OPAL_CHANNEL_COUNT - 1
-                IF (opl.chan(chL).outputEnable AND 1) <> 0 THEN
-                    DIM vSumL AS LONG: vSumL = 0
-                    DIM kL AS LONG
-                    FOR kL = 0 TO 3
-                        DIM srcL AS _UNSIGNED _BYTE: srcL = opl.chan(chL).outSource(kL)
-                        IF srcL = OPAL_OP_NONE THEN EXIT FOR
-                        vSumL = vSumL + opl.op(srcL).outputSample
-                    NEXT kL
-                    DIM prodL AS LONG: prodL = vSumL * opl.chan(chL).leftPan
-                    IF prodL >= 0 THEN leftSum = leftSum + _SHR(prodL, 8) ELSE leftSum = leftSum + (NOT _SHR(NOT prodL, 8))
+        IF slot = __OPAL_LEFT_SUM_SLOT _ORELSE slot = rightSumSlot THEN
+            DIM side AS LONG, mix AS LONG: mix = 0
+            IF slot = __OPAL_LEFT_SUM_SLOT THEN side = 1 ELSE side = 2
+            DIM ch AS LONG
+            FOR ch = 0 TO channelCount - 1
+                IF (opl.chan(ch).outputEnable AND side) <> 0 THEN
+                    DIM vSum AS LONG: vSum = 0
+                    DIM k AS LONG
+                    FOR k = 0 TO 3
+                        DIM src AS _UNSIGNED _BYTE: src = opl.chan(ch).outSource(k)
+                        IF src = OPAL_OP_NONE THEN EXIT FOR
+                        vSum = vSum + opl.op(src).outputSample
+                    NEXT k
+                    IF vSum <> 0 THEN
+                        DIM pan AS LONG
+                        IF side = 1 THEN pan = opl.chan(ch).leftPan ELSE pan = opl.chan(ch).rightPan
+                        IF pan <> __OPAL_FULL_GAIN THEN
+                            DIM product AS LONG: product = vSum * pan
+                            IF product >= 0 THEN vSum = _SHR(product, 8) ELSE vSum = NOT _SHR(NOT product, 8)
+                        END IF
+                        mix = mix + vSum
+                    END IF
                 END IF
-            NEXT chL
-        ELSEIF slot = __OPAL_RIGHT_SUM_SLOT THEN
-            DIM chR AS LONG
-            FOR chR = 0 TO OPAL_CHANNEL_COUNT - 1
-                IF (opl.chan(chR).outputEnable AND 2) <> 0 THEN
-                    DIM vSumR AS LONG: vSumR = 0
-                    DIM kR AS LONG
-                    FOR kR = 0 TO 3
-                        DIM srcR AS _UNSIGNED _BYTE: srcR = opl.chan(chR).outSource(kR)
-                        IF srcR = OPAL_OP_NONE THEN EXIT FOR
-                        vSumR = vSumR + opl.op(srcR).outputSample
-                    NEXT kR
-                    DIM prodR AS LONG: prodR = vSumR * opl.chan(chR).rightPan
-                    IF prodR >= 0 THEN rightSum = rightSum + _SHR(prodR, 8) ELSE rightSum = rightSum + (NOT _SHR(NOT prodR, 8))
-                END IF
-            NEXT chR
+            NEXT ch
+            IF side = 1 THEN leftSum = mix ELSE rightSum = mix
         END IF
     NEXT slot
+
+    ' Clock all 36 slots even in OPL2 mode. In each 18-step batch the last
+    ' nine feedback bits depend on the first nine (23-bit register, tap 14).
+    DIM batch AS LONG
+    FOR batch = 1 TO 2
+        DIM feedback AS _UNSIGNED LONG: feedback = (noise XOR _SHR(noise, 14)) AND &H3FFFF~&
+        feedback = feedback XOR _SHL(feedback AND &H1FF, 9)
+        noise = _SHR(noise, 18) OR _SHL(feedback, 5)
+    NEXT batch
+    opl.noise = noise
 
     left = _CLAMP(leftSum, -32768, 32767)
     right = _CLAMP(opl.pendingRight, -32768, 32767)
@@ -1201,6 +1234,7 @@ END FUNCTION
 ''' @param opl Opal emulator instance.
 ''' @param chipType OPAL_CHIP_TYPE_OPL2 or OPAL_CHIP_TYPE_OPL3.
 SUB Opal_SetChipType (opl AS Opal, chipType AS LONG)
+    DIM oldMode AS _UNSIGNED _BYTE: oldMode = opl.newMode
     IF chipType = OPAL_CHIP_TYPE_OPL3 THEN
         opl.newMode = 1
         opl.chipType = OPAL_CHIP_TYPE_OPL3
@@ -1209,7 +1243,10 @@ SUB Opal_SetChipType (opl AS Opal, chipType AS LONG)
         opl.chipType = OPAL_CHIP_TYPE_OPL2
         opl.pairEnable = 0
     END IF
-    __Opal_RefreshRouting opl
+    IF oldMode <> opl.newMode THEN
+        __Opal_UpdateWaveforms opl
+        __Opal_RefreshRouting opl
+    END IF
 END SUB
 
 ''' @brief Returns whether the emulator is actively running in OPL3 mode (newMode <> 0).
@@ -1244,7 +1281,7 @@ SUB Opal_WriteBuffered (opl AS Opal, regNum AS _UNSIGNED INTEGER, valByte AS _UN
     END IF
 
     DIM idx AS _UNSIGNED LONG
-    idx = (opl.queueHead + opl.queueCount) MOD OPAL_WRITEBUF_SIZE
+    idx = (opl.queueHead + opl.queueCount) AND (OPAL_WRITEBUF_SIZE - 1)
     opl.queue(idx).due = due
     opl.queue(idx).regNum = regNum
     opl.queue(idx).value = valByte
