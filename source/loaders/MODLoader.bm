@@ -470,7 +470,7 @@ FUNCTION MODLoader_LoadWithCompanion (player AS MODPlayer, buffer AS STRING, com
     ' opencp uses this: for (int i = 0; i < 8; i++) int panpos = ((i * 3) & 2) ? 0xFF : 0x00;
     ' But ours is better:
     ' If we have < 4 channels, then 0 & 1 are set as left & right
-    ' If we have > 4 channels, then all prefect 4 groups are set as LRRL
+    ' If we have >= 4 channels, then all prefect 4 groups are set as LRRL
     ' Any channels that are left out are simply centered by the SoftSynth
     ' We will also not do hard left or hard right. Some amount of sound from each channel is allowed to blend with the other
     IF player.song.channels > 1 _ANDALSO player.song.channels < 4 THEN
